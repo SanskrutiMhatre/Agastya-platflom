@@ -26,6 +26,8 @@ export class WorkerAbort extends Error {
 
 export interface PoolOptions {
   max: number; heapMb: number; env: Record<string, string>; jobsPerWorker: number; idleMs: number;
+  /** the worker's scheduling priority (default normal; config AGASTYA_JOB_PRIORITY) */
+  priority?: 'normal' | 'below-normal';
   limits: JobObjectLimits | null;
   /** The worker entry (default: worker.js beside this file). */
   entry?: string;
@@ -85,8 +87,11 @@ export class WorkerPool {
     });
     this.spawned++;
     const w: Worker = { child, pid: child.pid ?? 0, jobs: 0, warmBuild: false, ready: Promise.resolve(), idle: null, current: null, ending: false };
-    // below-normal priority: the server's own requests come first on a busy machine; the JVM and tools inherit it
-    try { if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here: keep normal */ }
+    // The job object's CPU cap ((cores - 1) / cores) is what leaves the server its core. Below-normal priority on top of it (the WP-14 default)
+    // starved every build and preview whenever other programs kept the processors busy: Windows runs a below-normal thread only when no
+    // normal one is ready, so a 2 s Quick preview took minutes and the editor's buttons stayed busy. Normal unless configured (the JVM and the
+    // tools inherit it).
+    if (this.o.priority === 'below-normal') { try { if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here: keep normal */ } }
     const assigned = child.pid ? this.holder.assign(child.pid).then((r) => { if (!r.ok && this.holder.status.state === 'active') console.warn(`[jobs] worker ${child.pid} is not in the job object: ${r.reason}`); }) : Promise.resolve();
     const hello = new Promise<void>((resolve, reject) => {
       const onMsg = (m: FromWorker): void => { if (m && m.t === 'ready') { child.off('message', onMsg); resolve(); } };

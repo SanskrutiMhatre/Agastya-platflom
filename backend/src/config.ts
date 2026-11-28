@@ -195,6 +195,12 @@ function parseOnOff(name: string, raw: string | undefined, fallback: boolean): b
   if (/^(0|off|false|no)$/.test(v)) return false;
   throw new ConfigError(name, `"${raw}" is not on or off.`);
 }
+function parsePriority(raw: string | undefined): 'normal' | 'below-normal' {
+  const v = (raw ?? '').trim().toLowerCase();
+  if (v === '' || v === 'normal') return 'normal';
+  if (v === 'below-normal' || v === 'belownormal' || v === 'low') return 'below-normal';
+  throw new ConfigError('AGASTYA_JOB_PRIORITY', `"${raw}" is not a job priority: use "normal" (default) or "below-normal".`);
+}
 function parseEventSink(raw: string | undefined): 'host' | 'none' {
   const v = (raw ?? '').trim().toLowerCase();
   if (v === '' || v === 'none') return 'none';
@@ -275,6 +281,9 @@ function parseDirectory(env: Env, mode: DeploymentMode): DirectoryConfig | null 
  *   AGASTYA_JOBS_PER_WORKER       a worker (and its JVM) is replaced after this many jobs (default 50)
  *   AGASTYA_WORKER_IDLE_MINUTES   an idle worker exits after this long (default 10)
  *   AGASTYA_PREWARM               phase 7: start one worker and its FOP JVM at server start, off the request path (default on)
+ *   AGASTYA_JOB_PRIORITY          "normal" (default) or "below-normal": the scheduling priority of a worker and its JVM. The job object's
+ *                                 CPU cap already leaves a core to the server; below-normal on top of it starved builds whenever anything
+ *                                 else kept the processors busy (a 2 s Quick preview took minutes)
  *   AGASTYA_JOB_OBJECT            "0" = do not put workers into a Windows job object (default on, Windows only)
  *   AGASTYA_JOB_PROCESS_MB        job object: memory limit of each process (default half the RAM, 1-8 GB)
  *   AGASTYA_JOB_MEMORY_MB         job object: memory limit of all workers and their tools together (default 75 % of the RAM)
@@ -297,6 +306,8 @@ export interface JobsConfig {
   idleMs: number;
   /** Phase 7: one worker (and its FOP JVM) is started at server start (AGASTYA_PREWARM). */
   prewarm: boolean;
+  /** the scheduling priority of a worker (and the JVM and tools it starts): AGASTYA_JOB_PRIORITY */
+  priority: 'normal' | 'below-normal';
   limits: { enabled: boolean; processMb: number; jobMb: number; cpuPercent: number; activeProcesses: number };
   validationCache: boolean;
   keepDays: number;
@@ -330,6 +341,7 @@ function parseJobs(env: Env): JobsConfig {
     jobsPerWorker: envPositive('AGASTYA_JOBS_PER_WORKER', 50, env),
     idleMs: envPositive('AGASTYA_WORKER_IDLE_MINUTES', 10, env) * 60_000,
     prewarm: parseOnOff('AGASTYA_PREWARM', env.AGASTYA_PREWARM, true),
+    priority: parsePriority(env.AGASTYA_JOB_PRIORITY),
     limits: {
       enabled: env.AGASTYA_JOB_OBJECT !== '0' && process.platform === 'win32',
       processMb: envPositive('AGASTYA_JOB_PROCESS_MB', Math.min(8192, Math.max(1024, Math.floor(ramMb / 2))), env),

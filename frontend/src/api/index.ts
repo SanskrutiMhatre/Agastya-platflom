@@ -216,9 +216,10 @@ export const contentApi = {
   saveWatermark: (id: string, w: { enabled: boolean; text: string; style: string }) => put<{ watermark: typeof w }>(`${P(id)}/watermark`, w),
 
   build: (id: string, compression?: number, allowRuleBreaks = false) => post<{ totalMs?: number; releaseLabel: string; pdfUrl: string; ruleBreaks: string[] }>(`${P(id)}/publish`, { ...(compression === undefined ? {} : { compression }), ...(allowRuleBreaks ? { allowRuleBreaks: true } : {}) }),
-  previewDmPdf: async (id: string, file: string): Promise<Blob> => {
+  /** `upToDate`: nothing changed since the server rendered this module's last preview, so that PDF is the answer (phase 7 build cache) */
+  previewDmPdf: async (id: string, file: string): Promise<{ blob: Blob; upToDate: boolean }> => {
     const res = await request<Response>('POST', `${P(id)}/publish/preview/${encodeURIComponent(file)}`, {}, { raw: true });
-    return res.blob();
+    return { blob: await res.blob(), upToDate: res.headers.get('X-Up-To-Date') === '1' };
   },
   pdfUrl: (id: string, download = false) => `${P(id)}/publish/pdf${download ? '?download=1' : ''}`,
   /** WP-14: the project's jobs, newest first (the Publication page lists its builds from them) */

@@ -65,6 +65,7 @@ npm start               # http://localhost:4040, one process serves UI and API
 | `AGASTYA_SECRETS_KEY_FILE` | `<workspace>/keys/secrets.key` | key that encrypts GitLab secrets at rest; **back it up with the database** |
 | `AGASTYA_SERVER_TIMING` | `admin` | per-request timing header: `admin` (database detail for administrators only), `full` or `off` |
 | `AGASTYA_PREWARM` | on | starts one job worker and its FOP JVM shortly after boot |
+| `AGASTYA_JOB_PRIORITY` | `normal` | scheduling priority of the job workers and their JVMs; `below-normal` (the old default) starves builds and Quick previews while other programs keep the processors busy |
 | `AGASTYA_VALIDATION_CACHE` | on | `0` = never answer the Validation page from the stored run of unchanged content (schema verdicts are also cached in `<workspace>/.agastya-cache/`, not in backups) |
 | `AGASTYA_FOP_HEAP_MB` | 1536 | `-Xmx` of the FOP JVM a worker starts (`0` = the JVM default) |
 

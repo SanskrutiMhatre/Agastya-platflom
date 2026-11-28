@@ -2639,3 +2639,42 @@ Headline numbers (this host, noisy): project reads at 1,000 modules, 10 concurre
 collab load 120 clients p95 19-29 ms, 171 MB RSS. PDF output byte-identical (wp30-pdf-regression baselines unchanged).
 
 Owed to Phase 9: everything in `docs/audit/PHASE-CHECKLIST.md` section 8, step 9.
+
+## Final verification fixes (p9fix1, 2026-11-28)
+
+Four e2e failures of the final verification run, two causes, both product bugs; two more found behind them once those passed.
+
+* **Builds and Quick previews starved on a busy machine** (`00-platform` "Quick preview and Generate", `zz-dmtypes` "quick preview of each
+  type", `publish-gate` "fixing the module unblocks Generate"). The editors' buttons were greyed with a spinner because the request was
+  still running: the traces show `POST /publish/preview/...` pending for 90 s and a 3-module `POST /publish` taking 39 s (gate refusal)
+  and 129 s. Cause: since WP-14 every job worker (and the FOP JVM and tools it starts) ran at below-normal priority, and Windows runs a
+  below-normal thread only when no normal one is ready; with the processors busy (parallel suites, browsers, the virus scanner) a job
+  barely ran. Measured with all 8 cores kept busy at normal priority: first Quick preview 237 s before (it finished when the load
+  stopped), 8.8 s after. Fix: workers run at normal priority (`pool.ts`); the job object's CPU cap ((cores - 1) / cores) already leaves
+  the server its core. `AGASTYA_JOB_PRIORITY=below-normal` restores the old behaviour (config.ts, SETUP.md). Not a live-editing or build
+  cache fault: the live save had flushed, and the requests reached the server.
+* A Quick preview answered from the build cache now says so: the route sends `X-Up-To-Date: 1` and the S1000D log reads "Rendered by the
+  server - up to date: nothing changed since the last preview, so that PDF is shown" instead of "Rendered by the server in 0.0 s".
+* **JSS editor at 1280 px: the Editor / Split / PDF switch was cut off** (`zz-core-routes`). The document tab row is as wide as the
+  canvas column; with the explorer and the Properties panel open it cannot hold the five labelled document commands and the switch, and
+  `.ed-doc-actions` did not shrink (`flex: none`), so `.doctabs` (overflow hidden) clipped the switch. The row is now a size container:
+  below 900 px the document commands (JSS: Save, Import project, Export JSS package, Convert, Export project; JSG: Import Word, Auto-save,
+  Save, Convert, Export) fold to their icons, the label kept in the button visually hidden (accessible name unchanged) with the title as
+  the tooltip; below 520 px the view switch drops its words. Export JSS package now has the package icon so the two exports differ.
+  Test ids unchanged.
+* **S1000D explorer menu cut off on its left** (the same spec, reached once JSS passed: "ow" for "Show"): the 240 px menu hung from the
+  filter button's right edge and ran past the pane into the clipped main area. It now hangs from the explorer head, aligned with the
+  pane's left edge.
+
+* **publish-gate test 3 (BREX breach), reached once test 2 passed**: the edit was refused by the live room ("This manual was submitted for
+  release: its documents are locked...") because test 2 ends with a release request, and since Phase 3 (collaboration decision C18) a
+  pending request locks the documents it covers; the classic save never had that lock. The spec now withdraws the submission first (the
+  Release page's "Withdraw the submission", what an author does to go on editing) and checks that the breach reached the file. Product fix
+  found on the way: Ctrl+S on a locked live data module showed "Saved <file>" although the room had taken the change back and the server
+  wrote nothing; it now says "Not saved: <the lock's reason>" (`studioSession.ts`).
+
+Checks: backend and frontend `tsc`, frontend build, `lint:theme` (0 literals, 0 contrast failures), `check:parity`,
+`scripts/ci/lint.mjs`; backend `editor-quick-preview` 3/3, `phase7-perf` 6/6 (an assertion and a test added: the
+up-to-date header, the priority setting), `wp14-jobs` 9/9 (one timing assertion failed once under load, passed on the rerun); e2e,
+each alone on port 4111 with msedge: `00-platform` 41/41, `zz-core-routes` 5/5, `zz-dmtypes` 11/11, `zz-responsive-layout` 18/18,
+`wp21-editor-chrome` 22/22, `publish-gate` 3/3, `collab-s1000d` 3/3.

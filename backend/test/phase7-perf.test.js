@@ -156,4 +156,14 @@ test('build cache: an unchanged rebuild is the same PDF file; a change of conten
   assert.equal(pv2.status, 200);
   assert.ok(pv2.buf.equals(pv1.buf));
   assert.equal(fs.statSync(prevAbs).mtimeMs, m1, 'an unchanged preview is not rendered again');
+  // the editor says which it was: a rendering, or the last one (up to date)
+  assert.equal(pv1.headers.get('x-up-to-date'), null, 'the first preview is rendered');
+  assert.equal(pv2.headers.get('x-up-to-date'), '1', 'the second one is marked up to date');
+});
+
+test('job workers run at normal priority unless AGASTYA_JOB_PRIORITY asks for below-normal (below-normal starved builds on a busy machine)', () => {
+  const { buildConfig } = require('../dist/config');
+  assert.equal(buildConfig({ ...process.env, AGASTYA_JOB_PRIORITY: '' }).jobs.priority, 'normal');
+  assert.equal(buildConfig({ ...process.env, AGASTYA_JOB_PRIORITY: 'below-normal' }).jobs.priority, 'below-normal');
+  assert.throws(() => buildConfig({ ...process.env, AGASTYA_JOB_PRIORITY: 'realtime' }), /job priority/);
 });

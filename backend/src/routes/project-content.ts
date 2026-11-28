@@ -511,8 +511,9 @@ export function registerProjectContentRoutes(app: Express): void {
 
   app.post(`${base}/publish/preview/:file`, view('reviewer', 'publish.preview'), wrap(async (req, res) => {
     csdb.resolveDmFile(req.project.id, param(req, 'file'));
-    const out = await jobs.run<{ pdf: string; totalMs?: number }>({ kind: 'preview', projectId: req.project.id, params: { file: param(req, 'file') }, actor: actor(req) });
+    const out = await jobs.run<{ pdf: string; totalMs?: number; upToDate?: boolean }>({ kind: 'preview', projectId: req.project.id, params: { file: param(req, 'file') }, actor: actor(req) });
     res.set('X-Build-Ms', String(out.totalMs ?? '')).set('X-Job-Id', String(out.jobId ?? ''));
+    if (out.upToDate) res.set('X-Up-To-Date', '1');            // phase 7: the preview the server rendered last time (nothing changed since)
     res.type('application/pdf').sendFile(out.pdf);
   }));
 
