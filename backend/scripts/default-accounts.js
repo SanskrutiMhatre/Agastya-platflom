@@ -30,6 +30,10 @@ async function main() {
   if (!ws) { console.error('Usage: node scripts/default-accounts.js --workspace <data folder>'); return 2; }
   // config.ts reads the environment once, at its first import: the data folder and the deployment go there before anything else is loaded
   process.env.AGASTYA_WORKSPACE_DIR = path.resolve(ws);
+  // An existing database means an upgrade or a data folder used before: it never gets default accounts, and Setup must not touch it (no open,
+  // no migration) - the upgrade leaves the database byte for byte as it was until the new server starts, so a rollback restores it exactly
+  // (scripts/release/installer.test.mjs). The server's own first start still covers a database that exists but was never initialised.
+  if (fs.existsSync(path.join(path.resolve(ws), 'publisher.db'))) { console.log('nothing created (the data folder already has a database)'); return 3; }
   process.env.AGASTYA_DEPLOYMENT = 'standalone';
   delete process.env.AGASTYA_MODE; delete process.env.AGASTYA_HOST;     // standalone = Mode A; nothing listens here
   const { config } = require(path.join(DIST, 'config'));

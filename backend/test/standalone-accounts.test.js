@@ -106,9 +106,13 @@ test("the installer's tool (scripts/default-accounts.js): exit 0 when it created
   assert.equal(first.status, 0, first.stderr + first.stdout);
   assert.match(first.stdout, /created: admin,manager,author,auditor/);
   assert.ok(!/@123/.test(first.stdout + first.stderr), 'the tool never prints a password');
+  // A data folder with a database (an upgrade): nothing is created and the database is not even opened - Setup's upgrade leaves it byte for
+  // byte as it was (scripts/release/installer.test.mjs "the upgrade did not change the database").
+  const dbBefore = fs.readFileSync(path.join(ws, 'publisher.db'));
   const second = run();
   assert.equal(second.status, 3, second.stderr + second.stdout);
-  assert.match(second.stdout, /nothing created \(already-created\)/);
+  assert.match(second.stdout, /nothing created \(the data folder already has a database\)/);
+  assert.deepEqual(fs.readFileSync(path.join(ws, 'publisher.db')), dbBefore, 'the tool did not touch an existing database');
 });
 
 test('configuration: AGASTYA_DEPLOYMENT is standalone or server (default server); standalone refuses a network server', () => {
