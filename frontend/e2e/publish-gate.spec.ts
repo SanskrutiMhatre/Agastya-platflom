@@ -106,6 +106,12 @@ test('fixing the module unblocks Generate, and a release can then be requested',
 test('a BREX breach is a draft that saves, then Generate is refused with the rule named; the Validation page lists it; fixing it unblocks', async () => {
   const dms = (await (await api.get(`/api/projects/${pid}/dms`)).json()).dms as Array<{ file: string; infoCode?: string }>;
   const proced = dms.find((d) => /-520A-/.test(d.file))!.file;
+  // The test before ends with the manual submitted for release. Since Phase 3 (collaboration decision C18) a submission locks the
+  // documents it covers in the live editor until it is approved, sent back or withdrawn (the edit below was taken back with "This manual
+  // was submitted for release..."), so the author first withdraws it, as she would to go on editing.
+  await page.goto(`${projectUrl}/release`);
+  await page.getByRole('button', { name: 'Withdraw the submission' }).click();
+  await expect(page.getByTestId('pending-request')).toHaveCount(0);
   await page.goto(`${projectUrl}/editor`);
   await expect(page.getByTestId('studio-host')).toBeVisible();
   await page.getByTestId('dm-list').locator(`[data-file="${proced}"]`).click();
@@ -122,6 +128,7 @@ test('a BREX breach is a draft that saves, then Generate is refused with the rul
   expect(edited).toBe(true);
   await page.keyboard.press('Control+s');
   await expect(page.locator('.toast', { hasText: 'Saved' }).first()).toBeVisible();
+  expect(((await (await api.get(`/api/projects/${pid}/dms/${proced}`)).json()).xml as string), 'the breach is stored').toContain('Only one title');
   await page.locator('.vs-btn', { hasText: 'Design' }).click();
 
   // the schema accepts it, so only the business rules stand in the way

@@ -434,6 +434,10 @@ class StudioSession {
     const ref = this.refs.get(ed.doc);
     try {
       if (ref?.live) {
+        // a locked document (checked out by someone else, in a pending release, read only): the room refused the change and took it back,
+        // and the server writes nothing, so this is not a save (it used to say "Saved" after the lock's own message)
+        const st = ref.live.state;
+        if (st && !st.writable) { this.notify(`Not saved: ${st.reason ?? 'you cannot change this document now.'}`, 'error'); return false; }
         // Phase 3: everything is already in the room; Save makes the server write the file and record a revision now
         const hash = await ref.live.save();
         this.refs.set(ed.doc, { ...ref, hash: hash ?? ref.hash });
