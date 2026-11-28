@@ -202,8 +202,11 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .tree-pane .tree-scroll { overflow: auto; flex: 1; min-height: 0; }
 .tree-foot { border-top: 1px solid var(--border-subtle); padding: var(--space-1h) var(--space-3); color: var(--text-secondary); font-size: var(--fs-xs); display: flex; gap: var(--space-3); flex: none; white-space: nowrap; overflow: hidden; }
 .tree-foot .ed-foot-bad { color: var(--danger); } .tree-foot .ed-foot-warn { color: var(--warning); }
-.ed-explorer-menu { position: relative; }
-.ed-explorer-menu > .menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: var(--z-menu); min-width: 240px; text-transform: none; letter-spacing: 0; font-weight: var(--fw-regular); font-size: var(--fs-sm); color: var(--text-primary); }
+/* the menu hangs from the explorer's head, aligned with the pane's left edge (hung from the filter button's right edge, its 240 px ran past
+   the pane's left side and the main area cut its first letters off: "ow" for "Show") */
+.tree-pane > .pane-head:has(> .ed-explorer-menu) { position: relative; }
+.ed-explorer-menu.v2-pop-anchor { position: static; }
+.ed-explorer-menu > .menu { position: absolute; top: calc(100% + 4px); left: var(--space-2); right: auto; z-index: var(--z-menu); min-width: 240px; text-transform: none; letter-spacing: 0; font-weight: var(--fw-regular); font-size: var(--fs-sm); color: var(--text-primary); }
 .ed-explorer-menu > .menu .item { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .ed-explorer-menu > .menu .item .k { color: var(--text-link); }
 .ed-explorer-menu > .menu .menu-label { padding: var(--space-1) var(--space-3); font-size: var(--fs-2xs); font-weight: var(--fw-semibold); letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary); }
@@ -250,6 +253,20 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .ed .ed-doc-actions .btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
 .ed .ed-doc-actions .btn:disabled { background: none; color: var(--text-disabled); }
 .ed .ed-doc-actions .v2-edautosave { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }
+/* The tab row is as wide as the canvas column, which the explorer and the Properties panel narrow (at 1280 px with both open it cannot hold
+   the labelled commands and the Editor | Split | PDF switch): below a width the document commands fold to their icons. The label stays in the
+   button, visually hidden, so it is still the button's accessible name; its title is the tooltip. Narrower still, the switch drops its words
+   (as it does in a narrow window). Nothing is clipped: every control stays inside the row. */
+.ed .doctabs { container: doctabs / inline-size; }
+@container doctabs (max-width: 900px) {
+  .ed .ed-doc-actions .btn { position: relative; width: 28px; padding: 0; justify-content: center; gap: 0; }
+  .ed .ed-doc-actions .btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ed .ed-doc-actions .v2-edautosave { position: relative; }
+}
+@container doctabs (max-width: 520px) {
+  .ed .ed-viewswitch .ed-viewswitch-label { display: none; }
+  .ed .ed-viewswitch button { width: 30px; padding: 0; }
+}
 
 /* the Properties panel */
 .ed .props .tabs { padding: 0 var(--space-1); flex: none; }

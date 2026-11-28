@@ -68,7 +68,7 @@ export function ExportProjectButton({ id, dirty = false, saveFirst, small = true
       toast('Project exported.', 'success');
     } catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
   };
-  return <button type="button" className={small ? 'btn sm' : 'btn'} onClick={() => void go()} disabled={busy} data-testid="export-project-archive" title="Download the whole project as one file (.jsspub.zip): its files, house style, logos and review comments. Import brings it back as a new project.">{busy ? <Spinner /> : <Icon name="download" size={12} />}{label}</button>;
+  return <button type="button" className={small ? 'btn sm' : 'btn'} onClick={() => void go()} disabled={busy} data-testid="export-project-archive" title="Download the whole project as one file (.jsspub.zip): its files, house style, logos and review comments. Import brings it back as a new project.">{busy ? <Spinner /> : <Icon name="download" size={12} />}<span className="btn-label">{label}</span></button>;
 }
 
 /** Converting the open document to another format: a new project is made, this one is not changed. */
@@ -86,7 +86,7 @@ export function ConvertButton({ id, from, name, dirty, saveFirst }: { id: string
   };
   return (
     <>
-      <button className="btn sm" onClick={() => { setTitle(''); setOpen(true); }} data-testid="convert-open" title="Make a new project from this document in another format; this one is not changed"><Icon name="refresh" />Convert</button>
+      <button className="btn sm" onClick={() => { setTitle(''); setOpen(true); }} data-testid="convert-open" title="Make a new project from this document in another format; this one is not changed"><Icon name="refresh" /><span className="btn-label">Convert</span></button>
       {open ? (
         <Modal title={done ? 'Conversion finished' : `Convert “${name}”`} onClose={close} width={640} buttons={done
           ? <><button className="btn" onClick={close}>Stay here</button><button className="btn primary" onClick={() => nav(`/projects/${done.project.id}`)} data-testid="convert-go">Open “{done.project.name}”</button></>
