@@ -131,9 +131,9 @@ export async function applyImport(projectId: string, entries: PackageEntry[], op
     const dest = path.join(originalsAbs, ...p.split('/'));
     if (path.relative(originalsAbs, dest).startsWith('..')) continue;
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    content.writeBuffer(projectId, dest, orig.bytes);
+    await content.writeBufferAsync(projectId, dest, orig.bytes);
   }
-  content.writeText(projectId, path.join(originalsAbs, 'change-log.json'), JSON.stringify({ batch: id, by: actor.username, rules: repair.rulesRun, changes: repair.changeLog }, null, 2));
+  await content.writeTextAsync(projectId, path.join(originalsAbs, 'change-log.json'), JSON.stringify({ batch: id, by: actor.username, rules: repair.rulesRun, changes: repair.changeLog }, null, 2));
 
   // ── 3. data modules ──────────────────────────────────────────────────────
   fs.mkdirSync(csdbAbs, { recursive: true });
@@ -141,7 +141,7 @@ export async function applyImport(projectId: string, entries: PackageEntry[], op
   for (const s of staged) {
     const abs = csdb.resolveDmFile(projectId, s.name);
     if (s.existed) previous.set(s.name, fs.readFileSync(abs, 'utf8'));
-    content.writeText(projectId, abs, s.xml);
+    await content.writeTextAsync(projectId, abs, s.xml);
   }
   await docIndex.syncProject(projectId, projectDir, nowIso());
   for (const s of staged) {
@@ -174,7 +174,7 @@ export async function applyImport(projectId: string, entries: PackageEntry[], op
       // A placeholder must never hide a real image; a real image replaces an earlier placeholder; two real ones need the overwrite flag.
       if (incomingIsPlaceholder || (!haveIsPlaceholder && !options.overwrite)) { mediaKept.push(name); continue; }
     }
-    content.writeBuffer(projectId, dest, incoming);
+    await content.writeBufferAsync(projectId, dest, incoming);
     media.push(name);
   }
 
@@ -197,7 +197,7 @@ export async function applyImport(projectId: string, entries: PackageEntry[], op
       fs.copyFileSync(pmAbs, `${pmAbs}.bak`); backup = `${path.basename(pmAbs)}.bak`;
       fs.copyFileSync(pmAbs, path.join(originalsAbs, 'previous-publication.xml'));
     }
-    content.writeText(projectId, pmAbs, xml);
+    await content.writeTextAsync(projectId, pmAbs, xml);
     publication = { mode: 'replaced', counts, reconstructed: repair.publication.reconstructed, backup };
   }
 

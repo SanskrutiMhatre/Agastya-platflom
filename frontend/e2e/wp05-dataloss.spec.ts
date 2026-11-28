@@ -239,6 +239,41 @@ test('FE-007 (classic): a refused save keeps the author\'s version: it can be do
   await expect(classic.getByTestId('jss-paper')).toContainText('THEIRS-MARKER', { timeout: 15_000 });
 });
 
+// Final verification (2-hour soak): a save refused because another program on the server held the file (a virus scan) answers 503 FILE_BUSY
+// (backend test final-file-busy.test.js makes the real lock). Here the answer is injected once, as FE-004 does: the editor shows the server's
+// message, keeps the text unsaved, does NOT show "The server is not answering" (it did answer), and the next Save goes through.
+for (const kind of ['jss', 'jsg'] as const) {
+  test(`FILE_BUSY (classic ${kind.toUpperCase()}): "in use by another program" is shown, the text is kept, no offline banner; Save again works`, async () => {
+    const marker = `BUSY-${kind.toUpperCase()}-MARKER `;
+    if (kind === 'jss') { await openJss(); await typeInPurpose(marker); }
+    else {
+      await classic.goto(`/projects/${jsg}/editor`); await expect(classic.getByTestId('jsg-host')).toBeVisible({ timeout: 30_000 });
+      await classic.locator('[data-testid="jsg-host"] [contenteditable="true"]').first().click(); await classic.keyboard.type(marker);
+      await expect(classic.getByTestId('jsg-state')).toHaveText(/Unsaved changes/);
+    }
+    const url = `**/api/projects/${kind === 'jss' ? jss : jsg}/${kind}`;
+    let refused = 0;
+    await classic.route(url, async (r) => {
+      if (r.request().method() === 'PUT' && refused++ === 0) {
+        await r.fulfill({ status: 503, headers: { 'retry-after': '5' }, contentType: 'application/json',
+          body: JSON.stringify({ error: 'The file is in use by another program on the server (for example a virus scan), so it could not be saved just now. Nothing was changed; try again in a few seconds.', code: 'FILE_BUSY', retryAfter: 5 }) });
+      } else await r.continue();
+    });
+    try {
+      await classic.getByTestId(`${kind}-save`).click();
+      await expect(classic.getByTestId('toasts-errors')).toContainText('in use by another program', { timeout: 15_000 });
+      expect(refused).toBe(1);
+      await expect(classic.getByTestId('server-unreachable')).toHaveCount(0);
+      await expect(classic.getByTestId(`${kind}-state`)).not.toHaveText(/^Saved/);
+      await expect(classic.getByTestId(kind === 'jss' ? 'jss-paper' : 'jsg-host')).toContainText(marker.trim());
+      await classic.getByTestId(`${kind}-save`).click();
+      await expect(classic.getByTestId(`${kind}-state`)).toHaveText(/Saved/, { timeout: 15_000 });
+    } finally { await classic.unroute(url); }
+    const saved = (await (await api.get(`/api/projects/${kind === 'jss' ? jss : jsg}/${kind}`)).json()).xml as string;
+    expect(saved).toContain(marker.trim());
+  });
+}
+
 test('FE-024 (classic): after a sign-out the next person finds no open document or draft of the previous one', async () => {
   await openJss();
   await typeInPurpose('PRIVATE-MARKER ');

@@ -443,6 +443,18 @@ connection* with a known user name, map one test group, sign in as a member, che
 * The installer and executables are signed only if the person who built them had a code-signing certificate (see PACKAGING.md). An unsigned build makes
   Windows SmartScreen show *"Windows protected your PC"* the first time; verify the SHA-256 in `SHA256SUMS.txt` before choosing *Run anyway*.
 * Antivirus products that scan every file write can slow publishing a large book; exclude the data folder if that happens.
+* **Antivirus scanning of the data folder (recommended: exclude it).** A real-time scanner (Microsoft Defender's `MsMpEng.exe` and
+  others), the Windows search indexer or a backup tool opens a file it has just seen written, and Windows will not replace a file that
+  another program holds open. A save writes a temporary copy and then renames it over the module, so while such a program reads the
+  module the rename is refused. The platform copes with this either way: it tries again for up to 5 seconds without holding up other
+  users, and if the file is still in use it refuses that one save with *"The file is in use by another program on the server (for example
+  a virus scan) ... try again in a few seconds"* (503 `FILE_BUSY`, with `Retry-After`). Nothing is changed by a refused save: the file
+  is the whole old version and the author's text stays in the editor; live co-editing keeps the changes in its log and writes them by
+  itself a few seconds later. Each refusal is a warning in `logs\agastya-server.log` and a `file.busy` row in the audit log naming the
+  file. If they are frequent, ask the administrator of the antivirus product to exclude the data folder (for Defender:
+  *Virus & threat protection settings → Exclusions → Add an exclusion → Folder*, or `Add-MpPreference -ExclusionPath <data folder>` in
+  an elevated PowerShell), or at least the `projects\` folder under it. This is a decision for the machine's administrator; the
+  platform never changes antivirus settings itself.
 
 ## 12. When something is wrong
 
@@ -460,6 +472,7 @@ connection* with a known user name, map one test group, sign in as a member, che
 | A project shows **Folder missing** | its folder under `projects\` was not there when the server started (a drive not mounted yet, antivirus quarantine, a moved folder, a partial restore). Nothing was deleted: the project keeps its members. Put the folder back and restart the server, or delete the project (type its name to confirm). |
 | A project from an import disappeared after a restart | the server was stopped while that import was still running; the half-made project is removed at the next start and the audit log says so (`project.import_discarded`). Import it again. |
 | "The server is busy for a moment" (503) | another program held the database longer than 5 seconds (a backup tool copying `publisher.db`, an antivirus scan, `--reset-admin`). Try again; configure backup tools to copy a stopped server's data folder, or the backup the platform makes. |
+| "The file is in use by another program on the server" (503 `FILE_BUSY`) on a save | an antivirus scan, the search indexer or a backup tool held that file for more than 5 seconds. Nothing was changed; save again. If it happens often, exclude the data folder from real-time scanning (section 11); the log line and the `file.busy` audit row name the file. |
 | The server log says "This database was written by a newer version of Agastya Platform" and the server stops | an older version was installed over a newer one. Nothing was changed. Install the newer version again, or restore a backup taken with this version (section 8). |
 | "... differs from the one this database applied (checksum)" | the program files were altered (a migration step was edited). Reinstall the version you run. |
 | "The database failed its integrity check" | the database file is damaged (disk fault, a copy taken while the server ran). Restore the newest platform backup into a new folder and point the server at it (section 7). |

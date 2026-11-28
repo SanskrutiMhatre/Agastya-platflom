@@ -68,7 +68,7 @@ export const dmFormat: CollabFormat = {
     assertModuleSize(text);                     // the same limit as a save from the editor
     assertUnique(projectId, file, text);        // an identity changed to another module's is not written (the room keeps it, and says so)
     if (revision) await saveRevisioned(projectId, rel, text, actor, 'collab', { selfWritten: true });
-    else content.writeText(projectId, rel, text);
+    else await content.writeTextAsync(projectId, rel, text);
     noteDmWritten(projectId, file, text);
   },
   readOnly(projectId, rel, docPath, user, projectRole) {

@@ -2708,3 +2708,63 @@ each alone on port 4111 with msedge: `00-platform` 41/41, `zz-core-routes` 5/5, 
 Checks: backend `tsc`, `scripts/ci/lint.mjs`; `wp18-delivery` 7/7, `phase7-perf` 7/7, `jss-cover-isolation` 6/6, `wp33-fo-scaling`
 1/1 twice, `wp30-pdf-regression`, `packages`, `api`, `phase8-cleanup`, `authz-matrix`, `wp10-seams`, `routes-guarded` (results in the
 hand-back).
+
+### p9fix3 (2026-11-28): a save refused with 500 EPERM when another program held the file
+
+* **Finding** (2-hour soak, 20 authors, 145,000 requests): two `PUT /api/projects/:id/dms/:file` answered 500 INTERNAL with
+  `EPERM: operation not permitted, rename '<csdb>\.DMC-...XML.tmp-...' -> '<csdb>\DMC-...XML'` from `renameWithRetry`
+  (`storage/atomicWrite.ts`) under `saveRevisioned`. Cause: Windows refuses to replace a file that another handle holds open. The old
+  retry made 8 tries with blocking pauses of 15..120 ms (~540 ms in all, the event loop stopped meanwhile) and then failed the save as a
+  bug. Measured on this machine (Windows Server 2025, Node 22): a file held open by another process without FILE_SHARE_DELETE
+  (PowerShell `[System.IO.File]::Open(p,'Open','Read','Read')`, what a virus scanner, the indexer or a backup tool does) refuses the
+  rename with EPERM; **so does a handle open in Node itself**, although libuv opens with FILE_SHARE_DELETE - `MoveFileExW` without POSIX
+  semantics cannot replace an open file at all. Neither failure in the soak lines up with a backup (900 s) or a publish (300 s); the soak's
+  data folder is under `%TEMP%`, scanned by Defender, the likely holder.
+* **Fix** (`storage/atomicWrite.ts`): `writeFileAtomicAsync` and the grouped `writeFilesAtomic` retry the rename with a growing pause
+  (10, 20, 40, 80, 160, then 250 ms) for up to 5 s (`atomicTuning.asyncBudgetMs`) on timers, so the server keeps answering; the first try
+  is synchronous, so a save that meets no lock keeps its no-yield check-then-rename. Used by every save on an async chain: `saveRevisioned`
+  (S1000D, objects, JSS, JSG, the live write-back with a revision), the live write-back without one, the GitLab pull (binary files too),
+  the package and archive imports (`importer/apply.ts`, `writeFilesAtomic`). The grouped writer, once it has had to wait, re-checks that
+  no later file of the batch was created or removed meanwhile. The sync `writeFileAtomic` / `commitFile` stays for callers that cannot
+  await (settings, side files, the engines' PDF commit), with a short blocking budget (500 ms). When the budget runs out the write throws
+  `FileBusyError` (code `FILE_BUSY`; target untouched, temporary file removed); `ContentStore` gains `writeTextAsync` / `writeBufferAsync`.
+* **Answer**: `services/http.ts` `fileBusy` (also inside a `BatchWriteError`) -> **503 `FILE_BUSY`, `Retry-After: 5`**, "The file is in
+  use by another program on the server (for example a virus scan), so it could not be saved just now. Nothing was changed; try again in a
+  few seconds." (no server path in the answer), in `wrap()` and in the app's error handler; a warning in the server log naming the file
+  and a `file.busy` audit row (`app.ts`). Each rename that had to wait logs `[atomic] the rename of X waited N ms` (`atomicStats`).
+* **Live co-editing** (`collab/rooms.ts`): a write-back refused with FILE_BUSY keeps the room dirty (the updates are already in the SQLite
+  log), tells the members "your changes are kept here; ... it will be written again in a few seconds" (WRITE_BACK_REFUSED, a warning toast)
+  and schedules its own retry (a Save's revision kept), so it lands even if nobody types again.
+* **Frontend** (`api/client.ts`): a 503 that carries one of our codes (BUSY, FILE_BUSY) is the server answering and no longer raises
+  "The server is not answering"; the S1000D Studio (`studioSession.ts` notify) and the JSS/JSG editors (`useDocEditor` toast) already show
+  the server's message and keep the text unsaved, so Save again works.
+* **Readers that can block a writer**: our own synchronous reads cannot overlap a rename on the same thread; asynchronous ones can (a read
+  stream). The zip writer (platform backup, project archive export) streamed each file, holding it open while a slow download drained; a
+  file up to 4 MB (every data module) is now read in one synchronous call (`zipio.ts addFile`), bigger ones stream as before. The CSDB
+  watcher (`fs.watch`) holds the folder, not its files: no effect (tested). xsltproc and FOP (other processes) open what they read without
+  share-delete for the moment they read it; the 5 s window covers that.
+* **Found on the way** (`projectFiles.ts withDocumentLock`): a save can now wait inside the document lock, so one file must be one lock
+  however the caller names it; the key is made canonical (relative to the project, forward slashes, case-folded on Windows). Before, the
+  JSS service (backslash path) and its live room (forward slashes), or an object save (absolute path) and the GitLab pull (relative), took
+  different locks for the same file.
+* **Docs**: OPERATIONS.md section 11 (antivirus scanning of the data folder: recommend the administrator excludes it; the app copes
+  either way; the platform never changes antivirus settings) and a row in section 12.
+* **Tests**: `test/final-file-busy.test.js` (Windows; skipped elsewhere with the reason) holds the file from a child PowerShell:
+  the lock is real and a Node handle blocks a replace too (waited for); a watched folder blocks nothing; the zip writer no longer holds a
+  2 MB file while its output is backed up (fails with the old streaming `addFile`: checked by switching it back in dist); a DM save
+  through a 1.5 s lock answers 200 after 1.74 s with the worst 10 ms-timer lateness 60 ms; a 7 s lock answers 503 FILE_BUSY,
+  `Retry-After: 5`, after 5.1 s (lateness 53 ms), the file the whole old one, no temporary file, a `file.busy` audit row naming the
+  file, and the same save sent again goes through; the sync writer gives up after its 500 ms budget with FileBusyError; the grouped
+  writer waits 1.7 s without blocking; a live write-back meeting a 7 s lock keeps the change, warns the room, and writes it (with the
+  Save's `collab` revision) by itself once the lock goes. 6/6. Frontend: `api/client.test.ts` (FILE_BUSY reaches the caller with its
+  message and no offline signal; a proxy's bare 503 still signals) 2/2; e2e `wp05-dataloss` gains FILE_BUSY (classic JSS, classic
+  JSG): the message shown, text kept, no "not answering" banner, Save again saves - 16/16 on port 4117 with msedge.
+* **Checks**: backend and frontend `tsc`, `scripts/ci/lint.mjs` (any.backend back at its baseline 277), `check:parity`; backend, each
+  alone: `wp11-integrity` 16/16, `wp32-event-loop` 1/1, `phase8-cleanup` 6/6, `collab-rooms` 15/15, `gitlab` 13/13, `project-archive`
+  5/5, `wp12-backup-restore` 7/7, `packages` 10/10, `api` 17/17, `zipio` 5/5, `wp10-storage-contract` 15/15; guards `authz-matrix`
+  6/6, `wp29-audit-coverage` 2/2, `wp10-seams` 11/11, `routes-guarded` 1/1; frontend vitest `client`, `query`, `stores`,
+  `AuthScreens`, `handshake`.
+* **Soak, 20 min** (`scripts/soak.js --minutes 20 --authors 20 --projects 5`): server stayed up, no crash, no failure; load 24,729
+  requests, p95 36.9 ms, errors 0, silent overwrites 0, acceptance PASS; publishes 4/4, backups 2/2; 0 5xx answers among 3,459 PUTs;
+  event-loop p99 37.7 -> 40.7 ms (max 66.3). No rename had to wait in this run (0 `[atomic]` lines; the 2-hour run met 2 in 145,000
+  requests), so the soak shows the change costs nothing on the normal path; the waiting and refusing paths are shown by the test above.

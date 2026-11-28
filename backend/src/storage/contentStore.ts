@@ -13,7 +13,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { writeFileAtomic, writeFilesAtomic, BatchWriteError } from './atomicWrite';
+import { writeFileAtomic, writeFileAtomicAsync, writeFilesAtomic, BatchWriteError } from './atomicWrite';
 
 export interface ContentStat { size: number; mtimeMs: number; isDirectory: boolean }
 
@@ -30,6 +30,14 @@ export interface ContentStore {
   writeText(projectId: string, rel: string, text: string): void;
   /** The same for binary content (pictures, uploaded files). */
   writeBuffer(projectId: string, rel: string, data: Uint8Array): void;
+  /**
+   * Final verification: `writeText` for async callers (every save, the live write-back, the GitLab pull, the imports). A file another program
+   * holds open (a virus scan) is waited for up to 5 s without blocking the server; still locked, it throws FileBusyError (503 FILE_BUSY).
+   * The sync `writeText` waits at most 0.5 s, blocking: keep it for callers that cannot await.
+   */
+  writeTextAsync(projectId: string, rel: string, text: string): Promise<void>;
+  /** The same for binary content. */
+  writeBufferAsync(projectId: string, rel: string, data: Uint8Array): Promise<void>;
   /**
    * Phase 8: write several text files with the same per-file guarantee, their flushes grouped (storage/atomicWrite.ts writeFilesAtomic).
    * Nothing is renamed until every file is flushed and `precommit` (synchronous, right before the renames) has passed; a failure after that
@@ -85,6 +93,10 @@ export class LocalFolderStore implements ContentStore {
   writeText(projectId: string, rel: string, text: string): void { const p = this.pathOf(projectId, rel); writeFileAtomic(p, text, 'utf8'); told(projectId, p, 'write'); }
 
   writeBuffer(projectId: string, rel: string, data: Uint8Array): void { const p = this.pathOf(projectId, rel); writeFileAtomic(p, data); told(projectId, p, 'write'); }
+
+  async writeTextAsync(projectId: string, rel: string, text: string): Promise<void> { const p = this.pathOf(projectId, rel); await writeFileAtomicAsync(p, text, 'utf8'); told(projectId, p, 'write'); }
+
+  async writeBufferAsync(projectId: string, rel: string, data: Uint8Array): Promise<void> { const p = this.pathOf(projectId, rel); await writeFileAtomicAsync(p, data); told(projectId, p, 'write'); }
 
   async writeTexts(projectId: string, files: Array<{ rel: string; text: string }>, precommit?: () => void): Promise<void> {
     const batch = files.map((f) => ({ target: this.pathOf(projectId, f.rel), data: f.text }));

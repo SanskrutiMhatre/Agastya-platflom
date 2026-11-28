@@ -181,6 +181,8 @@ export class ZipFileReader {
 const w16 = (n: number) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
 const w32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
 const w64 = (n: number) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+/** Final verification: files up to this size are read in one call by the zip writer (addFile), so they are never held open while a save renames. */
+const SMALL_FILE = 4 * 1024 * 1024;
 function dosOf(d: Date) { return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() }; }
 
 /** One entry as written: the stored name, the uncompressed size, its CRC-32 and SHA-256 (of the bytes actually read). */
@@ -200,9 +202,16 @@ export class ZipStreamWriter {
     if (!this.out.write(b)) await new Promise<void>((res, rej) => { const ok = () => { this.out.off('error', fail); res(); }; const fail = (e: Error) => { this.out.off('drain', ok); rej(e); }; this.out.once('drain', ok); this.out.once('error', fail); });
   }
 
-  /** Add a file from disk, streamed: never held in memory. Returns what was written (WP-12: the backup manifest records the SHA-256). */
+  /**
+   * Add a file from disk. Returns what was written (WP-12: the backup manifest records the SHA-256).
+   * Final verification: on Windows an open file cannot be replaced by a rename (not even with FILE_SHARE_DELETE, which libuv sets), so a read
+   * stream held open while a slow download or a backup drains it would make a save of that file wait (storage/atomicWrite.ts). A file up to
+   * SMALL_FILE bytes (every data module, nearly every picture) is therefore read in ONE synchronous call: it is open only inside that call,
+   * which a save on this thread can never overlap. Bigger files are streamed as before (never held in memory).
+   */
   async addFile(name: string, abs: string, opts: { store?: boolean } = {}): Promise<ZipAdded> {
     const st = fs.statSync(abs);
+    if (st.size <= SMALL_FILE) { const data = fs.readFileSync(abs); return this.addStream(name, Readable.from([data]), data.length, st.mtime, opts.store); }
     return this.addStream(name, fs.createReadStream(abs, { highWaterMark: 256 * 1024 }), st.size, st.mtime, opts.store);
   }
 

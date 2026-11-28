@@ -6,7 +6,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { config, nowIso } from './config';
-import { dbBusy, diskFull } from './services/http';
+import { dbBusy, diskFull, fileBusy, answerFileBusy, onFileBusy } from './services/http';
 import { store, sessionsSvc, authz, audit, auditedTx, limiter, docIndex, projectDirFor, publicRoute, clientIp, securityPolicy, auditHealth, authProvider, defaultContext } from './context';
 import { signInThrottled } from './services/securityEvents';
 import { accessLog } from './services/log';
@@ -70,6 +70,15 @@ export function createApp(): express.Express {
   app.use(requestMetrics);                        // WP-28: request time, in-flight and 5xx counts for /api/admin/metrics
   app.use(requestContextMiddleware(clientIp));   // every audit row gets the client address; a 500 answers with this request's id (WP-03)
   if (config.log.access) app.use(accessLog());   // WP-29: one structured line per request (method, route template, status, ms, user id)
+  // Final verification: a save refused because another program held the file (503 FILE_BUSY) is a warning in the log and an audit row naming the file
+  onFileBusy((req, file) => {
+    const r = req as unknown as { auth?: { user?: { id: string; username: string } }; project?: { id: string } };
+    const user = r.auth?.user ?? null;
+    const projectId = r.project?.id ?? req.params?.id ?? null;
+    console.warn('[api]', req.method, req.originalUrl, `file busy (held open by another program; answered 503 FILE_BUSY): ${file}`);
+    audit({ actorId: user?.id ?? null, actorUsername: user?.username ?? null, action: 'file.busy', projectId, targetType: projectId ? 'project' : 'file', targetId: projectId,
+      meta: { file, method: req.method, route: req.originalUrl.split('?')[0] } });
+  });
   app.use(securityHeaders);                      // CSP, nosniff, framing, referrer (ENT-012, FE-017); HSTS on TLS in Mode B (WP-26)
   // WP-26: the Host must name this server (DNS rebinding); the same rule guards the WebSocket upgrade (services/broadcast.ts).
   app.use((req, res, next) => {
@@ -181,6 +190,8 @@ export function createApp(): express.Express {
     if (full) { console.error('[api] disk full:', err.message); return void res.status(full.status).json({ error: full.message, code: full.code }); }
     const busy = dbBusy(err);
     if (busy) { res.setHeader('Retry-After', '3'); return void res.status(busy.status).json({ error: busy.message, code: busy.code }); }
+    const locked = fileBusy(err);
+    if (locked && !res.headersSent) return void answerFileBusy(req, res, locked);
     // body-parser and friends set a 4xx status on their own errors (a malformed JSON body is the client's mistake, not a 500)
     const status = Number((err as any).status ?? (err as any).statusCode);
     if (status >= 400 && status < 500) return void res.status(status).json({ error: status === 413 ? 'The request is too large.' : 'The request could not be read.', code: status === 413 ? 'TOO_LARGE' : 'BAD_REQUEST' });

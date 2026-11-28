@@ -124,7 +124,7 @@ export const jsgFormat: CollabFormat = {
   async writeBack(projectId, rel, text, actor, revision) {
     assertJsgWritable(projectId, text);
     if (revision) await saveRevisioned(projectId, rel, text, actor, 'collab', { selfWritten: true });
-    else content.writeText(projectId, rel, text);
+    else await content.writeTextAsync(projectId, rel, text);
     syncIdentity(projectId, 'jsg', text);              // the document codes kept in the backend follow the text, as after a save
   },
   leasePart: '',
