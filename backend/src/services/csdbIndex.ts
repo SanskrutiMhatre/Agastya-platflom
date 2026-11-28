@@ -220,7 +220,7 @@ export function noteDmWritten(projectId: string, file: string, xml: string | nul
 }
 
 /** Forget every identity index (tests; a restore or import that rewrote a whole CSDB may call it too, though the folder time already does). */
-export function clearIdentityIndexes(): void { identIndexes.clear(); listings.clear(); }
+export function clearIdentityIndexes(): void { identIndexes.clear(); listings.clear(); for (const d of [...watches.keys()]) closeWatch(d); }
 
 /*
   Phase 7 (docs/phase3/performance.md, item 2): the LISTING is kept per CSDB folder too. Before, every `listDms` stat-ed every module (1,000
@@ -230,8 +230,12 @@ export function clearIdentityIndexes(): void { identIndexes.clear(); listings.cl
       collaboration write-back, the importer, a restore and anything outside the platform that adds or removes a file make the next call list
       the folder again;
     * the platform's own create, save and delete (csdb.ts -> noteDmWritten) replace that one entry in place (one stat) instead of a re-listing;
-    * a file edited IN PLACE by a tool outside the platform leaves the folder time alone: it is picked up within LIST_MAX_AGE_MS
-      (`AGASTYA_CSDB_LIST_TTL_MS`, default 5 s), after which the folder is listed again in full (the per-file identity memo keeps that cheap);
+    * a file edited IN PLACE by a tool outside the platform leaves the folder time alone (NTFS does not touch a folder's time for a write to
+      a file in it). Final verification: a folder watcher (fs.watch, one per kept listing) records the module names the system reports
+      changed, and the next call re-stats just those files (one stat each) before answering, so such an edit is seen by the next request.
+      The watcher only records names; the stats run on the request path. When no watcher can be opened, or it fails, or it reports a change
+      without a name, the next call lists the folder again in full. As a safety net the folder is listed again in full after
+      LIST_MAX_AGE_MS anyway (`AGASTYA_CSDB_LIST_TTL_MS`, default 5 s; the per-file identity memo keeps that cheap);
     * the summaries handed out are frozen and shared (no copy per request); each call gets its own array, so a caller may sort or filter it.
   Callers that must see a change made a moment ago outside the platform call `invalidateListing(projectId)`.
 */
@@ -242,6 +246,64 @@ const LIST_MAX = 64;
 let listingScans = 0;
 /** How many full folder listings have run (tests and the perf report). */
 export function listingScanCount(): number { return listingScans; }
+
+/*
+  The watcher per kept listing (see above). `names` = the module files reported changed since the last look; `all` = list the folder in
+  full. Watchers do not keep the process alive (persistent: false) and close with their listing.
+*/
+interface Watch { watcher: fs.FSWatcher | null; names: Set<string>; all: boolean }
+const watches = new Map<string, Watch>();
+let watchedRechecks = 0;
+/** How many times a kept listing was brought up to date from watcher reports (tests). */
+export function watchedRecheckCount(): number { return watchedRechecks; }
+/** The folders watched now (tests). */
+export function watchedFolders(): string[] { return [...watches.keys()]; }
+
+function watchOf(dir: string): Watch {
+  const had = watches.get(dir);
+  if (had) return had;
+  const w: Watch = { watcher: null, names: new Set(), all: false };
+  // drop this watcher and the listing it guarded: the next call lists the folder in full and opens a new watcher
+  const drop = (): void => {
+    try { w.watcher?.close(); } catch { /* already closed */ }
+    if (watches.get(dir) === w) { watches.delete(dir); listings.delete(dir); }
+  };
+  try {
+    w.watcher = fs.watch(dir, { persistent: false }, (_ev, name) => {
+      const n = name == null ? '' : String(name);
+      if (!n) { w.all = true; return; }                                    // a report without a name (e.g. an overflow): list in full
+      // On Windows a watched folder that is deleted or moved away is reported as its own full path, again and again without end (it spins
+      // the CPU and keeps the process from exiting). Close at once.
+      if (/[\\/]/.test(n)) { drop(); return; }
+      if (DM_FILE_RE.test(n)) w.names.add(n);
+    });
+    w.watcher.on('error', drop);
+  } catch { w.watcher = null; }
+  watches.set(dir, w);
+  return w;
+}
+function closeWatch(dir: string): void {
+  const w = watches.get(dir);
+  if (!w) return;
+  watches.delete(dir);
+  try { w.watcher?.close(); } catch { /* already closed */ }
+}
+
+/** Re-stat the files a watcher reported; a changed one gets a new summary and the listing's version moves on. */
+function recheckNames(dir: string, l: Listing, names: Iterable<string>): void {
+  let changed = false;
+  for (const f of names) {
+    const abs = path.join(dir, f);
+    let st: fs.Stats | null;
+    try { st = fs.statSync(abs); if (!st.isFile()) st = null; } catch { st = null; }
+    const old = l.byFile.get(f);
+    if (!st) { if (old) { l.byFile.delete(f); changed = true; } continue; }
+    if (old && sameFile(statOf.get(old), st)) continue;                 // the platform's own write, already noted in place
+    const d = frozen(summaryFrom(abs, f, st)); statOf.set(d, st); l.byFile.set(f, d);
+    changed = true;
+  }
+  if (changed) { l.sorted = null; l.version++; identIndexes.delete(dir); }
+}
 
 const sameFile = (a: fs.Stats | undefined, b: fs.Stats): boolean =>
   !!a && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs && a.ino === b.ino;
@@ -269,12 +331,18 @@ function scanFolder(dir: string, t: number, prev: Listing | undefined): Listing 
 
 function listingOf(dir: string): Listing | null {
   const t = dirTime(dir);
-  if (t === null) { listings.delete(dir); return null; }
+  if (t === null) { listings.delete(dir); closeWatch(dir); return null; }
   const had = listings.get(dir);
-  if (had && had.dirMtimeMs === t && Date.now() - had.checkedAt < LIST_MAX_AGE_MS) return had;
+  const w = watchOf(dir);                                                // opened before the first listing, so no change falls in between
+  // without a watcher (none could be opened) the kept listing is trusted for the TTL, as before
+  if (had && !w.all && had.dirMtimeMs === t && Date.now() - had.checkedAt < LIST_MAX_AGE_MS) {
+    if (w.names.size) { const names = [...w.names]; w.names.clear(); watchedRechecks++; recheckNames(dir, had, names); }
+    return had;
+  }
+  w.names.clear(); w.all = false;                                        // the full listing below covers every report so far
   const l = scanFolder(dir, t, had);                                     // the time read BEFORE the listing
   listings.delete(dir); listings.set(dir, l);
-  if (listings.size > LIST_MAX) { const first = listings.keys().next().value; if (first !== undefined) listings.delete(first); }
+  if (listings.size > LIST_MAX) { const first = listings.keys().next().value; if (first !== undefined) { listings.delete(first); closeWatch(first); } }
   return l;
 }
 

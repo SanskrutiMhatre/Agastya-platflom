@@ -2,6 +2,7 @@
 // Phase 7 (docs/phase3/performance.md): the caches added for 100+ users must never answer with something stale. Each test changes what a
 // cache keeps and checks the next answer equals a fresh computation:
 //   * the module listing (csdbIndex) after a create, a save, a delete, a file added by hand and an in-place edit after the listing TTL;
+//     its folder watcher closes when the watched folder is deleted from disk;
 //   * GET /dms's kept answer after a save and a lock;
 //   * the publication model memo after writePm, against a fresh parse of the file;
 //   * the display fingerprint (reused listing) against the decision fingerprint (own scan);
@@ -77,6 +78,30 @@ test('the module listing follows a create, a save, a delete, a file added by han
   // delete: gone at once
   assert.equal((await author.req('DELETE', `/api/projects/${pid}/dms/${hand}`)).status < 300, true);
   assert.ok(!(await files()).includes(hand));
+});
+
+test('the folder watcher behind the kept listing lets go of a CSDB folder deleted from disk, and a folder made again is watched again', async () => {
+  // On Windows a watched folder that is deleted is reported as its own path again and again without end (a spinning CPU, and the
+  // process never exits). The watcher closes on that report; the listing of the folder made again equals a fresh scan.
+  const csdb = require('../dist/services/csdb');
+  const ci = require('../dist/services/csdbIndex');
+  const p = await author.post('/api/projects', { name: 'Perf seven watched', pipeline: 's1000dtofo' });
+  assert.equal(p.status, 201);
+  const id = p.json.project.id;
+  assert.equal((await author.post(`/api/projects/${id}/dms`, { file: DM_DESC, xml: h.sample(DM_DESC) })).status, 201);
+  const folder = csdb.csdbDir(id);
+  assert.deepEqual(csdb.listDms(id).map((d) => d.file), [DM_DESC]);
+  assert.ok(ci.watchedFolders().includes(folder), 'the listed folder is watched');
+  fs.rmSync(folder, { recursive: true, force: true });
+  for (let i = 0; i < 100 && ci.watchedFolders().includes(folder); i++) await wait(20);
+  assert.ok(!ci.watchedFolders().includes(folder), 'the watcher of the deleted folder is closed');
+  assert.deepEqual(csdb.listDms(id), [], 'nothing listed for a missing folder');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, DM_PROC), h.sample(DM_PROC), 'utf8');
+  assert.deepEqual(csdb.listDms(id).map((d) => d.file), [DM_PROC]);
+  assert.ok(ci.watchedFolders().includes(folder), 'watched again');
+  const listed = csdb.listDms(id); csdb.invalidateListing(id);
+  assert.deepEqual(JSON.parse(JSON.stringify(listed)), JSON.parse(JSON.stringify(csdb.listDms(id))));
 });
 
 test('GET /dms: the kept answer is replaced after a save and after a lock', async () => {

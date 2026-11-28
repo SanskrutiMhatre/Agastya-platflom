@@ -171,7 +171,8 @@ export interface Config {
   /**
    * Phase 7 (docs/phase3/performance.md): AGASTYA_SERVER_TIMING = admin (default: the Server-Timing database detail for administrators only,
    * the total for everyone), full (the detail for everyone, as the bench measures) or off (no header). AGASTYA_CSDB_LIST_TTL_MS = how long a
-   * kept module listing is trusted for an edit made in place by hand, outside the platform, that does not change the folder (default 5000).
+   * kept module listing is trusted at most before a full re-listing (default 5000). An edit made in place by hand is seen at once by the
+   * folder watcher in csdbIndex.ts; the TTL is its safety net, and the only check where no watcher can be opened.
    */
   perf: { serverTiming: 'admin' | 'full' | 'off'; csdbListTtlMs: number };
 }
