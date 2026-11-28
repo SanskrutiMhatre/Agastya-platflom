@@ -51,9 +51,10 @@ the navbar for all three editors, JSS/JSG themed sheets, consistency of every pa
 * **Small UI:** status text, Wi-Fi icon and sidebar Settings removed (Settings in the account menu; version under "About Agastya").
 * **Phase 8 cleanup: done** (0a100f3 backend, 061f2ab editors/collaboration: moved block keeps concurrent typing, live-editing spec
   rewrites with classic coverage, JSG opening in slices). Not built: per-chapter live lock (a chapter check-out locks the whole book).
-* **Next: Phase 9, the comprehensive final verification** (full gate, all e2e and visual suites, collab load, security, offline,
-  build and installer) run in parallel shards on separate ports; fix and re-run until it passes. Testing policy until then: targeted
-  checks only (owner, P3-7).
+* **Phase 9 final verification: done (2026-11-29)**, see `docs/audit/IMPLEMENTATION-LOG.md` "Phase 9 final verification": 8 real
+  bugs found and fixed, every suite green on re-run, speed budgets 0 FAIL on a quiet host. Open: the real installer test after
+  52ccb13 (writes per-user registry entries: owner's OK or another machine) and the EXTERNAL list in `docs/audit/PHASE-CHECKLIST.md`.
+  Release-tools installer/host tests write HKCU: never run them here without the owner's OK.
 
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by

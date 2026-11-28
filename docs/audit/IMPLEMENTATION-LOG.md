@@ -2768,3 +2768,37 @@ hand-back).
   requests, p95 36.9 ms, errors 0, silent overwrites 0, acceptance PASS; publishes 4/4, backups 2/2; 0 5xx answers among 3,459 PUTs;
   event-loop p99 37.7 -> 40.7 ms (max 66.3). No rename had to wait in this run (0 `[atomic]` lines; the 2-hour run met 2 in 145,000
   requests), so the soak shows the change costs nothing on the normal path; the waiting and refusing paths are shown by the test above.
+
+## Phase 9 final verification (2026-11-28/29)
+
+Run as parallel shards on separate ports (owner-approved faster plan); evidence under C:\tmpx\p9\ (not committed). Commit tested: 9dc7cf3,
+fixes merged up to 52ccb13.
+
+| Run | First result | After fixes |
+|---|---|---|
+| Gate (release stages minus build, e2e, visual, perf, package, readiness) | 156/162 | all 6 resolved (below) |
+| e2e shard A (platform, editors) | 102 pass, 1 fail, 32 not run | 00-platform + publish-gate 44/44 |
+| e2e shard B (Phase 3 features, publishing) | 46 pass, 1 fail | in the re-runs above |
+| e2e shard C (routes, layout, 21 types) | 81 pass, 2 fail, 6 not run | layout, dmtypes, JSS/JSG editors 59/59 |
+| Visual (light + dark) | 51 pass, 16 changed by design | re-captured, verified 67/67 (533f520) |
+| Collaboration load, 120 + 15 + 15 clients | converged, written back | - |
+| Soak 2 h, 20 authors | 2 x 500 (EPERM rename) | fixed; 20-min soak 0 errors |
+| Speed budgets (quiet host, median of 3) | 17 FAIL under Defender load | 0 FAIL, 43 ok, 10 over target |
+| Installer build (non-release) | needs Node 24 | built with the pinned Node 24.22.3; verify-release OK (unsigned) |
+
+Real bugs found and fixed: job workers at below-normal priority starved PDF jobs on a busy host (Quick preview / Generate looked stuck);
+JSS/JSG tab row clipped at 1280 px; S1000D explorer menu clipped; Ctrl+S on a locked live module said "Saved"; an on-disk edit unseen for up
+to 5 s (Phase 7 kept listing; CSDB folder watcher); a Windows file lock failed a save with 500 (async retry, then 503 FILE_BUSY); the
+standalone installer's default-accounts step opened and migrated the database on an upgrade (rollback not exact; 52ccb13); a missing tooltip.
+Test-only: cover fingerprints re-taken for the owner's new sample text (layout identical, month normalised); publish-gate withdraws a
+pending release before its BREX test (the live editor locks pending documents by design).
+
+Load-only failures, passing on a quiet host: wp33-fo-scaling (3.02 vs 3.0), 4 rules.test grammar checks (180 s timeout; 74-93 s quiet).
+The busy host was Microsoft Defender scanning the tests' temporary folders (about 3.7 CPU-hours); the platform never changes antivirus
+settings (docs/OPERATIONS.md section 11).
+
+Process note: the release-tools stage includes installer.test.mjs and host.test.mjs, which add and remove per-user (HKCU) uninstall entries
+and a Start-menu folder. They ran once in this gate; afterwards no Agastya entry or folder remained. They are not to be run on this machine
+again without the owner's OK.
+
+Still open: the real installer test after 52ccb13 (owner's OK or a separate machine); the EXTERNAL list in PHASE-CHECKLIST.md section 8.

@@ -128,16 +128,22 @@ Testing policy (P3-7): targeted checks only while implementing; one comprehensiv
 - ✅ 8. Cleanup: backend (0a100f3: batched fsync, PM append, incremental BREX, tailwind removed, any typed, docs); editors/collaboration
   (061f2ab: moved block keeps concurrent typing, selection re-map, kept undo, JSG opening in slices 263 -> <200 ms, one XML escaper,
   live-editing spec rewrites with classic coverage). Not built: per-chapter live lock (a chapter check-out locks the whole live book)
-- ✅ Owner pushed `main` up to 0137b2c; ⬜ owner pushes the cleanup merge 061f2ab
-- ⬜ 9. Comprehensive final verification, in parallel shards on separate ports (fix and re-run only what fails):
-  - ⬜ Full gate (excluding the package/readiness stages: they write HKCU and need a real certificate)
-  - ⬜ Backend suite, frontend vitest, all e2e specs (sharded), visual suite (alone, one ordered run, baselines re-captured once
-    then verified by a second run; the Studio, JSS and JSG editor baselines change by design with live editing)
-  - ⬜ All three editors; collaboration concurrency, sync, conflicts (collab-load 120+ clients across S1000D/JSS/JSG)
-  - ⬜ Author and reviewer workflows; PDF annotations; GitLab, repositories, MRs (mock GitLab)
-  - ⬜ Standalone and server installs; auth, authz, security scans
-  - ⬜ API, DB, memory, CPU, frontend performance (speed budgets, median of 3, re-measured on a quiet machine); soak capped at 2 h
-  - ⬜ Offline/intranet operation; full build, packaging, installer build
+- ✅ Owner pushed `main` up to 9dc7cf3 (cleanup included)
+- ✅ 9. Comprehensive final verification (2026-11-28/29, parallel shards on separate ports; evidence C:\tmpx\p9\, record in
+  docs/audit/IMPLEMENTATION-LOG.md "Phase 9 final verification"). Every failure was fixed and re-run:
+  - ✅ Gate, release profile minus build/e2e/visual/perf/package/readiness: 156/162 first pass; the 6 failures fixed (wp18 memo,
+    cover fingerprints, tooltip, standalone upgrade touching the DB) or proven load-only on a quiet re-run (wp33 FO scaling, 4
+    rules.test grammar checks timed out at 180 s under Defender load, pass in 74-93 s quiet)
+  - ✅ e2e, all 27 specs in 3 shards: 4 real bugs found and fixed (job workers at below-normal priority starved PDF jobs; JSS/JSG tab
+    row clipped at 1280; explorer menu clipped; "Saved" shown on a locked live module); re-runs 44/44 and 59/59
+  - ✅ Visual: 16 screens x 2 themes changed by design, each diff reviewed; re-captured in one ordered run, verified 67/67
+  - ✅ Collaboration load: 120 S1000D + 15 JSS + 15 JSG clients, all converged and written back (p95 72-81 ms on a loaded host)
+  - ✅ Soak 2 h, 20 authors: server up, 24/24 publishes, 8/8 backups, 0 silent overwrites, p95 33 ms; 2 saves answered 500 on a Windows
+    file lock (EPERM rename) -> fixed (async retry up to 5 s, then 503 FILE_BUSY); confirming 20-min soak 0 errors
+  - ✅ Speed budgets on a quiet host, median of 3: 43 ok, 10 over target, 0 FAIL
+  - ✅ Installer build (non-release, pinned Node 24): Setup.exe, portable zip, update package, SBOM; verify-release OK (unsigned)
+  - ⬜ Real installer test (installer.test.mjs) re-run after the upgrade fix 52ccb13: needs the owner's OK (it writes and removes a
+    per-user uninstall entry and a Start-menu folder) or a separate machine
   - EXTERNAL (cannot run here): real intranet GitLab (OAuth consent, CA chains, approvals CE/EE, package registry limits), clean
     Windows VM install, 125%/150% DPI on real screens, real code-signing certificate, 24 h soak, reference-machine load run
 
