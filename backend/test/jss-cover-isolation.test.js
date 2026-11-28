@@ -26,7 +26,11 @@ const VENDOR = path.resolve(__dirname, '..', 'vendor', 'pipeline');
 // with the day the baseline was captured on, so the same code gives the same fingerprint on every day (a date-only string was not covered by the timestamp rule below, and the
 // guard failed from the day after the capture on although no stylesheet had changed).
 const todayForms = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return [...new Set([`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, d.toISOString().slice(0, 10)])]; };
-const norm = (s) => s.replace(new RegExp(todayForms().join('|'), 'g'), BASELINE_FILE.capturedOn).replace(/idm\d+/g, 'idm#').replace(/\b(?:ID|id)_?[A-Za-z0-9-]*?\d{6,}\b/g, 'id#').replace(/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?/g, 'TIMESTAMP').replace(/>\s+</g, '><').replace(/\s+/g, ' ');
+// The month of the run, likewise: the sample's publication month is the month it was created in, and S1000D through JSS prints it on its cover pages ("November, 2026").
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthForm = (d) => `${MONTHS[d.getMonth()]}, ${d.getFullYear()}`;
+const capturedMonth = monthForm(new Date(`${BASELINE_FILE.capturedOn}T12:00:00`));
+const norm = (s) => s.split(monthForm(new Date())).join(capturedMonth).replace(new RegExp(todayForms().join('|'), 'g'), BASELINE_FILE.capturedOn).replace(/idm\d+/g, 'idm#').replace(/\b(?:ID|id)_?[A-Za-z0-9-]*?\d{6,}\b/g, 'id#').replace(/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?/g, 'TIMESTAMP').replace(/>\s+</g, '><').replace(/\s+/g, ' ');
 // What a fingerprint must ignore to mean "the same XSL-FO" on any machine: (1) WHERE the repository is checked out - the FO refers to the vendored stylesheet
 // folder (intentionally-blank.svg) by a relative path from the build folder, so the same code gives a different string in every folder, and a fingerprint taken in
 // one checkout could never pass in another (this was the first cause of the failures after the merge); (2) the ORDER of the attributes inside a tag, which is not

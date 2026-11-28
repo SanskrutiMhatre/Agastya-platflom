@@ -80,6 +80,15 @@ event loop: 600-1,000 ms p95 and as long a stall.
   the platform makes (create, save, delete, import) updates the one entry from the text it has just written, so a freshly written file is
   never opened again (on Windows that open waits for the virus scanner). Summaries are frozen and shared. `listingToken(projectId)`
   changes with every change of the listing, for answers derived from it.
+  Final verification (2026-11-28): an edit made in place by hand is seen by the NEXT request, not only after the TTL. NTFS does not
+  change a folder's time when a file in it is rewritten, so each kept listing has a folder watcher (`fs.watch`, not keeping the process
+  alive) that records the module names the system reports; the next listing call re-stats just those files (one stat each) and replaces
+  the entries that changed. A report without a name, a failed watcher or no watcher at all fall back to the full re-listing (and the TTL
+  stays as the safety net). On Windows a deleted or moved watched folder is reported as its own path without end (a spinning CPU, a
+  process that never exits): the watcher closes on that report. Measured with `scripts/bench/phase3-baseline.js --only api` on a
+  shared, busy machine (1,000 modules, 10-concurrent p95, ms): dms 100.7 / 95.8 before, 106.2 / 132.6 / 103.7 after; summary 83.7 /
+  86.2 before, 93.7 / 119.9 / 84.8 after - within the run-to-run spread; in process the reads do the same work (one full scan per TTL,
+  no other scans, `listDms` 0.06 ms either way).
 * `services/pm.ts`: the kept parse of `publication.xml` is deep-frozen and shared (no clone per read); a caller that changes it gets an
   error, not a silently changed cache. `writePm` primes the memo with the read-back it already makes (and, when the header was completed
   after serialising, with a parse of the header alone), so the next create does not parse the whole publication again. `GET /pmc`'s hash
@@ -232,7 +241,7 @@ baseline), `check-bundle` PASS.
 | Variable | Default | Meaning |
 |---|---|---|
 | `AGASTYA_SERVER_TIMING` | `admin` | `admin`: database detail in Server-Timing for administrators only; `full`: for everyone; `off`: no header |
-| `AGASTYA_CSDB_LIST_TTL_MS` | `5000` | how long a kept module listing is trusted for a hand edit in place (0 = re-check every request) |
+| `AGASTYA_CSDB_LIST_TTL_MS` | `5000` | how long a kept module listing is trusted at most before a full re-listing (the folder watcher picks up a hand edit in place at once; this is the safety net, and the only check where no watcher can be opened; 0 = re-check every request) |
 | `AGASTYA_PREWARM` | on | start one job worker and its FOP JVM at server start |
 
 `docs/phase3/perf-budgets.json`: each budget carries its phase 7 value (`phase7`); for every backend target met, `max` was lowered to the

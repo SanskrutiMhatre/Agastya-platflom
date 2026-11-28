@@ -2678,3 +2678,33 @@ Checks: backend and frontend `tsc`, frontend build, `lint:theme` (0 literals, 0 
 up-to-date header, the priority setting), `wp14-jobs` 9/9 (one timing assertion failed once under load, passed on the rerun); e2e,
 each alone on port 4111 with msedge: `00-platform` 41/41, `zz-core-routes` 5/5, `zz-dmtypes` 11/11, `zz-responsive-layout` 18/18,
 `wp21-editor-chrome` 22/22, `publish-gate` 3/3, `collab-s1000d` 3/3.
+
+### p9fix2 (2026-11-28): the three backend failures of the final verification
+
+* **`wp18-delivery` "the per-file memo sees a change on disk at once"** - product bug. Since Phase 7 the module listing is kept per CSDB
+  folder and trusted while the folder's time is unchanged; NTFS does not change it when a file is rewritten in place (checked: 300
+  same-size rewrites, folder time unchanged), so an edit by a tool outside the platform was seen only after `AGASTYA_CSDB_LIST_TTL_MS`
+  (5 s). Fix (`services/csdbIndex.ts`): a folder watcher per kept listing (`fs.watch`, `persistent: false`) records the module names
+  the system reports; the next listing call re-stats only those files and replaces the changed entries (and drops the identity index).
+  A nameless report, a failed watcher or no watcher fall back to the full re-listing; the TTL stays as the safety net. Found on the way:
+  on Windows a deleted watched folder is reported as its own path without end (CPU spin, the test process never exited); the watcher
+  closes on that report. Checked: 300 write-then-request rounds in one process, the change was seen 300/300 times. Bench
+  (`phase3-baseline.js --only api`, 1,000 modules, 10-concurrent p95 ms, busy shared machine): dms 100.7 / 95.8 before, 106.2 / 132.6 /
+  103.7 after; summary 83.7 / 86.2 before, 93.7 / 119.9 / 84.8 after - the run-to-run spread; in process both versions do the same work
+  (one full scan per TTL, `listDms` 0.06 ms). The test is unchanged; `phase7-perf` gets a test for the deleted folder (7/7).
+* **`jss-cover-isolation` subtest 4** - no regression; a baseline left behind. The owner's commit d87dc48 ("Sample Project fixed",
+  merged in f91c9fc) replaced the text of the bundled S1000D sample both S1000D cases are built from; f91c9fc re-took the WP-30 PDF
+  baselines but not these two fingerprints. Bisected: f16f2ea gives 54f4c552..., 5cd970a and every later merge e86db000... Shown to be
+  the whole cause: on the current tree with the three sample modules and `services/sample.ts` put back to their content before f91c9fc,
+  both builds give the pinned values again byte for byte; with them, the canonical FO has the same lines and every changed line (69
+  direct, 160 through JSS) differs in its text only, tags and attributes equal. `s1000d-direct` and `s1000d-via-jss` re-captured in
+  `test/fixtures/cover-baseline.json` (with this record in `_about`); `legacy-jss-uhb` unchanged. Also `norm()` maps the month of the run
+  to the capture month, like the day: S1000D through JSS prints the sample's publication month ("November, 2026"), which would have
+  failed the guard from 1 December on.
+* **`wp33-fo-scaling` 100 -> 200 ratio 3.02** - load noise. Alone on this machine twice: 0.76 / 2.18 s (2.87) and 0.90 / 2.23 s (2.48),
+  exponent 100->500 1.42 and 1.28, pass. The test runs xsltproc on generated files and touches none of the Phase 8 code. The margin
+  is thin: the 200 size is timed once while 100 is the best of two.
+
+Checks: backend `tsc`, `scripts/ci/lint.mjs`; `wp18-delivery` 7/7, `phase7-perf` 7/7, `jss-cover-isolation` 6/6, `wp33-fo-scaling`
+1/1 twice, `wp30-pdf-regression`, `packages`, `api`, `phase8-cleanup`, `authz-matrix`, `wp10-seams`, `routes-guarded` (results in the
+hand-back).
