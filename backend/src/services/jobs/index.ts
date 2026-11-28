@@ -72,7 +72,7 @@ function getPool(): WorkerPool {
     const l = config.jobs.limits;
     pool = new WorkerPool({
       max: config.jobs.workers, heapMb: config.jobs.workerHeapMb, env: config.jobs.workerEnv,
-      jobsPerWorker: config.jobs.jobsPerWorker, idleMs: config.jobs.idleMs,
+      jobsPerWorker: config.jobs.jobsPerWorker, idleMs: config.jobs.idleMs, priority: config.jobs.priority,
       limits: l.enabled ? { processMb: l.processMb, jobMb: l.jobMb, cpuPercent: l.cpuPercent, activeProcesses: l.activeProcesses } : null,
     });
     process.once('exit', () => { try { pool?.killAllNow(); } catch { /* best effort */ } });

@@ -98,10 +98,12 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
       if (!mayBuild) throw new Error('Reviewers, editors and owners can preview a data module.');
       if (!(await studio.saveActive()) || !studio.activeFile) throw new Error('Save the data module first (Ctrl+S): the server renders the saved file.');
       const t0 = performance.now();
-      const blob = await contentApi.previewDmPdf(id, studio.activeFile);
+      const { blob, upToDate } = await contentApi.previewDmPdf(id, studio.activeFile);
       if (mine !== run.current) return;
       const label = `Quick preview · ${studio.activeFile}`;
-      const note = `Rendered by the server in ${((performance.now() - t0) / 1000).toFixed(1)} s — exactly as the final PDF will print it.`;
+      const note = upToDate
+        ? 'Rendered by the server — up to date: nothing changed since the last preview, so that PDF is shown, exactly as the final PDF will print it.'
+        : `Rendered by the server in ${((performance.now() - t0) / 1000).toFixed(1)} s — exactly as the final PDF will print it.`;
       if (poppedRef.current.quick) send({ t: 'result', mode: 'quick', src: blob, label, note });
       else { setBlob(blob); setShown(label); setNote(note); }
     } catch (e) { fail(mine, e, 'quick'); } finally { if (mine === run.current) setBusy(null); }
