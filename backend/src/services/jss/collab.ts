@@ -65,7 +65,7 @@ export const jssFormat: CollabFormat = {
     assertJssText(text);                       // the same refusals as a save
     assertJssType(projectId, text);
     if (revision) await saveRevisioned(projectId, rel, text, actor, 'collab', { selfWritten: true });
-    else content.writeText(projectId, rel, text);
+    else await content.writeTextAsync(projectId, rel, text);
     try { syncIdentity(projectId, 'jss', text); } catch { /* the identity record follows at the next save; never refuses a write */ }
     // the schema and the stencil's rules run on what was written (the kept report the editor, Generate and the release gate read)
     void validateJss(projectId, text).catch(() => undefined);

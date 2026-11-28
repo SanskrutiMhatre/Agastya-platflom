@@ -205,6 +205,19 @@ export class Room {
             await this.format.writeBack(this.projectId, this.rel, text, actor, needsRevision);
           } catch (e) {
             const err = e as { message?: string; code?: string };
+            if (err.code === 'FILE_BUSY') {
+              // Final verification: another program (a virus scan) held the file for the whole retry window. Nothing is lost: the changes are in
+              // the co-editing log (persisted above) and the room; the write is simply tried again at the next write-back, which is scheduled now
+              // so it happens even if nobody types again.
+              this.broadcastError({ code: 'WRITE_BACK_REFUSED', message: 'Your changes are kept here; the project file is in use by another program on the server (for example a virus scan), so it will be written again in a few seconds.' });
+              console.warn(`[collab] ${this.name}: write-back delayed, file busy: ${(e as { file?: string }).file ?? err.message}`);
+              this.dirtySince = this.dirtySince || Date.now();
+              if (this.writeTimer) clearTimeout(this.writeTimer);
+              const again = needsRevision ? { revision: true, reason: opts.reason ?? 'retry' } : {};      // a Save's revision is not dropped
+              this.writeTimer = setTimeout(() => { this.writeTimer = null; void this.writeBack(again).catch(() => undefined); }, Math.max(config.collab.writeBackMs, 2000));
+              this.writeTimer.unref?.();
+              return;
+            }
             this.broadcastError({ code: 'WRITE_BACK_REFUSED', message: `Your changes are kept here but were not written to the project file: ${err.message ?? e}` });
             console.warn(`[collab] ${this.name}: write-back refused: ${err.message ?? e}`);
             this.dirtySince = Date.now();

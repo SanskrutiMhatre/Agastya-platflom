@@ -360,7 +360,7 @@ async function writeOne(projectId: string, rel: string, data: Buffer | null, use
     } else {
       if (/\.xml$/i.test(rel)) { const g = checkXmlSafety(data.toString('utf8')); if (!g.ok) { applied.blocked.push({ path: rel, reason: `unsafe XML refused: ${g.error}` }); return; } }
       if (isText(rel)) await saveRevisioned(projectId, rel, data.toString('utf8'), actor, 'gitlab-pull');
-      else { content.mkdir(projectId, path.posix.dirname(rel) || '.'); content.writeBuffer(projectId, rel, data); }
+      else { content.mkdir(projectId, path.posix.dirname(rel) || '.'); await content.writeBufferAsync(projectId, rel, data); }
       applied.files.push({ path: rel, change: exists ? 'modified' : 'added', before, after: sha256(data) });
     }
     const csdb = csdbRel(readProjectJson(projectId));

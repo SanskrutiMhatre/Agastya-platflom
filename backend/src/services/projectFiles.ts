@@ -10,7 +10,8 @@
 // identity until it exists) and removed again when its revision cannot be recorded.
 //
 // The read-compare-write of a save is synchronous: in this single-process server no other request runs between the version check of a
-// caller and the rename here. `withDocumentLock` serialises the few async steps around it (the short document write lock of decision D22).
+// caller and the rename here. `withDocumentLock` serialises the few async steps around it (the short document write lock of decision D22),
+// including the one wait that can come after the check: a rename held up by another program (final verification, storage/atomicWrite.ts).
 // =============================================================================
 
 import path from 'path';
@@ -60,11 +61,15 @@ export async function saveRevisioned(projectId: string, relOrAbs: string, text: 
     const doc = docIndex.resolve(projectId, rel) ?? await documentOf(projectId, rel);
     const previous = content.readText(projectId, rel);
     if (doc) { try { record(projectId, rel, doc.id, previous, text, actor, reason, !!opts.selfWritten); } catch (e) { throw revisionFailed(e); } }
-    content.writeText(projectId, rel, text);
+    // Final verification: a file another program holds open is waited for without blocking the server (storage/atomicWrite.ts); the first
+    // try is immediate, so a save that meets no lock still renames with no yield after the caller's check. Still locked after the wait:
+    // FileBusyError (503 FILE_BUSY) and the file is the whole old one; as after any save that failed after its revision, the next save records
+    // the content on disk as "on-disk" first, so the history stays true.
+    await content.writeTextAsync(projectId, rel, text);
     return { created: false };
   }
   content.mkdir(projectId, path.posix.dirname(rel) || '.');
-  content.writeText(projectId, rel, text);
+  await content.writeTextAsync(projectId, rel, text);
   try {
     const doc = await documentOf(projectId, rel);
     if (doc) record(projectId, rel, doc.id, null, text, actor, reason === 'save' ? 'create' : reason);
@@ -146,8 +151,24 @@ export async function documentIdOf(projectId: string, relOrAbs: string): Promise
 // ── the short document write lock (D22) ──────────────────────────────────────────────────────────────────────────────────────────
 const chains = new Map<string, Promise<unknown>>();
 
+/**
+ * Final verification: one key per file however the caller names it ("<projectId>:<path>" with a relative or absolute path, either slash, any
+ * case on Windows). A save can now wait inside the lock for a file another program holds (storage/atomicWrite.ts), so two names for one file
+ * (the JSS service's backslash path and the live room's forward-slash one, an object's absolute path and the GitLab pull's relative one) must
+ * not be two locks.
+ */
+function canonicalKey(key: string): string {
+  const i = key.indexOf(':');
+  if (i < 0) return key;
+  const pid = key.slice(0, i); let rest = key.slice(i + 1);
+  if (path.isAbsolute(rest)) { try { rest = path.relative(content.projectDir(pid), rest); } catch { /* not a project: keep the name */ } }
+  rest = rest.replace(/\\/g, '/');
+  return `${pid}:${process.platform === 'win32' ? rest.toLowerCase() : rest}`;
+}
+
 /** Run `fn` with no other `withDocumentLock` call on the same key running at the same time (FIFO). */
-export function withDocumentLock<T>(key: string, fn: () => Promise<T> | T): Promise<T> {
+export function withDocumentLock<T>(rawKey: string, fn: () => Promise<T> | T): Promise<T> {
+  const key = canonicalKey(rawKey);
   const prev = chains.get(key) ?? Promise.resolve();
   const run = prev.then(() => fn(), () => fn());
   const tail = run.then(() => undefined, () => undefined);

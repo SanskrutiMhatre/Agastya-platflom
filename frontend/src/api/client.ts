@@ -57,11 +57,13 @@ async function send<T>(method: string, url: string, body: unknown, opts: { raw?:
   let res: Response;
   try { res = await fetch(url, { method, headers, body: payload, credentials: 'same-origin', signal: opts.signal }); }
   catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) onConnection(false); throw e; }
-  onConnection(!GATEWAY_DOWN.has(res.status));
-  if (opts.raw && res.ok) return res as unknown as T;
+  if (opts.raw && res.ok) { onConnection(true); return res as unknown as T; }
 
   const type = res.headers.get('content-type') ?? '';
   const data = type.includes('json') ? await res.json().catch(() => null) : null;
+  // a 503 that carries one of our codes (BUSY: the database; FILE_BUSY: a file held open by a virus scan) is this server answering, so it is
+  // shown as that request's message, not as "The server is not answering"; a proxy's bare 502/503/504 still is
+  onConnection(!GATEWAY_DOWN.has(res.status) || typeof data?.code === 'string');
   if (!res.ok) {
     if (res.status === 426 && data?.code === 'CLIENT_TOO_OLD') reportClientTooOld(typeof data.version === 'string' ? data.version : undefined);
     if (res.status === 401 && !opts.quiet401) {
