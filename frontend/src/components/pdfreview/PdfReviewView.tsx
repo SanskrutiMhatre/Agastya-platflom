@@ -217,7 +217,7 @@ export function PdfReviewView({ projectId, initialKey, initialId, onKeyChange }:
                   {!pending.area ? <button type="button" className="btn sm" onClick={() => void startDraft('suggestion', pending)} data-testid="pdf-sel-suggest"><Icon name="edit" size={14} />Suggest change</button> : null}
                   <button type="button" className="btn sm" onClick={() => void startDraft('remark', pending)} data-testid="pdf-sel-remark"><Icon name="flag" size={14} />Remark</button>
                 </> : <span className="faint" style={{ padding: '0 var(--space-2)' }}>Reviewers, Authors and Project Managers can comment.</span>}
-              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setPending(null)}><Icon name="close" size={14} /></button>
+              <button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={() => setPending(null)}><Icon name="close" size={14} /></button>
             </div>
           ) : null}
           {draft ? <Composer key={`${draft.anchor.page}-${draft.x}-${draft.y}`} draft={draft} setKind={(kind) => setDraft({ ...draft, kind })} onCancel={() => setDraft(null)}
