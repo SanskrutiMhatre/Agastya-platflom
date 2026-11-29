@@ -60,8 +60,8 @@ export function registerPdfReviewRoutes(app: Express): void {
     else res.type('application/vnd.adobe.xfdf').attachment(`${stem}.xfdf`).send(pdfReview.exportXfdf(key!, annotations));
   }));
 
-  app.post(`${base}/annotations`, comment, wrap((req, res) => {
-    const a = pdfReview.createAnnotation(req.project.id, actor(req), req.body ?? {});
+  app.post(`${base}/annotations`, comment, wrap(async (req, res) => {
+    const a = await pdfReview.createAnnotation(req.project.id, actor(req), req.body ?? {});
     log(req, 'pdfreview.created', { id: a.id, file: a.fileKey, page: a.page, kind: a.kind, required: a.required });
     res.status(201).json({ annotation: a });
   }));
@@ -90,8 +90,8 @@ export function registerPdfReviewRoutes(app: Express): void {
     res.json({ annotation: view });
   }));
 
-  app.post(`${base}/annotations/:aid/place`, comment, wrap((req, res) => {
-    const a = pdfReview.placeAgain(req.project.id, param(req, 'aid'), req.body ?? {});
+  app.post(`${base}/annotations/:aid/place`, comment, wrap(async (req, res) => {
+    const a = await pdfReview.placeAgain(req.project.id, param(req, 'aid'), req.body ?? {});
     log(req, 'pdfreview.placed', { id: a.id, file: a.fileKey, page: a.page });
     res.json({ annotation: a });
   }));

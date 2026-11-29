@@ -2817,3 +2817,28 @@ dialogs. Checked: tsc, vitest 953, lint:theme 0, parity PASS, e2e wp22-navigatio
 Run with the owner's OK: `node --test scripts/release/installer.test.mjs` = pass 1, fail 0 (120 s): silent per-user install with a first
 administrator, upgrade with a verified backup, rollback, uninstall keeping the data, uninstall with /PURGEDATA. Afterwards no Agastya
 uninstall entry (HKCU) and no Start-menu folder remained. Still open: only the EXTERNAL list in PHASE-CHECKLIST.md section 8.
+
+## Owner bug: PDF review comments in the editor, wrong module on "Open in editor" (2026-11-29)
+
+Asked: the comments / suggestions / remarks made on the PDF must show in the editor's Comments tab; "Open in editor" must open the data
+module the comment is on (it always opened the first one) and the PDF at the comment's page.
+
+Root causes and fixes:
+1. The link from a PDF thread to its source (backend/src/services/pdfReview/source.ts) searched the comment's words in every data module and
+   took the first that held them; common words (a heading, a repeated sentence) or an area comment gave the first module or none. Now the
+   data module code printed in the page's footer (the lines within 50 pt of its lowest line) names the module; the words choose only among
+   the footer's codes; a contents page (codes in its body, none in its footer) claims no module; the old search is the last resort. Links
+   carry `by: 'page' | 'text'`; links made before this fix are traced again when a PDF's threads are read (repository `setSource`, which
+   leaves updated_at alone). createAnnotation / placeAgain are async (they read the page).
+2. The S1000D editor read `?file=` only when it first mounted, so a link to the editor while it was open changed the address and nothing
+   else. It is now an effect on `?file=` / `?page=`. JSS / JSG take `?page=` too (useDocEditor).
+3. The PDF pane jump (lib/pdfJump.ts store -> PdfPane / DocPdfPane -> PdfJsViewer `jumpTo`): the viewer's re-placement was cancelled by
+   the effect's clean-up and a jump to a hidden pane was lost; it now waits for a visible pane and re-places for ~1.5 s while the pages
+   take their real size (stopped by a newer jump or the reader's scrolling). A page-only jump puts the page top at the top of the pane.
+4. The Comments tab (EditorComments.tsx) lists the project's PDF review threads under "PDF review" (open, or all with "Show the comments
+   marked done"), with Show and "Reply in PDF review"; the tab badge and the header button count them.
+
+Tests: backend pdf-review.test.js 11/11 (new: same words in two modules, area comment, contents page, old link corrected); new e2e
+pdf-review-editor.spec.ts (a real built sample publication: Comments tab -> Show; review page -> Open in editor; module and page checked).
+e2e pdf-review-editor + pdf-review + wp22-navigation + collab-s1000d/jss/jsg + jss-editor + jsg-editor + wp21-editor-chrome 73/73; vitest 953;
+tsc both; lint, lint:theme 0, parity PASS, cleanup PASS; guard tests (authz, wp29, wp10, wp11) 35/35.

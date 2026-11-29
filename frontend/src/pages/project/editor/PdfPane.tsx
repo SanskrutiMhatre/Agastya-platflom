@@ -23,6 +23,7 @@ import { studio, useStudio } from '../../../lib/studioSession';
 import { channelFor, openPopout, type Mode, type ToEditor, type ToPopout } from '../../../lib/previewBus';
 import { refusalOf, type Refusal } from '../../../lib/waivers';
 import { QuickPreview } from '../../../editors/host/ChromeControls';
+import { useLiveJump } from '../../../lib/pdfJump';
 
 /**
  * `onlyRules`: the build failed only because modules break business rules, so the author may choose to generate anyway.
@@ -134,6 +135,14 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // A PDF review comment's page (lib/pdfJump.ts): the comments are on the generated publication, so that is what is shown for the jump.
+  const jump = useLiveJump();
+  useEffect(() => {
+    if (!jump || shown.startsWith('Publication') || !summary.build) return;
+    setSrc(`${contentApi.pdfUrl(id)}?t=${new Date(summary.build.builtAt).getTime()}`); setShown(`Publication · built ${ago(summary.build.builtAt)}`); setNote('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump?.seq]);
+
   // Refresh the quick preview after a save, while the author is proofing one.
   const first = useRef(true);
   useEffect(() => {
@@ -174,7 +183,7 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
       {popped.quick || popped.build ? <div className="v2-hint" style={{ padding: '4px 10px' }} data-testid="popped-note">{popped.quick && popped.build ? 'Quick preview and Generate are open in their own windows.' : popped.quick ? 'Quick preview is open in its own window.' : 'Generate is open in its own window.'}</div> : null}
       {shown ? <div className="v2-hint v2-trunc" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 8 }} title={shown} data-testid="pdf-shown"><span className="v2-trunc" style={{ flex: 1 }}>{shown}</span>{review.badge}</div> : null}
       <div style={{ flex: 1, minHeight: 0, position: 'relative' }} data-testid="pdf-pane">
-        <LazyPdfViewer autoFit src={src} downloadName={`${summary.project.name}.pdf`} pageOverlay={review.overlay}
+        <LazyPdfViewer autoFit src={src} downloadName={`${summary.project.name}.pdf`} pageOverlay={review.overlay} jumpTo={shown.startsWith('Publication') ? jump : null}
           placeholder={<div className="v2-center"><div className="v2-empty v2-empty-steps">
             <Icon name="pdf" size={30} />
             <h3>No PDF yet</h3>

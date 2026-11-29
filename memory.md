@@ -58,6 +58,11 @@ the navbar for all three editors, JSS/JSG themed sheets, consistency of every pa
 * **Owner bug 2026-11-29: two Comments panels** (fd5787e): the redesign's Properties-panel Comments tab and the old WP-22 floating
   panel both opened. Now one surface: the header button / Alt+Shift+N/P open the docked tab (S1000D Studio right pane, JSS/JSG
   PropsPanel); the floating panel only on a narrow JSS/JSG window. No other duplicated panel found (portals and fixed CSS checked).
+* **Owner bug 2026-11-29: PDF review comments in the editor**: the Comments tab lists the PDF review threads ("PDF review" section,
+  counted on the tab badge and header button); Show / "Open in editor" open the module the comment is on AND the PDF pane at its page.
+  Root causes: the source link was traced by the words alone (first module holding them won) -> now the DMC in the page FOOTER
+  (pdfReview/source.ts footerText/dmsOnPage; old links re-traced on read); EditorPage read ?file= only at mount -> effect on change;
+  the viewer's jump was cancelled by effect clean-up / lost while hidden -> settle loop in PdfJsViewer. e2e pdf-review-editor.spec.ts.
 
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by

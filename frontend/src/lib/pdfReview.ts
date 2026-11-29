@@ -72,11 +72,16 @@ export function countThreads(list: PdfAnnotation[]): { open: number; resolved: n
   return c;
 }
 
-/** Where "Open in editor" goes: the data module (S1000D) or the module of the JSS / JSG document. */
+/** The PDFs the editors' PDF pane shows (the generated publication): a thread on one of them can be shown there, page and all. */
+export const EDITOR_PDF_KEYS = new Set(['jss-output.pdf', 'jsg-output.pdf']);
+
+/** Where "Open in editor" goes: the data module (S1000D) or the module of the JSS / JSG document, and (bug fix 2026-11-29) the page of the
+ *  publication the thread is on, which the editor's PDF pane then shows. */
 export function editorLink(projectId: string, a: PdfAnnotation): string | null {
   if (!a.source) return null;
-  if (a.source.kind === 'dm' && a.source.file) return `/projects/${encodeURIComponent(projectId)}/editor?file=${encodeURIComponent(a.source.file)}`;
-  if (a.source.kind === 'module' && a.source.key) return `/projects/${encodeURIComponent(projectId)}/editor?goto=${encodeURIComponent(a.source.key)}`;
+  const page = EDITOR_PDF_KEYS.has(a.fileKey) ? `&page=${a.anchorState === 'orphaned' ? a.page : a.anchor.page}` : '';
+  if (a.source.kind === 'dm' && a.source.file) return `/projects/${encodeURIComponent(projectId)}/editor?file=${encodeURIComponent(a.source.file)}${page}`;
+  if (a.source.kind === 'module' && a.source.key) return `/projects/${encodeURIComponent(projectId)}/editor?goto=${encodeURIComponent(a.source.key)}${page}`;
   return null;
 }
 

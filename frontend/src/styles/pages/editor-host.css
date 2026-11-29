@@ -44,6 +44,8 @@ html[data-editor-focus] .v2-pshell > .v2-rail { visibility: hidden; overflow: hi
 /* WP-35 second pass: the editor chrome without inline styles */
 .v2-row.v2-edautosave { gap: 4px; font-size: 12px; }
 .v2-row.v2-edcomments-done { gap: 6px; padding: 0 12px 6px; }
+/* the PDF review threads below the review comments (bug fix 2026-11-29) */
+.v2-edcomments-pdf { display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--border); margin-top: 8px; }
 .v2-edcomments-empty { padding: 0 12px; }
 .v2-row.v2-edcomment-acts { gap: 6px; margin-top: 6px; }
 .v2-row.v2-merge-row { gap: 6px; }

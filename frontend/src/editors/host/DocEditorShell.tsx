@@ -23,7 +23,7 @@ import type { SaveStateInput } from './saveState';
 import type { EditorLayout } from './useEditorLayout';
 import { useHostKeys } from './useHostKeys';
 import { DOC_IDS } from './testIds';
-import { CommentsButton, CommentsPanel, useEditorComments, type CommentPinning } from './EditorComments';
+import { CommentsButton, CommentsPanel, useEditorComments, useProjectPdfThreads, type CommentPinning } from './EditorComments';
 import type { Can } from '../../lib/roles';
 import { TeamChip } from './TeamChip';
 import { useSession } from '../../store/session';
@@ -107,6 +107,8 @@ export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section,
   // the review comments live in the Properties panel's Comments tab: the header button and Alt+Shift+N/P open or leave that tab; only a
   // narrow window (no Properties panel) gets the floating panel
   const [floatShown, setFloatShown] = useState(false);
+  const pdfThreads = useProjectPdfThreads(projectId);            // the PDF review threads, listed and counted in the same tab
+  const pdfOpen = pdfThreads.filter((a) => a.status === 'open').length;
   const comments = useEditorComments(projectId, can, commentsFile, undefined, narrow
     ? { shown: floatShown, setShown: setFloatShown }
     : { shown: propsOn && !focus && propsTab === 'comments', setShown: (v) => { if (v) { setFocus(false); setPropsOn(true); setPropsTab('comments'); } else setPropsTab('element'); } });
@@ -253,10 +255,10 @@ export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section,
       {guard}
       <EditorHeader layout={layout} title={title} homeHref={`/projects/${projectId}/home`} section={section} doc={docName ? <span>{docName}</span> : undefined} badge={crumb} state={focus ? state : null}
         actions={<span className="v2-edactions" ref={topRef}>{topActions}</span>}
-        extra={<><TeamChip projectId={projectId} doc={loaded ? teamDoc : null} writable={!readOnly} canBreak={role === 'owner' || role === 'manager' || me?.role === 'admin'} editing={saveState.dirty} live={live} /><CommentsButton state={comments} always={!!pinning} /></>}
+        extra={<><TeamChip projectId={projectId} doc={loaded ? teamDoc : null} writable={!readOnly} canBreak={role === 'owner' || role === 'manager' || me?.role === 'admin'} editing={saveState.dirty} live={live} /><CommentsButton state={comments} always={!!pinning} pdfOpen={pdfOpen} /></>}
         panels={narrow ? { problems: { on: problemsOn, set: setProblems } } : { explorer: { on: treeOn, set: setTreeOn }, problems: { on: problemsOn, set: setProblems }, props: { on: propsOn, set: setPropsOn } }}
         onPalette={() => setPalette(true)} onShortcuts={() => setKeysOpen(true)} />
-      {narrow ? <CommentsPanel projectId={projectId} state={comments} activeFile={commentsFile} pinning={pinning} /> : null}
+      {narrow ? <CommentsPanel projectId={projectId} state={comments} activeFile={commentsFile} pinning={pinning} pdfThreads={pdfThreads} /> : null}
       {banners}
       <div className={`ed ed-doc ed-${kind}${showTree ? ' has-tree' : ''}${showProps ? ' has-props' : ''}${showProblems ? ' has-problems' : ''}${focus ? ' is-focus' : ''}`} data-density="compact"
         style={{ display: loaded ? undefined : 'none', '--tree-w': `${tree.width}px`, '--props-w': `${pane.width}px` } as CSSProperties}>
@@ -323,7 +325,7 @@ export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section,
                 <PropRow name="Errors">{counts.errors}</PropRow>
                 <PropRow name="Warnings">{counts.warnings}</PropRow>
               </div>
-            </> : <CommentsPanel inline projectId={projectId} state={comments} activeFile={commentsFile} pinning={pinning} />}
+            </> : <CommentsPanel inline projectId={projectId} state={comments} activeFile={commentsFile} pinning={pinning} pdfThreads={pdfThreads} />}
           </PropsPanel>
         </> : null}
       </div>

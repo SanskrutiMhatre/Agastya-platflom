@@ -470,25 +470,48 @@ export const PdfJsViewer: React.FC<PdfJsViewerProps> = ({ src, downloadName = 'o
 
   // Phase 3 (P3-4): jump to a place (a review thread): the page, then the point brought to the upper third of the view
   const jumpSeq = useRef(-1);
+  const settleRef = useRef<(() => void) | null>(null);
+  const scaleRef = useRef(scale); scaleRef.current = scale;
+  useEffect(() => () => settleRef.current?.(), []);
+  // a jump asked for while the viewer is hidden (the editor's PDF pane is opened by the same click) waits until it has a size: scrolling a
+  // hidden box does nothing, and the next scroll reading would put the page back to 1 (bug fix 2026-11-29)
+  const [jumpWait, setJumpWait] = useState(0);
   useEffect(() => {
     if (!jumpTo || !pdf || !numPages || jumpTo.seq === jumpSeq.current) return undefined;
     const target = Math.min(Math.max(1, jumpTo.page), numPages);
     const box = containerRef.current; const el = pageEls.current.get(target);
-    if (!box || !el) return undefined;
+    if (!box || !el || !box.clientHeight) {
+      const t = jumpWait < 60 ? window.setTimeout(() => setJumpWait((n) => n + 1), 100) : undefined;
+      return () => { if (t) window.clearTimeout(t); };
+    }
     jumpSeq.current = jumpTo.seq;
     setPage(target);
-    let cancelled = false;
-    (async () => {
+    // The pages above take their real size only as they are drawn, so one scroll lands short (2026-11-29: page 7 for 13). The place is
+    // set again while the layout settles (about 1.5 s); a newer jump or the reader's own scrolling (wheel, key, pointer) ends that. It has
+    // its own lifetime: an effect clean-up (a zoom, the wait counter) must not cancel it half way.
+    settleRef.current?.();
+    const seqNow = jumpTo.seq; const point = jumpTo;
+    let stopped = false; const timers: number[] = [];
+    const stop = (): void => { stopped = true; timers.forEach((x) => window.clearTimeout(x)); for (const ev of ['wheel', 'keydown', 'pointerdown', 'touchstart']) box.removeEventListener(ev, stop); };
+    settleRef.current = stop;
+    for (const ev of ['wheel', 'keydown', 'pointerdown', 'touchstart']) box.addEventListener(ev, stop, { passive: true });
+    const place = async (): Promise<void> => {
+      if (stopped || jumpSeq.current !== seqNow) return;
+      const e2 = pageEls.current.get(target); if (!e2) return;
       let dy = 0;
-      if (jumpTo.y !== undefined) { try { const p = await pdf.getPage(target); const v = p.getViewport({ scale }); dy = v.convertToViewportPoint(jumpTo.x ?? 0, jumpTo.y)[1]; } catch { dy = 0; } }
-      if (cancelled) return;
-      box.scrollTo({ top: Math.max(0, el.offsetTop + dy - box.clientHeight / 3), behavior: 'auto' });
-      window.setTimeout(() => recomputeRef.current(), 50);
-      // the pages around take their real size once drawn: place it once more after that
-      window.setTimeout(() => { if (!cancelled) { const e2 = pageEls.current.get(target); if (e2) box.scrollTo({ top: Math.max(0, e2.offsetTop + dy - box.clientHeight / 3), behavior: 'auto' }); } }, 450);
-    })();
-    return () => { cancelled = true; };
-  }, [jumpTo, pdf, numPages, scale]);
+      if (point.y !== undefined) { try { const p = await pdf.getPage(target); const v = p.getViewport({ scale: scaleRef.current }); dy = v.convertToViewportPoint(point.x ?? 0, point.y)[1]; } catch { dy = 0; } }
+      if (stopped) return;
+      // a point (a thread) goes to the upper third of the view; a page alone (?page=) starts at the top, so the page shown is that page
+      const lead = point.y !== undefined ? box.clientHeight / 3 : 0;
+      box.scrollTo({ top: Math.max(0, e2.offsetTop + dy - lead), behavior: 'auto' });
+      recomputeRef.current();
+    };
+    void place();
+    for (const ms of [120, 300, 600, 1000, 1500]) timers.push(window.setTimeout(() => { void place(); }, ms));
+    timers.push(window.setTimeout(stop, 1600));
+    return undefined;
+  }, [jumpTo, pdf, numPages, scale, jumpWait]);
+  useEffect(() => { setJumpWait(0); }, [jumpTo?.seq]);
 
   // Restore position after a reload, once the new pages have laid out.
   useEffect(() => {

@@ -25,7 +25,7 @@ import { checkXmlSafetyOf } from '../csdbGuard';
 import type { PdfAnnotationRow, PdfAnnotationStatus, PdfAnnotationKind, PdfAnchorState, PdfReplyRow } from '../../repositories/pdfAnnotationRepository';
 import { cleanKey, identityOf, listReviewFiles, resolveReviewFile, type ReviewFile } from './files';
 import { withPdfText } from './pdfText';
-import { traceSource, type SourceRef } from './source';
+import { footerText, traceSource, type SourceRef } from './source';
 
 export const KINDS: PdfAnnotationKind[] = ['comment', 'suggestion', 'remark'];
 export const STATUSES: PdfAnnotationStatus[] = ['open', 'resolved', 'accepted', 'rejected'];
@@ -166,6 +166,29 @@ export function reanchorFile(projectId: string, key: string, abs: string, hash: 
   return job;
 }
 
+/** The footer of one page of the PDF version `file` (null when it cannot be read: the link then comes from the words only). */
+async function pageTextOf(file: { abs: string; hash: string }, page: number): Promise<string | null> {
+  try { return await withPdfText(file.abs, file.hash, async (pdf) => footerText(await pdf.page(page))); } catch { return null; }
+}
+
+/** Threads of this PDF version whose source link was made from the words alone (before the page was read): traced again with the page,
+ *  once (the new link carries `by`). Fixes "Open in editor" on threads made before 2026-11-29 without touching what the reviewer wrote. */
+async function retraceFile(projectId: string, file: { key: string; abs: string; hash: string }): Promise<void> {
+  const old = repos.pdfAnnotations.list(projectId, file.key).filter((r) => r.file_hash === file.hash && !parseJson<SourceRef | null>(r.source, null)?.by);
+  if (!old.length) return;
+  let changed = false;
+  await withPdfText(file.abs, file.hash, async (pdf) => {
+    for (const r of old) {
+      const a = parseJson<StoredAnchor>(r.anchor, { page: r.page, rects: [], quote: null });
+      const src = traceSource(projectId, a.quote?.exact ?? null, footerText(await pdf.page(r.page)));
+      if (!src) continue;
+      const next = JSON.stringify(src);
+      if (next !== r.source) { repos.pdfAnnotations.setSource(r.id, next); changed = true; }
+    }
+  });
+  if (changed) push(projectId, file.key, 'reanchored');
+}
+
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The threads of one PDF (re-anchored first when the PDF changed), or of the whole project when no key is given. */
@@ -180,6 +203,10 @@ export async function listAnnotations(projectId: string, rawKey?: unknown): Prom
     try { await reanchorFile(projectId, file.key, file.abs, file.hash); }
     catch (e) { console.warn('[pdf-review] re-anchoring failed (threads keep their last place):', (e as Error).message); }
   }
+  if (file) {
+    try { await retraceFile(projectId, file); }
+    catch (e) { console.warn('[pdf-review] source links not re-traced:', (e as Error).message); }
+  }
   const rows = repos.pdfAnnotations.list(projectId, key);
   const replies = repos.pdfAnnotations.replies(rows.map((r) => r.id));
   const { abs: _abs, ...pub } = file ?? ({} as FileState & { abs: string });
@@ -192,7 +219,7 @@ export const counts = (projectId: string): { open: number; openRequired: number;
 
 // ── Writing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function createAnnotation(projectId: string, actor: Actor, body: Record<string, unknown>): AnnotationView {
+export async function createAnnotation(projectId: string, actor: Actor, body: Record<string, unknown>): Promise<AnnotationView> {
   const kind = String(body.kind ?? 'comment') as PdfAnnotationKind;
   if (!KINDS.includes(kind)) throw bad('A PDF comment is a comment, a suggestion or a remark.', 'BAD_KIND');
   const text = clean(body.body, 4000);
@@ -203,8 +230,8 @@ export function createAnnotation(projectId: string, actor: Actor, body: Record<s
   const file = fileState(projectId, body.fileKey);
   // the reviewer looked at one version; if the PDF was rebuilt since, their rectangles belong to the old one
   if (body.fileHash !== undefined && String(body.fileHash) !== file.hash) throw conflict('The PDF was rebuilt while you were reviewing it. Reload it and make the comment again.', 'PDF_CHANGED', { hash: file.hash });
+  const source = traceSource(projectId, anchor.quote?.exact ?? null, await pageTextOf(file, anchor.page));
   const id = crypto.randomUUID(); const now = nowIso();
-  const source = traceSource(projectId, anchor.quote?.exact ?? null);
   repos.pdfAnnotations.insert({
     id, project_id: projectId, file_key: file.key, kind, status: 'open', required: body.required === true ? 1 : 0, body: text || (kind === 'suggestion' ? '' : text),
     replacement, page: anchor.page, anchor: JSON.stringify(anchor), file_hash: file.hash, anchor_state: 'placed', orig_page: anchor.page, orig_hash: file.hash,
@@ -266,12 +293,12 @@ export function deleteAnnotation(projectId: string, actor: Actor, projectRole: s
 }
 
 /** A thread that needs re-anchoring (or is in the wrong place) is placed again by hand on the version now on disk. */
-export function placeAgain(projectId: string, annotationId: string, body: Record<string, unknown>): AnnotationView {
+export async function placeAgain(projectId: string, annotationId: string, body: Record<string, unknown>): Promise<AnnotationView> {
   const r = one(projectId, annotationId);
   const anchor = cleanAnchor(body.anchor);
   const file = fileState(projectId, r.file_key);
   if (body.fileHash !== undefined && String(body.fileHash) !== file.hash) throw conflict('The PDF was rebuilt while you were reviewing it. Reload it and place the comment again.', 'PDF_CHANGED', { hash: file.hash });
-  const source = traceSource(projectId, anchor.quote?.exact ?? null);
+  const source = traceSource(projectId, anchor.quote?.exact ?? null, await pageTextOf(file, anchor.page));
   repos.pdfAnnotations.place(r.id, { page: anchor.page, anchor: JSON.stringify(anchor), fileHash: file.hash, state: 'placed', source: source ? JSON.stringify(source) : r.source }, nowIso());
   push(projectId, r.file_key, 'updated', r.id);
   return fresh(r.id);
@@ -533,7 +560,7 @@ export async function importXfdf(projectId: string, actor: Actor, rawKey: unknow
         const body = `${who ? `[${who}${when ? `, ${when.slice(0, 10)}` : ''}] ` : ''}${contentsOf(a) || clean(a.getAttribute('subject'), 200) || '(no text)'}`;
         const kind: PdfAnnotationKind = /remark/i.test(String(a.getAttribute('subject') ?? '')) ? 'remark' : 'comment';
         const id = crypto.randomUUID(); const now = nowIso();
-        const source = traceSource(projectId, anchor.quote?.exact ?? null);
+        const source = traceSource(projectId, anchor.quote?.exact ?? null, footerText(ix));
         repos.pdfAnnotations.insert({
           id, project_id: projectId, file_key: file.key, kind, status: 'open', required: 0, body, replacement: null, page: anchor.page,
           anchor: JSON.stringify(anchor), file_hash: file.hash, anchor_state: anchor.quote || !anchor.area ? 'placed' : 'unverified', orig_page: anchor.page,

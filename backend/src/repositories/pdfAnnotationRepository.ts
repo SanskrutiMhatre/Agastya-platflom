@@ -34,6 +34,8 @@ export interface PdfAnnotationRepository {
   edit(id: string, f: { body: string; replacement: string | null; required: number }, at: string, expectedUpdatedAt: string | null): boolean;
   /** A new placement: page, anchor JSON, the file version it belongs to and its state (re-anchoring, or placed again by hand). */
   place(id: string, p: { page: number; anchor: string; fileHash: string; state: PdfAnchorState; source?: string | null }, at: string): void;
+  /** The source link only (derived data: updated_at is left alone so an edit in progress is not refused). */
+  setSource(id: string, source: string | null): void;
   remove(id: string): void;
   counts(projectId: string): { open: number; openRequired: number; total: number };
   noteVersion(v: PdfVersionRow): void;
@@ -90,6 +92,7 @@ export class SqlitePdfAnnotationRepository extends SqliteRepository implements P
     if (p.source === undefined) this.q('UPDATE pdf_annotations SET page = ?, anchor = ?, file_hash = ?, anchor_state = ?, updated_at = ? WHERE id = ?').run(p.page, p.anchor, p.fileHash, p.state, at, id);
     else this.q('UPDATE pdf_annotations SET page = ?, anchor = ?, file_hash = ?, anchor_state = ?, source = ?, updated_at = ? WHERE id = ?').run(p.page, p.anchor, p.fileHash, p.state, p.source, at, id);
   }
+  setSource(id: string, source: string | null): void { this.q('UPDATE pdf_annotations SET source = ? WHERE id = ?').run(source, id); }
   remove(id: string): void { this.q('DELETE FROM pdf_annotations WHERE id = ?').run(id); }
   counts(projectId: string): { open: number; openRequired: number; total: number } {
     const r = this.q(`SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open,

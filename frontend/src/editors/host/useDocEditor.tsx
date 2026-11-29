@@ -23,6 +23,7 @@ import { useProgress } from '../../lib/progress';
 import { useUi } from '../../store/ui';
 import { ConflictDialog, type ConflictCheck } from './ConflictDialog';
 import { DOC_IDS } from './testIds';
+import { usePdfJump } from '../../lib/pdfJump';
 import type { EditorLayout } from './useEditorLayout';
 
 export interface DocFinding { severity: 'error' | 'warning'; message: string; rule?: string; location?: string }
@@ -252,7 +253,7 @@ export function useDocEditor<L extends DocLoaded>(ctx: ProjectCtx, adapter: DocA
   };
 
   // ---- ?goto=<module key> from the Publication and Explore pages (GAP-004: a key that matches nothing says so)
-  const [params] = useSearchParams(); const goto = params.get('goto');
+  const [params, setParams] = useSearchParams(); const goto = params.get('goto');
   // (the page builds its editor in an effect of the same render; the jump waits a moment for the sheet to be drawn)
   useEffect(() => {
     if (!loaded || !goto) return;
@@ -262,6 +263,20 @@ export function useDocEditor<L extends DocLoaded>(ctx: ProjectCtx, adapter: DocA
     }, 150);
     return () => clearTimeout(t);
   }, [loaded, goto]);
+
+  // ?page=<PDF page> (bug fix 2026-11-29, a PDF review comment): the generated PDF on show, at that page; the section (?goto) again too, as a
+  // second comment on the same section does not change ?goto
+  const pageParam = Number(params.get('page') ?? 0) || 0;
+  const jumpPdf = usePdfJump((s) => s.go);
+  useEffect(() => {
+    if (!loaded || !pageParam) return undefined;
+    if (shown !== 'build') { dropBlob(); setSrc(`${adapter.pdfUrl(id)}?t=${Date.now()}`); setShown('build'); }
+    layout.reveal(); jumpPdf(pageParam);
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('page'); return n; }, { replace: true });
+    const t = goto ? setTimeout(() => { editorRef.current?.goToModule?.(goto); }, 200) : undefined;
+    return () => { if (t) clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, pageParam]);
 
   const kind = adapter.kind;
   /** The alerts above the editor, the same in both pages. `recover` puts the found draft back (each editor does it its own way). */

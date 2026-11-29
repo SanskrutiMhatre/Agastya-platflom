@@ -10,12 +10,19 @@
 // comment to the selected words with Yjs relative positions (they follow the words through everyone's edits), every comment panel of the
 // project reloads at once (the socket's { type: 'comments' }), and "Show" puts the caret on the commented words.
 //
+// PDF review threads in the same tab (bug fix 2026-11-29, owner): comments, suggestions and remarks made on the generated PDF were only on
+// the PDF review page, so the Comments tab said "0 open" while the PDF pane said "Review (1 open)". The tab now lists them under "PDF
+// review"; Show opens the data module / section they are about and brings the PDF pane to their page (lib/pdfJump.ts).
+//
 // ONE comments surface (bug fix 2026-11-29): the UI redesign added the Properties panel's Comments tab but kept the WP-22 floating panel, so the
 // header's Comments button opened a second copy of the same list over the tab. Now the page passes a `surface`: "shown" IS its Comments tab
 // being on screen, and the button and Alt+Shift+N/P open or leave that tab (Escape closes only the floating panel). The floating panel is only drawn where the page has no
 // Properties panel to show (the JSS/JSG editors on a narrow window).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { pdfReviewApi, type PdfAnnotation } from '../../api/pdfReview';
+import { EDITOR_PDF_KEYS, KIND_LABEL, STATUS_LABEL, authorOf, editorLink } from '../../lib/pdfReview';
 import { contentApi, type ReviewComment } from '../../api';
 import { Icon } from '../../components/Icon';
 import { Badge, ago, errText, fmtDate } from '../../components/ui';
@@ -82,11 +89,21 @@ export function useEditorComments(projectId: string, can: Can, activeFile?: stri
   return { comments, open, reload, shown, setShown, at, step, canResolve: may(can, 'review.comment'), canComment: may(can, 'review.comment') };
 }
 
+/** The PDF review threads of the project (every PDF), kept current by the socket's 'pdf-annotations' notices. */
+export function useProjectPdfThreads(projectId: string, readable = true): PdfAnnotation[] {
+  const [list, setList] = useState<PdfAnnotation[]>([]);
+  const load = useCallback(() => { if (readable) pdfReviewApi.all(projectId).then((r) => setList(r.annotations), () => undefined); }, [projectId, readable]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => subscribe((m) => { if (m.projectId === projectId && m.type === 'pdf-annotations') load(); }), [projectId, load]);
+  return list;
+}
+
 /** The header button: "Comments" with the number still open. Absent when the project has no comment at all. */
 /** `always` (Phase 3): shown with no comments yet too, so the first comment can be made on a live document */
-export function CommentsButton({ state, always = false }: { state: EditorCommentsState; always?: boolean }) {
-  if (!state.comments.length && !always) return null;
-  const n = state.open.length;
+/** `pdfOpen`: the open PDF review threads, listed in the same tab and counted with the review comments */
+export function CommentsButton({ state, always = false, pdfOpen = 0 }: { state: EditorCommentsState; always?: boolean; pdfOpen?: number }) {
+  if (!state.comments.length && !always && !pdfOpen) return null;
+  const n = state.open.length + pdfOpen;
   return (
     <button className={`btn btn-sm${state.shown ? ' is-on' : ''}`} onClick={() => state.setShown(!state.shown)} aria-expanded={state.shown} aria-controls="editor-comments"
       data-testid="editor-comments" title={`Review comments: ${n} open (next Alt+Shift+N, previous Alt+Shift+P)`} aria-keyshortcuts="Alt+Shift+N Alt+Shift+P">
@@ -98,9 +115,13 @@ export function CommentsButton({ state, always = false }: { state: EditorComment
 /** The comments list. `inline`: the Properties panel's Comments tab (UI redesign, mockup editor.html), drawn whenever its tab is, without the
  *  floating frame. Without `inline`: the floating panel, for a page with no Properties panel on screen. Only one of the two is ever drawn, so
  *  both carry the same test ids. */
-export function CommentsPanel({ projectId, state, activeFile, onOpen, inline = false, pinning }: { projectId: string; state: EditorCommentsState; activeFile?: string | null; onOpen?: (c: ReviewComment) => void; inline?: boolean; pinning?: CommentPinning }) {
+export function CommentsPanel({ projectId, state, activeFile, onOpen, inline = false, pinning, pdfThreads }: { projectId: string; state: EditorCommentsState; activeFile?: string | null; onOpen?: (c: ReviewComment) => void; inline?: boolean; pinning?: CommentPinning; pdfThreads?: PdfAnnotation[] }) {
   const toast = useUi((s) => s.toast);
+  const navigate = useNavigate();
   const [done, setDone] = useState(false);
+  const ownPdf = useProjectPdfThreads(projectId, !pdfThreads);   // every project member may read the PDF review
+  const pdfAll = pdfThreads ?? ownPdf;
+
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const add = async () => {
@@ -153,6 +174,45 @@ export function CommentsPanel({ projectId, state, activeFile, onOpen, inline = f
           </div>
         ))}
       </div>
+      <PdfThreads projectId={projectId} list={pdfAll} done={done} activeFile={activeFile}
+        show={(a) => navigate(editorLink(projectId, a) ?? `/projects/${encodeURIComponent(projectId)}/editor?page=${a.anchorState === 'orphaned' ? a.page : a.anchor.page}`)} />
     </aside>
+  );
+}
+
+/** "PDF review": the threads made on the generated PDF (the open ones, or all with "Show the comments marked done"), in page order. */
+function PdfThreads({ projectId, list, done, activeFile, show }: { projectId: string; list: PdfAnnotation[]; done: boolean; activeFile?: string | null; show: (a: PdfAnnotation) => void }) {
+  const open = list.filter((a) => a.status === 'open').length;
+  const shown = (done ? list : list.filter((a) => a.status === 'open')).slice().sort((x, y) => x.page - y.page || x.createdAt.localeCompare(y.createdAt));
+  const review = (a: PdfAnnotation): string => `/projects/${encodeURIComponent(projectId)}/review-pdf?key=${encodeURIComponent(a.fileKey)}&a=${encodeURIComponent(a.id)}`;
+  return (
+    <div className="v2-edcomments-pdf" data-testid="editor-pdf-review">
+      <div className="v2-edcomments-head"><b>PDF review</b><span className="v2-hint" data-testid="editor-pdf-review-open">{open} open</span></div>
+      <div className="v2-edcomments-list">
+        {shown.length === 0 ? <p className="v2-hint v2-edcomments-empty">No open comments on the PDF.</p> : shown.map((a) => {
+          const inPane = EDITOR_PDF_KEYS.has(a.fileKey);
+          const where = a.source ? (a.source.file && a.source.file === activeFile ? 'This data module' : a.source.title) : null;
+          return (
+            <div key={a.id} className={`v2-rv ${a.status !== 'open' ? 'done' : ''}`} data-testid="editor-pdf-comment" data-id={a.id} data-page={a.page}>
+              <div className="v2-rv-head">
+                <b>{authorOf(a)}</b>
+                <Badge tone={a.kind === 'suggestion' ? 'accent' : a.kind === 'remark' ? 'info' : undefined}>{KIND_LABEL[a.kind]}</Badge>
+                {a.status !== 'open' ? <Badge tone={a.status === 'rejected' ? 'bad' : 'ok'}>{STATUS_LABEL[a.status]}</Badge> : null}
+                {a.required && a.status === 'open' ? <Badge tone="bad">Required</Badge> : null}
+                <span className="v2-hint" title={fmtDate(a.createdAt)}>page {a.page} · {ago(a.createdAt)}</span>
+              </div>
+              {where || a.anchor.quote ? <div className="v2-hint v2-trunc" title={a.anchor.quote?.exact ?? where ?? ''}>{where ?? ''}{where && a.anchor.quote ? ' · ' : ''}{a.anchor.quote ? `on “${a.anchor.quote.exact.slice(0, 50)}${a.anchor.quote.exact.length > 50 ? '…' : ''}”` : ''}</div> : null}
+              {a.body ? <p className="v2-rv-body">{a.body}</p> : null}
+              {a.kind === 'suggestion' ? <p className="v2-rv-body">Replace with: “{a.replacement ?? ''}”</p> : null}
+              {a.replies.length ? <div className="v2-hint">{a.replies.length} repl{a.replies.length === 1 ? 'y' : 'ies'}</div> : null}
+              <div className="v2-row v2-edcomment-acts">
+                {inPane ? <button className="btn btn-sm" onClick={() => show(a)} data-testid="editor-pdf-comment-show" title={a.source ? 'Open what this comment is about, and the PDF at its page' : 'Show the PDF at this comment\'s page'}><Icon name="search" size={12} />Show</button> : null}
+                <Link className="btn btn-sm" to={review(a)} data-testid="editor-pdf-comment-review"><Icon name="comment" size={12} />Reply in PDF review</Link>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

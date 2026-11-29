@@ -27,7 +27,8 @@ import { EditorSide } from './editor/EditorSide';
 import { PdfPane } from './editor/PdfPane';
 import { rememberDoc } from '../../lib/continueDoc';
 import { confirmDialog } from '../../lib/dialogs';
-import { CommentsButton, CommentsPanel, useEditorComments } from '../../editors/host/EditorComments';
+import { CommentsButton, CommentsPanel, useEditorComments, useProjectPdfThreads } from '../../editors/host/EditorComments';
+import { usePdfJump } from '../../lib/pdfJump';
 import { TeamChip } from '../../editors/host/TeamChip';
 import { StatusBar } from '../../editors/host/Workspace';
 import { useSession } from '../../store/session';
@@ -162,12 +163,7 @@ export function EditorPage() {
         if (params.get('create') === '1') { setParams({}, { replace: true }); studio.newDocument(); }
         const object = params.get('object');
         if (object) { setParams({}, { replace: true }); await studio.openObject(object); }
-        const file = params.get('file');
-        if (file) {
-          const line = Number(params.get('line') ?? 0) || undefined;
-          setParams({}, { replace: true });
-          await studio.openDm(file, line);
-        }
+        // ?file= / ?page= are read by the effect below, whenever they change (not only here, at the first mount)
       } catch (e) { if (alive) setError(errText(e)); }
     })();
     return () => { alive = false; studio.onConflict = null; studio.unmount(); };
@@ -175,6 +171,19 @@ export function EditorPage() {
   }, [ctx.id]);
 
   const openAt = useCallback((file: string, line?: number) => { studio.openDm(file, line).catch((e) => toast(errText(e), 'error')); }, [toast]);
+  // ?file=<data module>[&line=][&page=<PDF page>]: bug fix 2026-11-29. This was read once, when the editor first mounted, so a link to another
+  // module while the editor was already open ("Open in editor" / "Show" of a PDF review comment) changed the address and nothing else: the
+  // module already open stayed. Now every new ?file= opens its module, and ?page= brings the PDF pane to that page of the publication.
+  const fileParam = params.get('file'); const pageParam = Number(params.get('page') ?? 0) || 0;
+  const jumpPdf = usePdfJump((s) => s.go);
+  useEffect(() => {
+    if (!ready || (!fileParam && !pageParam)) return;
+    const line = Number(params.get('line') ?? 0) || undefined;
+    setParams({}, { replace: true });
+    if (fileParam) studio.openDm(fileParam, line).catch((e) => toast(errText(e), 'error'));
+    if (pageParam) { if (focus) setFocus(false); layout.reveal(); jumpPdf(pageParam); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, fileParam, pageParam]);
   const writable = canWrite(ctx.can);
   // WP-28 (PRD-003): who else is here, and the open data module's check-out
   const me = useSession((s) => s.user);
@@ -194,7 +203,10 @@ export function EditorPage() {
     return () => { root.insertBefore(bar, root.querySelector(':scope > .toasts')); };
   }, [ready, statusHost]);
   // the review comments: the Properties panel's Comments tab (its badge is the number still open)
-  useEffect(() => { if (ready) studio.setCommentCount(comments.open.length); }, [ready, comments.open.length]);
+  // the PDF review threads are listed in the same tab (bug fix 2026-11-29) and counted on its badge and the header button
+  const pdfThreads = useProjectPdfThreads(ctx.id);
+  const pdfOpen = pdfThreads.filter((a) => a.status === 'open').length;
+  useEffect(() => { if (ready) studio.setCommentCount(comments.open.length + pdfOpen); }, [ready, comments.open.length, pdfOpen]);
   const chipInStatus = !!statusSlot;
   // Phase 3: comments pinned to the selected words (live: Yjs positions that follow the words) and shown again from the panel
   const pinning = useMemo(() => ({
@@ -221,9 +233,9 @@ export function EditorPage() {
             : null}
           <span className="ed-actions" ref={setSlot} data-testid="chrome-preview-slot" />
         </>}
-        extra={<><TeamChip projectId={ctx.id} doc={teamDoc} writable={ready && writable} canBreak={canBreak} editing={!!activeDoc?.dirty || (!!activeDoc?.live && !activeDoc.locked)} live={!!activeDoc?.live} /><CommentsButton state={comments} always={!!activeDoc?.live && comments.canComment} /></>}
+        extra={<><TeamChip projectId={ctx.id} doc={teamDoc} writable={ready && writable} canBreak={canBreak} editing={!!activeDoc?.dirty || (!!activeDoc?.live && !activeDoc.locked)} live={!!activeDoc?.live} /><CommentsButton state={comments} always={!!activeDoc?.live && comments.canComment} pdfOpen={pdfOpen} /></>}
         onPalette={() => studio.run('tools.palette')} onShortcuts={() => studio.run('tools.shortcuts')} />
-      {ready && studio.commentsEl ? createPortal(<CommentsPanel inline projectId={ctx.id} state={comments} activeFile={activeDoc?.file} onOpen={(c) => { if (c.dmFile) openAt(c.dmFile); }} pinning={pinning} />, studio.commentsEl) : null}
+      {ready && studio.commentsEl ? createPortal(<CommentsPanel inline projectId={ctx.id} state={comments} activeFile={activeDoc?.file} onOpen={(c) => { if (c.dmFile) openAt(c.dmFile); }} pinning={pinning} pdfThreads={pdfThreads} />, studio.commentsEl) : null}
       {!writable ? <Alert tone="warn">You have {ctx.role} access to this project: you can read and proof data modules, but changes cannot be saved.</Alert> : null}
       {error ? <Alert tone="bad">{error}</Alert> : null}
       <div className={`v2-split ed ed-s1000d${focus ? ' is-focus' : ''}${shown !== 'edit' ? ' is-split' : ''}`} data-density="compact" data-testid="editor-split" ref={splitRef} style={dragging || listDrag ? { userSelect: 'none' } : undefined}>

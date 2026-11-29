@@ -334,3 +334,37 @@ test('every PDF review write is in the audit log', async () => {
   }
   assert.deepEqual([...actions].sort(), ['pdfreview.created', 'pdfreview.deleted', 'pdfreview.edited', 'pdfreview.exported', 'pdfreview.imported', 'pdfreview.placed', 'pdfreview.replied', 'pdfreview.settings', 'pdfreview.status']);
 });
+
+test('bug 2026-11-29: the link to the source is the data module printed on the comment\'s page, not the first module holding the words', async () => {
+  // a second data module (041A) with the same sentence as 040A: the old search by the words alone always named the first one
+  const FIX = path.join(DM21, '5-0'); const file40 = JSON.parse(fs.readFileSync(path.join(FIX, 'manifest.json'), 'utf8')).descript;
+  const file41 = file40.replace('-040A-', '-041A-');
+  const xml41 = fs.readFileSync(path.join(FIX, file40), 'utf8').replace('Nested levelled paragraph.', SOURCE_LINE).replace('infoCode="040"', 'infoCode="041"');
+  assert.equal((await owner.post(`/api/projects/${id}/dms`, { file: file41, xml: xml41 })).status, 201);
+  // page 1 is 040A's, page 2 is 041A's: each prints its code in the footer, as every S1000D page does
+  const pdfFile = path.join(dir, 'jss-output.pdf');
+  // page 3 is a contents page: it lists both codes in its body and none in its footer
+  fs.writeFileSync(pdfFile, makePdf([
+    [[72, 770, SOURCE_LINE], [72, 60, 'EXAMPLE-A-00-00-01-00A-040A-D'], [72, 40, 'Page 1']],
+    [[72, 770, SOURCE_LINE], [72, 400, 'Figure 2 Torque wrench'], [72, 60, 'EXAMPLE-A-00-00-01-00A-041A-D'], [72, 40, 'Page 2']],
+    [[72, 770, 'Table of contents'], [72, 740, 'EXAMPLE-A-00-00-01-00A-040A-D Description'], [72, 300, 'EXAMPLE-A-00-00-01-00A-041A-D Description'], [72, 40, 'Page 3']],
+  ]));
+  const P = (p) => `/api/projects/${id}/pdf-review${p}`;
+  const hash = (await reviewer.get(P('/annotations?key=jss-output.pdf'))).json.file.hash;
+  const on2 = await reviewer.post(P('/annotations'), { fileKey: 'jss-output.pdf', fileHash: hash, kind: 'comment', body: 'Which workshop, here?', anchor: await anchorFor(pdfFile, 2, 'calibrated every six months') });
+  assert.equal(on2.status, 201, JSON.stringify(on2.json));
+  assert.equal(on2.json.annotation.source?.file, file41, 'the words on page 2 are traced to the module of page 2 (041A), not the first module that holds them');
+  assert.equal(on2.json.annotation.source?.by, 'page');
+  const on1 = await reviewer.post(P('/annotations'), { fileKey: 'jss-output.pdf', fileHash: hash, kind: 'comment', body: 'And here?', anchor: await anchorFor(pdfFile, 1, 'calibrated every six months') });
+  assert.equal(on1.json.annotation.source?.file, file40, 'the same words on page 1 are 040A');
+  // an area on a picture has no words: the page's module still
+  const area = await reviewer.post(P('/annotations'), { fileKey: 'jss-output.pdf', fileHash: hash, kind: 'remark', body: 'Picture too small.', anchor: { page: 2, area: true, rects: [[100, 380, 300, 420]], quote: null } });
+  assert.equal(area.json.annotation.source?.file, file41, 'an area is linked to the module of its page');
+  const toc = await reviewer.post(P('/annotations'), { fileKey: 'jss-output.pdf', fileHash: hash, kind: 'comment', body: 'Contents page.', anchor: { page: 3, area: true, rects: [[60, 280, 400, 320]], quote: null } });
+  assert.equal(toc.json.annotation.source, null, 'a contents page lists codes in its body, not in its footer: no module is claimed');
+  // a link made before the page was read (no `by`) is traced again when the PDF's threads are read
+  const { repos } = require('../dist/context');
+  repos.pdfAnnotations.setSource(on2.json.annotation.id, JSON.stringify({ kind: 'dm', file: file40, title: 'old link' }));
+  const list = (await reviewer.get(P('/annotations?key=jss-output.pdf'))).json.annotations;
+  assert.equal(list.find((a) => a.id === on2.json.annotation.id).source.file, file41, 'an old link by the words alone is corrected');
+});

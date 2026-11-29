@@ -8,6 +8,7 @@ import { Icon } from '../../components/Icon';
 import { DOC_IDS } from './testIds';
 import { LazyPdfViewer } from '../../components/pdf/LazyPdfViewer';
 import { usePaneAnnotations } from '../../components/pdfreview/usePaneAnnotations';
+import { useLiveJump } from '../../lib/pdfJump';
 
 export interface DocPdfPaneProps {
   kind: 'jss' | 'jsg';
@@ -30,6 +31,7 @@ export interface DocPdfPaneProps {
 export function DocPdfPane({ kind, src, downloadHref, downloadName, builtBy, what, note, building, progressLines, shown, projectId }: DocPdfPaneProps) {
   const draft = !!src && shown === 'preview';
   const review = usePaneAnnotations(projectId ?? '', projectId ? (kind === 'jsg' ? 'jsg-output.pdf' : 'jss-output.pdf') : null, !!src && !draft);
+  const jump = useLiveJump();          // a PDF review comment's page (the generated PDF only, never a draft)
   return <>
     <div className="v2-pdfbar" data-testid="pdf-showing" data-showing={src ? (draft ? 'preview' : 'build') : 'none'}>
       {src ? <span className={`badge ${draft ? 'warning' : 'accent'}`}>{draft ? 'Quick preview (draft)' : 'Generated PDF'}</span> : null}
@@ -39,7 +41,7 @@ export function DocPdfPane({ kind, src, downloadHref, downloadName, builtBy, wha
       {src ? <a className="btn btn-sm" href={draft ? src : downloadHref} download={draft ? downloadName.replace(/\.pdf$/i, ' (preview).pdf') : undefined} {...DOC_IDS[kind].download}>Download</a> : null}
     </div>
     <div style={{ flex: 1, minHeight: 0, position: 'relative' }} data-testid="pdf-pane">
-      <LazyPdfViewer autoFit src={src} downloadName={downloadName} pageOverlay={review.overlay}
+      <LazyPdfViewer autoFit src={src} downloadName={downloadName} pageOverlay={review.overlay} jumpTo={draft ? null : jump}
         placeholder={<div className="v2-center"><div className="v2-empty v2-empty-steps">
           <Icon name="pdf" size={30} />
           <h3>No PDF yet</h3>
