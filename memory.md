@@ -55,6 +55,9 @@ the navbar for all three editors, JSS/JSG themed sheets, consistency of every pa
   bugs found and fixed, every suite green on re-run, speed budgets 0 FAIL on a quiet host. Open: the real installer test after
   52ccb13 (writes per-user registry entries: owner's OK or another machine) and the EXTERNAL list in `docs/audit/PHASE-CHECKLIST.md`.
   Release-tools installer/host tests write HKCU: never run them here without the owner's OK.
+* **Owner bug 2026-11-29: two Comments panels** (fd5787e): the redesign's Properties-panel Comments tab and the old WP-22 floating
+  panel both opened. Now one surface: the header button / Alt+Shift+N/P open the docked tab (S1000D Studio right pane, JSS/JSG
+  PropsPanel); the floating panel only on a narrow JSS/JSG window. No other duplicated panel found (portals and fixed CSS checked).
 
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by

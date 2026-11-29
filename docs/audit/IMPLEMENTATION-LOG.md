@@ -2802,3 +2802,12 @@ and a Start-menu folder. They ran once in this gate; afterwards no Agastya entry
 again without the owner's OK.
 
 Still open: the real installer test after 52ccb13 (owner's OK or a separate machine); the EXTERNAL list in PHASE-CHECKLIST.md section 8.
+
+## Owner bug: duplicate comments panel (2026-11-29, fd5787e)
+
+Cause: the UI redesign added the Properties panel's Comments tab but kept the WP-22 floating panel (fixed, z-index 40), so the header
+button drew a second copy of the list over the tab. Fix: `useEditorComments` takes a `surface`; "shown" is the docked Comments tab being
+on screen (S1000D: Studio right pane via `studio.setRightTab`, `panes.rightTab`; JSS/JSG: DocEditorShell PropsPanel). The floating panel
+remains only on a narrow JSS/JSG window. Same test ids on both forms (only one is drawn). wp22-navigation: the panel is closed with the
+header button (Escape no longer switches a docked tab). Scan for the same pattern (createPortal, position: fixed): only menus, toasts,
+dialogs. Checked: tsc, vitest 953, lint:theme 0, parity PASS, e2e wp22-navigation + collab-s1000d/jss/jsg 19/19.
