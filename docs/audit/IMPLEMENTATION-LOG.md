@@ -2811,3 +2811,9 @@ on screen (S1000D: Studio right pane via `studio.setRightTab`, `panes.rightTab`;
 remains only on a narrow JSS/JSG window. Same test ids on both forms (only one is drawn). wp22-navigation: the panel is closed with the
 header button (Escape no longer switches a docked tab). Scan for the same pattern (createPortal, position: fixed): only menus, toasts,
 dialogs. Checked: tsc, vitest 953, lint:theme 0, parity PASS, e2e wp22-navigation + collab-s1000d/jss/jsg 19/19.
+
+## Installer test after 52ccb13 (2026-11-29)
+
+Run with the owner's OK: `node --test scripts/release/installer.test.mjs` = pass 1, fail 0 (120 s): silent per-user install with a first
+administrator, upgrade with a verified backup, rollback, uninstall keeping the data, uninstall with /PURGEDATA. Afterwards no Agastya
+uninstall entry (HKCU) and no Start-menu folder remained. Still open: only the EXTERNAL list in PHASE-CHECKLIST.md section 8.

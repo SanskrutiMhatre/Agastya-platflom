@@ -52,8 +52,8 @@ the navbar for all three editors, JSS/JSG themed sheets, consistency of every pa
 * **Phase 8 cleanup: done** (0a100f3 backend, 061f2ab editors/collaboration: moved block keeps concurrent typing, live-editing spec
   rewrites with classic coverage, JSG opening in slices). Not built: per-chapter live lock (a chapter check-out locks the whole book).
 * **Phase 9 final verification: done (2026-11-29)**, see `docs/audit/IMPLEMENTATION-LOG.md` "Phase 9 final verification": 8 real
-  bugs found and fixed, every suite green on re-run, speed budgets 0 FAIL on a quiet host. Open: the real installer test after
-  52ccb13 (writes per-user registry entries: owner's OK or another machine) and the EXTERNAL list in `docs/audit/PHASE-CHECKLIST.md`.
+  bugs found and fixed, every suite green on re-run, speed budgets 0 FAIL on a quiet host. Real installer test after 52ccb13: PASSED
+  2026-11-29 with the owner's OK (fail 0, nothing left behind). Open: only the EXTERNAL list in `docs/audit/PHASE-CHECKLIST.md`.
   Release-tools installer/host tests write HKCU: never run them here without the owner's OK.
 * **Owner bug 2026-11-29: two Comments panels** (fd5787e): the redesign's Properties-panel Comments tab and the old WP-22 floating
   panel both opened. Now one surface: the header button / Alt+Shift+N/P open the docked tab (S1000D Studio right pane, JSS/JSG

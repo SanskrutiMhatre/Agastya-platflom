@@ -142,8 +142,9 @@ Testing policy (P3-7): targeted checks only while implementing; one comprehensiv
     file lock (EPERM rename) -> fixed (async retry up to 5 s, then 503 FILE_BUSY); confirming 20-min soak 0 errors
   - ✅ Speed budgets on a quiet host, median of 3: 43 ok, 10 over target, 0 FAIL
   - ✅ Installer build (non-release, pinned Node 24): Setup.exe, portable zip, update package, SBOM; verify-release OK (unsigned)
-  - ⬜ Real installer test (installer.test.mjs) re-run after the upgrade fix 52ccb13: needs the owner's OK (it writes and removes a
-    per-user uninstall entry and a Start-menu folder) or a separate machine
+  - ✅ Real installer test (installer.test.mjs) re-run after the upgrade fix 52ccb13, with the owner's OK (2026-11-29): pass 1, fail 0
+    (install + first admin, upgrade with verified backup, rollback, uninstall keeping data, /PURGEDATA); no uninstall entry or
+    Start-menu folder left behind
   - EXTERNAL (cannot run here): real intranet GitLab (OAuth consent, CA chains, approvals CE/EE, package registry limits), clean
     Windows VM install, 125%/150% DPI on real screens, real code-signing certificate, 24 h soak, reference-machine load run
 
