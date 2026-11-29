@@ -50,8 +50,8 @@ export interface OpenDoc {
 }
 
 /** `panes`: whether the Studio's Properties (right) and Problems (bottom) panes are open (the editor page's top-bar toggles show it). */
-interface StudioState { docs: OpenDoc[]; ready: boolean; projectId: string | null; panes: { right: boolean; bottom: boolean } }
-export const useStudio = create<StudioState>(() => ({ docs: [], ready: false, projectId: null, panes: { right: true, bottom: true } }));
+interface StudioState { docs: OpenDoc[]; ready: boolean; projectId: string | null; panes: { right: boolean; bottom: boolean; rightTab: string } }
+export const useStudio = create<StudioState>(() => ({ docs: [], ready: false, projectId: null, panes: { right: true, bottom: true, rightTab: 'attributes' } }));
 
 /** `object` = a CSDB object (comment, update file, ICN metadata, SCORM package) rather than a data module: saved through the objects API. */
 interface Ref { file: string; hash: string; object?: boolean; /** WP-21 (PRD-004): the text the hash stands for, the base of a compare-and-merge */ base?: string; /** Phase 3: the module's live room */ live?: LiveDocument }
@@ -108,7 +108,7 @@ class StudioSession {
     this.root.remove();
     this.refs = new WeakMap();
     this.projectId = null; this.media = []; this.serverDms = []; this.settingsCache = undefined; this.projectRefs = null; this.reference = null;
-    useStudio.setState({ docs: [], ready: false, projectId: null, panes: { right: true, bottom: true } });
+    useStudio.setState({ docs: [], ready: false, projectId: null, panes: { right: true, bottom: true, rightTab: 'attributes' } });
   }
 
   private host(): StudioHost {
@@ -126,7 +126,7 @@ class StudioSession {
       draftScope: () => this.draftScope(),
       toggleFocus: () => this.focus?.toggle(),
       isFocus: () => !!this.focus?.isOn(),
-      panesChanged: (p) => { const was = useStudio.getState().panes; if (was.right !== p.right || was.bottom !== p.bottom) useStudio.setState({ panes: { right: p.right, bottom: p.bottom } }); },
+      panesChanged: (p) => { const was = useStudio.getState().panes; const rightTab = p.rightTab ?? was.rightTab; if (was.right !== p.right || was.bottom !== p.bottom || was.rightTab !== rightTab) useStudio.setState({ panes: { right: p.right, bottom: p.bottom, rightTab } }); },
       commands: () => this.pageCommands?.() ?? [],
     };
   }
@@ -139,6 +139,9 @@ class StudioSession {
     const app = this.app; if (!app) return;
     if (app.layout[p] !== open) app.togglePane(p);
   }
+
+  /** Show one tab of the Studio's Properties panel (the header's Comments button opens the Comments tab). */
+  setRightTab(t: 'attributes' | 'document' | 'comments'): void { this.app?.setRightTab(t); }
 
   /** Run a Studio command by id (the page header's palette and shortcuts buttons; WP-21). */
   run(id: string): void { this.app?.run(id); }

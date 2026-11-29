@@ -160,8 +160,9 @@ test('a review comment is shown in the editor; Done there is what the Release pa
     await expect(row).toBeVisible();
     await row.getByTestId('editor-comment-done').click();
     await expect(row).toHaveCount(0);                                                       // done comments are hidden unless asked for
-    await page.keyboard.press('Escape');
-    await expect(panel).toHaveCount(0);
+    // one comments surface (2026-11-29): the list is the Properties panel's Comments tab; the header button leaves the tab again
+    await page.getByTestId('editor-comments').click();
+    await expect(panel).toBeHidden();
     await page.goto(`/projects/${ids.s1000d}/release`);
     await expect(page.getByRole('checkbox', { name: /Mark comment by .* as done/ }).first()).toBeChecked();
   } finally { await page.context().close(); }

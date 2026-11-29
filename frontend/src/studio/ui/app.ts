@@ -78,7 +78,7 @@ export interface StudioHost {
   toggleFocus?(): void;
   isFocus?(): boolean;
   /** UI redesign: the Properties and Problems panes were opened or closed (the platform's top-bar toggles show their state). */
-  panesChanged?(panes: { left: boolean; right: boolean; bottom: boolean }): void;
+  panesChanged?(panes: { left: boolean; right: boolean; bottom: boolean; rightTab?: string }): void;
   /** UI redesign: the page's own commands (its panel toggles, its Editor / Split / PDF layout), listed in the palette and the shortcuts
    *  dialog with their keys; the page's key handler answers the keys. `replaces` hides a Studio command that does the same thing. */
   commands?(): HostCommand[];
@@ -488,6 +488,7 @@ export class App {
     if (t === 'pdf') this.pdf.render();
     if (t === 'document') this.renderDocInfo();
     saveLocal('studio.layout', this.layout);
+    this.host?.panesChanged?.({ left: this.layout.left, right: this.layout.right, bottom: this.layout.bottom, rightTab: t });
   }
 
   /** the Elements panel is on screen (its own tab standalone, under the attributes inside the platform) */
@@ -531,7 +532,7 @@ export class App {
     this.rightPane.hidden = !this.layout.right;
     this.bottomPane.hidden = !this.layout.bottom;
     this.active?.xml.view.requestMeasure();
-    this.host?.panesChanged?.({ left: this.layout.left, right: this.layout.right, bottom: this.layout.bottom });
+    this.host?.panesChanged?.({ left: this.layout.left, right: this.layout.right, bottom: this.layout.bottom, rightTab: this.layout.rightTab });
   }
 
   private bindResizers() {

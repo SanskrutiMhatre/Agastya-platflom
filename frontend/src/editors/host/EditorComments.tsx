@@ -9,6 +9,11 @@
 // Phase 3 (P3-1): in a live document a reviewer (or an author) comments while the others type: "Comment on the selection" pins the
 // comment to the selected words with Yjs relative positions (they follow the words through everyone's edits), every comment panel of the
 // project reloads at once (the socket's { type: 'comments' }), and "Show" puts the caret on the commented words.
+//
+// ONE comments surface (bug fix 2026-11-29): the UI redesign added the Properties panel's Comments tab but kept the WP-22 floating panel, so the
+// header's Comments button opened a second copy of the same list over the tab. Now the page passes a `surface`: "shown" IS its Comments tab
+// being on screen, and the button and Alt+Shift+N/P open or leave that tab (Escape closes only the floating panel). The floating panel is only drawn where the page has no
+// Properties panel to show (the JSS/JSG editors on a narrow window).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { contentApi, type ReviewComment } from '../../api';
@@ -43,9 +48,14 @@ export interface CommentPinning {
 }
 
 /** The comments of the project, the open ones of `activeFile` first. Loaded once, again after a change, and when the panel opens. */
-export function useEditorComments(projectId: string, can: Can, activeFile?: string | null, onOpen?: (c: ReviewComment) => void): EditorCommentsState {
+/** `surface`: where the comments are shown, when the page owns it (its Properties panel's Comments tab); without it the floating panel's own flag. */
+export interface CommentsSurface { shown: boolean; setShown: (v: boolean) => void }
+
+export function useEditorComments(projectId: string, can: Can, activeFile?: string | null, onOpen?: (c: ReviewComment) => void, surface?: CommentsSurface): EditorCommentsState {
   const [comments, setComments] = useState<ReviewComment[]>([]);
-  const [shown, setShown] = useState(false);
+  const [ownShown, setOwnShown] = useState(false);
+  const shown = surface ? surface.shown : ownShown;
+  const setShown = surface ? surface.setShown : setOwnShown;
   const [at, setAt] = useState<number | null>(null);
   const readable = may(can, 'release.read');
   const reload = useCallback(() => {
@@ -68,7 +78,7 @@ export function useEditorComments(projectId: string, can: Can, activeFile?: stri
       const c = open[n]; if (c && onOpen && c.dmFile && c.dmFile !== activeFile) onOpen(c);
       return n;
     });
-  }, [open, onOpen, activeFile]);
+  }, [open, onOpen, activeFile, setShown]);
   return { comments, open, reload, shown, setShown, at, step, canResolve: may(can, 'review.comment'), canComment: may(can, 'review.comment') };
 }
 
@@ -85,8 +95,9 @@ export function CommentsButton({ state, always = false }: { state: EditorComment
   );
 }
 
-/** The panel beside the document. */
-/** `inline`: the list in the Properties panel's Comments tab (UI redesign, mockup editor.html): always drawn, without the floating frame and head. */
+/** The comments list. `inline`: the Properties panel's Comments tab (UI redesign, mockup editor.html), drawn whenever its tab is, without the
+ *  floating frame. Without `inline`: the floating panel, for a page with no Properties panel on screen. Only one of the two is ever drawn, so
+ *  both carry the same test ids. */
 export function CommentsPanel({ projectId, state, activeFile, onOpen, inline = false, pinning }: { projectId: string; state: EditorCommentsState; activeFile?: string | null; onOpen?: (c: ReviewComment) => void; inline?: boolean; pinning?: CommentPinning }) {
   const toast = useUi((s) => s.toast);
   const [done, setDone] = useState(false);
@@ -109,24 +120,24 @@ export function CommentsPanel({ projectId, state, activeFile, onOpen, inline = f
     catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
   };
   return (
-    <aside className={inline ? 'v2-edcomments is-inline' : 'v2-edcomments'} id={inline ? undefined : 'editor-comments'} aria-label="Review comments" {...(inline ? { 'data-testid': 'comments-inline' } : { 'data-testid': 'comments-panel' })}>
-      {inline ? null : <div className="v2-edcomments-head">
-        <b>Review comments</b><span className="v2-hint">{state.open.length} open</span>
+    <aside className={inline ? 'v2-edcomments is-inline' : 'v2-edcomments'} id="editor-comments" aria-label="Review comments" data-testid="comments-panel">
+      <div className="v2-edcomments-head">
+        {inline ? null : <b>Review comments</b>}<span className="v2-hint">{state.open.length} open</span>
         <span className="spacer" />
         <button className="icon-btn" onClick={() => state.step(-1)} title="Previous comment (Alt+Shift+P)" aria-label="Previous comment" data-testid="comment-prev" disabled={!state.open.length}><Icon name="up" size={14} /></button>
         <button className="icon-btn" onClick={() => state.step(1)} title="Next comment (Alt+Shift+N)" aria-label="Next comment" data-testid="comment-next" disabled={!state.open.length}><Icon name="down" size={14} /></button>
-        <button className="icon-btn" onClick={() => state.setShown(false)} title="Close" aria-label="Close the comments" data-testid="comments-close"><Icon name="close" size={14} /></button>
-      </div>}
+        {inline ? null : <button className="icon-btn" onClick={() => state.setShown(false)} title="Close" aria-label="Close the comments" data-testid="comments-close"><Icon name="close" size={14} /></button>}
+      </div>
       {pinning && state.canComment && activeFile ? (
         <div className="v2-edcomments-new">
-          <textarea className="input" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Comment on the selected words…" aria-label="New comment" {...(inline ? { 'data-testid': 'comment-new-inline' } : { 'data-testid': 'comment-new' })} />
-          <button className="btn btn-sm btn-primary" disabled={busy || !draft.trim()} onClick={() => void add()} title="Pin the comment to the words selected in the document" {...(inline ? { 'data-testid': 'comment-add-inline' } : { 'data-testid': 'comment-add' })}><Icon name="comment" size={12} />Comment on the selection</button>
+          <textarea className="input" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Comment on the selected words…" aria-label="New comment" data-testid="comment-new" />
+          <button className="btn btn-sm btn-primary" disabled={busy || !draft.trim()} onClick={() => void add()} title="Pin the comment to the words selected in the document" data-testid="comment-add"><Icon name="comment" size={12} />Comment on the selection</button>
         </div>
       ) : null}
       <label className="v2-row v2-hint v2-edcomments-done"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />Show the comments marked done</label>
       <div className="v2-edcomments-list">
         {list.length === 0 ? <p className="v2-hint v2-edcomments-empty">No open comments.</p> : list.map((c) => (
-          <div key={c.id} className={`v2-rv ${c.kind === 'changes' ? 'changes' : ''} ${c.resolved ? 'done' : ''}${current?.id === c.id ? ' is-current' : ''}`} {...(inline ? {} : { 'data-testid': 'editor-comment' })} data-current={current?.id === c.id || undefined}>
+          <div key={c.id} className={`v2-rv ${c.kind === 'changes' ? 'changes' : ''} ${c.resolved ? 'done' : ''}${current?.id === c.id ? ' is-current' : ''}`} data-testid="editor-comment" data-current={current?.id === c.id || undefined}>
             <div className="v2-rv-head">
               <b>{c.byName ?? c.by ?? 'Someone'}</b>
               {c.kind === 'changes' ? <Badge tone="bad">Sent back</Badge> : null}
@@ -135,9 +146,9 @@ export function CommentsPanel({ projectId, state, activeFile, onOpen, inline = f
             {c.dmFile ? <div className="v2-hint v2-trunc" title={c.dmFile}>{c.dmFile === activeFile ? (activeFile.includes('/') ? 'This document' : 'This data module') : c.dmFile}{c.anchor ? ` · on “${c.anchor.text.slice(0, 50)}${c.anchor.text.length > 50 ? '…' : ''}”` : ''}</div> : null}
             <p className="v2-rv-body">{c.body}</p>
             <div className="v2-row v2-edcomment-acts">
-              {c.dmFile && c.dmFile === activeFile && c.anchor?.y && pinning?.reveal ? <button className="btn btn-sm" onClick={() => { if (!pinning.reveal!(c.dmFile!, c.anchor!)) toast('Those words are no longer in the document.', 'info'); }} {...(inline ? {} : { 'data-testid': 'editor-comment-show' })}><Icon name="search" size={12} />Show</button> : null}
-              {c.dmFile && onOpen && c.dmFile !== activeFile ? <button className="btn btn-sm" onClick={() => onOpen(c)} {...(inline ? {} : { 'data-testid': 'editor-comment-open' })}><Icon name="editor" size={12} />Open the data module</button> : null}
-              {state.canResolve ? <button className="btn btn-sm" disabled={busy} onClick={() => void resolve(c, !c.resolved)} {...(inline ? {} : { 'data-testid': 'editor-comment-done' })}><Icon name="check" size={12} />{c.resolved ? 'Reopen' : 'Done'}</button> : null}
+              {c.dmFile && c.dmFile === activeFile && c.anchor?.y && pinning?.reveal ? <button className="btn btn-sm" onClick={() => { if (!pinning.reveal!(c.dmFile!, c.anchor!)) toast('Those words are no longer in the document.', 'info'); }} data-testid="editor-comment-show"><Icon name="search" size={12} />Show</button> : null}
+              {c.dmFile && onOpen && c.dmFile !== activeFile ? <button className="btn btn-sm" onClick={() => onOpen(c)} data-testid="editor-comment-open"><Icon name="editor" size={12} />Open the data module</button> : null}
+              {state.canResolve ? <button className="btn btn-sm" disabled={busy} onClick={() => void resolve(c, !c.resolved)} data-testid="editor-comment-done"><Icon name="check" size={12} />{c.resolved ? 'Reopen' : 'Done'}</button> : null}
             </div>
           </div>
         ))}

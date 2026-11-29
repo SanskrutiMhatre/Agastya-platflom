@@ -80,10 +80,15 @@ export function EditorPage() {
     return () => { studio.focus = null; };
   }, [toggleFocus]);
   // WP-22 (UX-009): the review comments in the editor (the open data module's first); stepping to one in another module opens it
-  const comments = useEditorComments(ctx.id, ctx.can, activeDoc?.file, (c) => { if (c.dmFile) studio.openDm(c.dmFile).catch((e) => toast(errText(e), 'error')); });
   // UI redesign, second pass: the three panel toggles of the top bar (the data module explorer is the page's; the Properties and Problems panes
   // are the Studio's own, opened and closed through it so its remembered layout stays the one record)
   const panes = useStudio((s) => s.panes);
+  // the review comments live in the Studio's Properties panel, Comments tab (one surface: the header button and Alt+Shift+N/P open or
+  // leave that tab; there is no second, floating copy)
+  const comments = useEditorComments(ctx.id, ctx.can, activeDoc?.file, (c) => { if (c.dmFile) studio.openDm(c.dmFile).catch((e) => toast(errText(e), 'error')); }, {
+    shown: panes.right && panes.rightTab === 'comments' && !focus,
+    setShown: (v) => { if (v) { if (focus) setFocus(false); studio.setPane('right', true); studio.setRightTab('comments'); } else studio.setRightTab('attributes'); },
+  });
   const togglePanel = (p: PanelId) => {
     if (focus) setFocus(false);
     if (p === 'explorer') setSide(!sideOpen);
@@ -109,7 +114,7 @@ export function EditorPage() {
     focus: toggleFocus,
     find: (replace) => studio.run(replace ? 'edit.replace' : 'edit.find'),
     comment: comments.comments.length ? comments.step : undefined,
-    escape: () => { if (comments.shown) { comments.setShown(false); return true; } if (focus) { setFocus(false); return true; } return false; },
+    escape: () => { if (focus) { setFocus(false); return true; } return false; },
     panel: togglePanel,
     view: pickView,
   });
@@ -218,7 +223,6 @@ export function EditorPage() {
         </>}
         extra={<><TeamChip projectId={ctx.id} doc={teamDoc} writable={ready && writable} canBreak={canBreak} editing={!!activeDoc?.dirty || (!!activeDoc?.live && !activeDoc.locked)} live={!!activeDoc?.live} /><CommentsButton state={comments} always={!!activeDoc?.live && comments.canComment} /></>}
         onPalette={() => studio.run('tools.palette')} onShortcuts={() => studio.run('tools.shortcuts')} />
-      <CommentsPanel projectId={ctx.id} state={comments} activeFile={activeDoc?.file} onOpen={(c) => { if (c.dmFile) openAt(c.dmFile); }} pinning={pinning} />
       {ready && studio.commentsEl ? createPortal(<CommentsPanel inline projectId={ctx.id} state={comments} activeFile={activeDoc?.file} onOpen={(c) => { if (c.dmFile) openAt(c.dmFile); }} pinning={pinning} />, studio.commentsEl) : null}
       {!writable ? <Alert tone="warn">You have {ctx.role} access to this project: you can read and proof data modules, but changes cannot be saved.</Alert> : null}
       {error ? <Alert tone="bad">{error}</Alert> : null}

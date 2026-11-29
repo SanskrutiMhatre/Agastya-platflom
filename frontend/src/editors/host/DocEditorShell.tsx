@@ -86,7 +86,6 @@ const OUTLINE = '.jss-outline, .jsg-nav';
 const ROWS = '.jss-ol, a';
 
 export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section, saveState, actions, topActions, guard, banners, loaded, hostRef, pdf, find, readOnly, projectId, can, role, docName, findings = [], meta = [], inspect, identity, onPickProblem, live = false, pinning, commentsFile }: DocEditorShellProps) {
-  const comments = useEditorComments(projectId, can, commentsFile);
   // WP-28 (PRD-003): the people in the project and the document's check-out (the whole document; chapter / section check-outs are listed)
   const me = useSession((s) => s.user);
   const teamDoc = { kind, path: `${kind}-document`, title: kind === 'jss' ? 'the JSS document' : 'the JSG document', leases: `/api/projects/${projectId}/${kind}/checkouts`, checkout: `/api/projects/${projectId}/${kind}/checkout` };
@@ -105,6 +104,12 @@ export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section,
   const [problemsOn, setProblemsOn] = useRemembered(`agastya.${kind}.problems`, () => true);
   const problemsRef = useRef(problemsOn); problemsRef.current = problemsOn;
   const [propsTab, setPropsTab] = useState('element');
+  // the review comments live in the Properties panel's Comments tab: the header button and Alt+Shift+N/P open or leave that tab; only a
+  // narrow window (no Properties panel) gets the floating panel
+  const [floatShown, setFloatShown] = useState(false);
+  const comments = useEditorComments(projectId, can, commentsFile, undefined, narrow
+    ? { shown: floatShown, setShown: setFloatShown }
+    : { shown: propsOn && !focus && propsTab === 'comments', setShown: (v) => { if (v) { setFocus(false); setPropsOn(true); setPropsTab('comments'); } else setPropsTab('element'); } });
   const [filter, setFilter] = useState('');
   const [sections, setSections] = useState(0);
   const [here, setHere] = useState<{ section: string; block: string; text: string; info: ElementInfo | null }>({ section: '', block: '', text: '', info: null });
@@ -210,7 +215,7 @@ export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section,
     focus: toggleFocus,
     find: find ? openFind : undefined,
     comment: comments.comments.length ? comments.step : undefined,
-    escape: () => { if (finding) { setFinding(null); return true; } if (comments.shown) { comments.setShown(false); return true; } if (focus) { setFocus(false); return true; } return false; },
+    escape: () => { if (finding) { setFinding(null); return true; } if (narrow && comments.shown) { comments.setShown(false); return true; } if (focus) { setFocus(false); return true; } return false; },
     panel: (p) => { if (focus) setFocus(false); togglePanel(p); },
     view: (v) => { if (focus) setFocus(false); setView(v === 'split' && narrow ? 'pdf' : v); },
   });
@@ -251,7 +256,7 @@ export function DocEditorShell({ kind, shortcuts, layout, title, crumb, section,
         extra={<><TeamChip projectId={projectId} doc={loaded ? teamDoc : null} writable={!readOnly} canBreak={role === 'owner' || role === 'manager' || me?.role === 'admin'} editing={saveState.dirty} live={live} /><CommentsButton state={comments} always={!!pinning} /></>}
         panels={narrow ? { problems: { on: problemsOn, set: setProblems } } : { explorer: { on: treeOn, set: setTreeOn }, problems: { on: problemsOn, set: setProblems }, props: { on: propsOn, set: setPropsOn } }}
         onPalette={() => setPalette(true)} onShortcuts={() => setKeysOpen(true)} />
-      <CommentsPanel projectId={projectId} state={comments} activeFile={commentsFile} pinning={pinning} />
+      {narrow ? <CommentsPanel projectId={projectId} state={comments} activeFile={commentsFile} pinning={pinning} /> : null}
       {banners}
       <div className={`ed ed-doc ed-${kind}${showTree ? ' has-tree' : ''}${showProps ? ' has-props' : ''}${showProblems ? ' has-problems' : ''}${focus ? ' is-focus' : ''}`} data-density="compact"
         style={{ display: loaded ? undefined : 'none', '--tree-w': `${tree.width}px`, '--props-w': `${pane.width}px` } as CSSProperties}>
