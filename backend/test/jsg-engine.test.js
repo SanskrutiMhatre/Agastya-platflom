@@ -78,12 +78,13 @@ test('the PDF: built by the JSG engine from the saved document, with the stencil
   const pdf = await w.get(`/api/projects/${id}/jsg/pdf`);
   assert.equal(pdf.status, 200); assert.equal(pdf.buf.subarray(0, 5).toString(), '%PDF-');
   const fo = fs.readFileSync(path.join(dir, 'jsg-output.fo'), 'utf8');
-  for (const s of ['CHAPTER 1', 'GENERAL DESCRIPTION', 'SECTION 1', 'INTRODUCTION', '1.1', 'AMENDMENTS', 'CONTENTS', 'LIST OF FIGURES', 'APPENDIX', 'USER HANDBOOK', 'RESTRICTED', 'This page is intentionally left blank.']) {
+  for (const s of ['CHAPTER 1', 'GENERAL DESCRIPTION', 'SECTION 1', 'INTRODUCTION', '1.1', 'AMENDMENTS', 'CONTENTS', 'LIST OF FIGURES', 'APPENDIX', 'USER HANDBOOK', 'RESTRICTED']) {
     assert.ok(fo.includes(s), `the FO lacks "${s}"`);
   }
-  // mirrored margins: one master with the binding on the left, one on the right
-  assert.match(fo, /master-name="p-odd"[^>]*><fo:region-body[^>]*margin-left="25mm"[^>]*margin-right="15mm"/);
-  assert.match(fo, /master-name="p-even"[^>]*><fo:region-body[^>]*margin-left="15mm"[^>]*margin-right="25mm"/);
+  // the new handbook sample (DT0311_U0110) is single-sided: 20 mm both sides, no blank versos, the page number over the foot's RESTRICTED
+  assert.match(fo, /master-name="u-page"[^>]*><fo:region-body[^>]*margin-left="20mm"[^>]*margin-right="20mm"/);
+  assert.ok(!fo.includes('intentionally left blank') && !fo.includes('break-before="odd-page"') && !fo.includes('end-on-even'), 'no blank pages in the handbook');
+  assert.match(fo, /<fo:page-number\/>\)<\/fo:block><fo:block><fo:inline[^>]*>RESTRICTED/);
   // the engine ran on the JSG stylesheets only
   assert.equal(fs.existsSync(path.join(dir, '_resolved-pm.xml')), false); assert.equal(fs.existsSync(path.join(dir, 'jss-output.pdf')), false);
 });
@@ -121,21 +122,29 @@ test('a new User Handbook prints the stencil: same pages, the red underlined RES
   // head and foot: RESTRICTED in red, 12 pt, underlined (JSG_UHB_Stencil headers and footers); the page number in brackets, 12 pt
   assert.match(fo, /<fo:inline font-size="12pt" color="#FF0000" text-decoration="underline"[^>]*>RESTRICTED<\/fo:inline>/);
   assert.ok(!/font-size="9pt"[^>]*>RESTRICTED/.test(fo), 'the old 9 pt black head is gone');
-  // the stencil is 110 pages and this is the same book: front matter in the stencil's order, then the body
-  assert.equal(doc.pageCount, 110);
-  assert.match(page(1), /DOCUMENT NO\..*USER HANDBOOK FOR PROJECT NAME|DOCUMENT NO\..*USER HANDBOOK FOR/);
-  assert.match(page(3), /AMENDMENTS/); assert.match(page(5), /WARNING 1\. 2\. 3\. 4\. 5\. 6\./);
-  assert.match(page(7), /DEMOLITION OF EQUIPMENT TO PREVENT ENEMY USE/); assert.match(page(10), /Figure\. 1.*SWITCH OFF/);
-  assert.match(page(11), /ABBREVIATIONS Sr\. No\. Abbreviation Issued For 1 2 3/); assert.match(page(12), /25 26 27.*37/, 'the 37 numbered rows run onto a second page, as the stencil\'s do');
-  assert.match(page(13), /PREFACE 1\. This handbook provides information required by the user units/);
-  assert.match(page(15), /DO’S 1\. 2\. 3\. 4\. 5\. DONT’S 1\. 2\. 3\. 4\. 5\./); assert.match(page(17), /IMPORTANT POINTS 1 2 3 4 5/);
-  assert.match(page(21), /CONTENTS CHAPTERS DESCRIPTION PAGE No\. CHAPTER 1 GENERAL DESCRIPTION/); assert.match(page(22) + page(21), /Section 6 Appendices/);
-  assert.match(page(23), /LIST OF FIGURES Figure 1: FIGURE NAME\.+ \d+ Figure 2: System Tree Chart/); assert.match(page(25), /LIST OF TABLES Table 1: Technical Specifications/);
+  // the same book single-sided, in the order of the sample: front matter, then the body, no blank page anywhere
+  for (let n = 1; n <= doc.pageCount; n++) assert.doesNotMatch(page(n), /intentionally left blank/, `page ${n}`);
+  const find = (re) => { for (let n = 1; n <= doc.pageCount; n++) if (re.test(page(n))) return n; assert.fail(`no page matches ${re}`); };
+  assert.match(page(1), /DOCUMENT NO\..*USER HANDBOOK FOR/);
+  // owner's request of 2026-11-30: a new handbook starts with the wording of the sample's ancillary pages (services/jsg/frontDefaults.ts)
+  assert.match(page(2), /C E R T I F I C A T E Certified that this document no\. DOCUMENT NO\./);
+  assert.match(page(3), /AMENDMENTS.*S\. No\./); assert.match(page(4), /WARNING WARNING 1\. Do not launch and use the bridge.*9\. Make sure suspender rope/);
+  assert.match(page(5), /DEMOLITION OF EQUIPMENT TO PREVENT ENEMY USE.*METHOD OF DESTRUCTION.*a\) Blast on pontoons/);
+  assert.match(page(6), /FIRST AID IN CASE OF ELECTRICAL SHOCK Not applicable for this system\./);
+  assert.match(page(7), /ABBREVIATIONS Sr\. No\. Abbreviation Issued For 1 AISI American Iron and Steel Institute.*15 UHMPE/);
+  const preface = find(/PREFACE 1\. This manual provides information required by the Engineer units/);
+  assert.match(page(find(/DO’S/)), /DO’S 1\. Make sure bridge is launched/); assert.match(page(find(/DONT’S/)), /DONT’S 1\. Do not launch the bridge if hyacinth/);
+  assert.match(page(find(/IMPORTANT POINTS/)), /IMPORTANT POINTS 1\. Make sure bridge is launched/);
+  const contents = find(/CONTENTS CHAPTER 1/); assert.ok(contents > preface);
+  assert.match(page(contents), /SECTION 1 INTRODUCTION[ .]*\d+ 1\.1 General[ .]*\d+ 1\.2 Special Features and Specifications/, 'the clauses are listed under their section');
+  assert.match(page(contents) + page(contents + 1), /SECTION 6 APPENDICES/);
+  assert.match(page(find(/LIST OF FIGURES/)), /Figure 1: FIGURE NAME[ .]*\d+ Figure 2: System Tree Chart/); assert.match(page(find(/LIST OF TABLES/)), /Table 1: Technical Specifications/);
   // body: CHAPTER and SECTION dividers, then 1.1 General with its captioned placeholder figure, 1.2 with a lettered list and Table 1, and 1.3 on a landscape page
-  assert.match(page(27), /CHAPTER 1 GENERAL DESCRIPTION/); assert.match(page(29), /SECTION 1 INTRODUCTION/);
-  assert.match(page(31), /1\.1 GENERAL Figure 1: FIGURE NAME 1\.2 SPECIAL FEATURES AND SPECIFICATIONS \(a\) Table 1: Technical Specifications Sr\. No\. Parameter Value/);
-  assert.match(page(32), /1\.3 SYSTEM TREE CHART Figure 2: System Tree Chart/);
-  const size = doc.pageSize(32);
-  assert.ok(size.width > size.height, `page 32 is landscape (${size.width} x ${size.height} pt)`);
-  assert.match(page(93), /APPENDIX ‘H’ SYSTEM SPECIFICATION/, 'the appendices start after their SECTION divider');
+  const chapter = find(/^(?!.*CONTENTS).*CHAPTER 1 GENERAL DESCRIPTION/);
+  assert.match(page(chapter), /\(1\)/, 'the body starts again at 1'); assert.match(page(chapter + 1), /SECTION 1 INTRODUCTION/);
+  assert.match(page(chapter + 2), /1\.1 GENERAL Figure 1: FIGURE NAME 1\.2 SPECIAL FEATURES AND SPECIFICATIONS \(a\) Table 1: Technical Specifications Sr\. No\. Parameter Value/);
+  assert.match(page(chapter + 3), /1\.3 SYSTEM TREE CHART Figure 2: System Tree Chart/);
+  const size = doc.pageSize(chapter + 3);
+  assert.ok(size.width > size.height, `the System Tree Chart page is landscape (${size.width} x ${size.height} pt)`);
+  find(/APPENDIX ‘H’ SYSTEM SPECIFICATION/);
 });

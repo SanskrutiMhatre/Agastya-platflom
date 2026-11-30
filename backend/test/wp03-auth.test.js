@@ -30,20 +30,19 @@ test.before(async () => {
 });
 test.after(async () => { if (h) await h.close(); });
 
-test('temporary passwords are random (CSPRNG), single-use by the onboarding gate, and never username@year (PLT-014, SEC-004, ENT-002)', async () => {
-  const seen = new Set();
+test('temporary passwords are username@year (owner decision 2026-11-30) and open nothing but the onboarding gate (PLT-014, ENT-002)', async () => {
+  const year = new Date().getFullYear();
   for (const n of ['tara', 'tarun', 'tanvi']) {
     const m = await admin.post('/api/team/users', { username: n, fullName: n, role: 'author' });
-    assert.match(m.json.tempPassword, new RegExp(`^${n}-[a-hjkmnp-z2-9]{8}$`));
-    assert.notEqual(m.json.tempPassword, `${n}@${new Date().getFullYear()}`);
-    seen.add(m.json.tempPassword.split('-')[1]);
+    assert.equal(m.json.tempPassword, `${n}@${year}`);
   }
-  assert.equal(seen.size, 3, 'no two random parts alike');
-  const { tempPasswordFor } = require('../dist/core/auth/policy');
-  const many = new Set(Array.from({ length: 200 }, () => tempPasswordFor('x')));
-  assert.equal(many.size, 200);
-  const guess = new h.Client('guess');
-  assert.equal((await guess.post('/api/auth/login', { username: 'tara', password: `tara@${new Date().getFullYear()}` })).status, 401, 'the old guessable password does not work');
+  const first = new h.Client('tara-first');
+  assert.equal((await first.post('/api/auth/login', { username: 'tara', password: `tara@${year}` })).status, 200);
+  assert.equal((await first.get('/api/projects')).json.code, 'ONBOARDING_REQUIRED');
+  const reuse = await first.post('/api/auth/onboarding', { username: 'tara.new', password: `tara@${year}` });
+  assert.equal(reuse.status, 400, 'the temporary password cannot be kept, even under another username');
+  assert.equal((await first.post('/api/auth/onboarding', { username: 'tara', password: PW })).status, 200);
+  assert.equal((await new h.Client('tara-late').post('/api/auth/login', { username: 'tara', password: `tara@${year}` })).status, 401, 'it stops working once replaced');
 });
 
 test('only people who manage a project can look others up (SEC-004)', async () => {
@@ -135,13 +134,16 @@ test('the policy is the administrator\'s: limits and single session are settings
   assert.equal((await x.put('/api/admin/security-policy', { idleMinutes: 0 })).status, 403);
 });
 
-test('new passwords follow the policy minimum (15) and refuse a bare name (RES-009)', async () => {
+test('new passwords need 6 characters with a letter, a number and a symbol, and refuse a bare name (RES-009; owner decision 2026-11-30)', async () => {
   const { c } = await person('pwrule');
-  const short = await c.post('/api/auth/change-password', { currentPassword: PW, newPassword: 'Short-pass-12' });
-  assert.equal(short.status, 400); assert.match(short.json.error, /at least 15/);
-  const name = await c.post('/api/auth/change-password', { currentPassword: PW, newPassword: 'pwrule-2026-2026-!!' });
-  assert.equal(name.status, 400, 'username plus digits and symbols');
-  assert.equal((await c.post('/api/auth/change-password', { currentPassword: PW, newPassword: 'blue harbour lantern 7' })).status, 200);
+  const change = (newPassword) => c.post('/api/auth/change-password', { currentPassword: PW, newPassword });
+  const short = await change('a1!bc');
+  assert.equal(short.status, 400); assert.match(short.json.error, /at least 6/);
+  for (const weak of ['abcdef12', 'abcdef!!', '123456!!']) {
+    const r = await change(weak); assert.equal(r.status, 400, weak); assert.match(r.json.error, /letter, one number and one symbol/);
+  }
+  assert.equal((await change('pwrule-2026-2026-!!')).status, 400, 'username plus digits and symbols');
+  assert.equal((await change('ab12!x')).status, 200);
 });
 
 test('the WebSocket refuses another origin, and closes within a second when the account is disabled (SEC-010, PLT-017, ENT-012)', async () => {

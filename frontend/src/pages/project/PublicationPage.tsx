@@ -2,9 +2,10 @@
 //
 // The tree logic (where a dropped chapter or module lands, without ever losing or duplicating one)
 // is Agastya V1's pmcTree, reused and unit-tested; this screen is its interface, drawn as the owner-approved mockup 4
-// (docs/audit/mockups/publication.html): the structure as a checklist tree (a ticked row is in the publication; untick it to take it out,
-// tick a module under "Not placed" to add it to the selected chapter), drag-and-drop with up/down buttons for keyboard users, the built PDF
-// on a themed canvas, and the build settings with the list of builds on the right.
+// (docs/audit/mockups/publication.html), rearranged by the owner's request of 2026-11-30: the Arrange view has the chapters as a checklist
+// tree on one side (a ticked row is in the publication; untick it to take it out) and the unassigned DMCs on the other (drag one into a
+// chapter, or tick it to add it to the selected chapter; drag a module back to unassign it), with up/down buttons for keyboard users; the
+// PDF preview view shows the built PDF on a themed canvas. The build settings with the list of builds stay on the right in both.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import '../../styles/pages/structure.css';   // WP-35: this page's styles load with its chunk
@@ -16,7 +17,7 @@ import { Icon } from '../../components/Icon';
 import { LazyPdfViewer } from '../../components/pdf/LazyPdfViewer';
 import type { OutlinePage, PdfView } from '../../components/pdf/PdfJsViewer';
 import { PublishRefusal } from '../../components/PublishRefusal';
-import { Alert, Empty, Loading, PromptModal, Spinner, ago, errText, useAsync } from '../../components/ui';
+import { Alert, Empty, Field, Loading, Modal, PromptModal, Spinner, ago, errText, useAsync } from '../../components/ui';
 import { canWrite, useProject } from '../../layouts/ProjectShell';
 import { useLeaveGuard } from '../../lib/leaveGuard';
 import { useProgress } from '../../lib/progress';
@@ -77,10 +78,13 @@ export function PublicationPage() {
   const [refusal, setRefusal] = useState<Refusal | null>(null);   // the server's publish gate said no: what it found, and (for a missing BREX) the waiver
   const [waiverTick, setWaiverTick] = useState(0);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const [view, setView] = useState<'arrange' | 'pdf'>('arrange');
+  const [overPool, setOverPool] = useState(false);
   const [outline, setOutline] = useState<OutlinePage[] | null>(null);
   const [pdfView, setPdfView] = useState<PdfView | null>(null);
   const [startW] = useState(sheetWidth);
   const importRef = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -139,7 +143,11 @@ export function PublicationPage() {
     else if (drag.from) { const next = moveTo(entries, pathOf(drag.from), parentPath, index); if (next !== entries) apply(next); }
     setDrag(null);
   };
+  // a placed module dragged back onto the unassigned list leaves the publication (chapters are removed with their own button)
+  const canUnassign = writable && !!drag?.from && getAt(entries, pathOf(drag.from))?.type !== 'folder';
+  const endDrag = () => { setDrag(null); setOverPool(false); };
   const zone = (ev: DragEvent, isFolder: boolean): DropWhere => {
+    if (isFolder && drag?.pool) return 'inside';      // an unassigned module dropped anywhere on a chapter goes into it
     const r = ev.currentTarget.getBoundingClientRect(); const y = (ev.clientY - r.top) / r.height;
     return y < 0.28 ? 'before' : y > 0.72 ? 'after' : isFolder ? 'inside' : 'after';
   };
@@ -159,7 +167,7 @@ export function PublicationPage() {
   const build = async (allowRuleBreaks = false) => {
     if (dirty && !(await save())) return;
     setBusy('build'); progress.clear(); setError(''); setRulesOnly(false); setRefusal(null);
-    try { const r = await contentApi.build(id, undefined, allowRuleBreaks); toast(`Publication built in ${((r.totalMs ?? 0) / 1000).toFixed(1)} s${r.ruleBreaks?.length ? `, with ${r.ruleBreaks.length} business rule break${r.ruleBreaks.length === 1 ? '' : 's'} not fixed` : ''}`, 'success'); reload(); }
+    try { const r = await contentApi.build(id, undefined, allowRuleBreaks); setView('pdf'); toast(`Publication built in ${((r.totalMs ?? 0) / 1000).toFixed(1)} s${r.ruleBreaks?.length ? `, with ${r.ruleBreaks.length} business rule break${r.ruleBreaks.length === 1 ? '' : 's'} not fixed` : ''}`, 'success'); reload(); }
     catch (e) {
       // only broken business rules: the author may generate anyway. Any other gate refusal: list the findings, and offer the waiver for a missing BREX.
       const only = onlyRuleBreaks(e);
@@ -173,6 +181,20 @@ export function PublicationPage() {
     try { const r = await pmcApi.import(id, file); toast(`Imported ${r.counts.dms} modules in ${r.counts.folders} chapters${r.missingModules.length ? `; ${r.missingModules.length} not in this project` : ''}`, r.missingModules.length ? 'info' : 'success'); data.reload(); reload(); }
     catch (e) { setError(errText(e)); }
     if (importRef.current) importRef.current.value = '';
+  };
+  // another publication added INTO this one, as a chapter (the server copies the modules it needs and saves the publication)
+  const includePm = async (source: string | File) => {
+    setAdding(false);
+    if (dirty && !(await save())) return;
+    setError('');
+    try {
+      const hash = dirty ? (await contentApi.pmc(id)).hash : data.data!.pm.hash;        // a save just made has a newer version than the one loaded
+      const r = await pmcApi.include(id, source, hash ?? 'new');
+      const notes = [r.modulesCopied.length ? `${r.modulesCopied.length} data module${r.modulesCopied.length === 1 ? '' : 's'} copied` : '', r.missingModules.length ? `${r.missingModules.length} not in this project` : '', r.notes.length ? `${r.notes.length} not copied` : ''].filter(Boolean);
+      toast(`Added "${r.title}"${notes.length ? `: ${notes.join(', ')}` : ''}`, r.missingModules.length || r.notes.length ? 'info' : 'success');
+      if (r.notes.length) setError(r.notes.join(' '));
+      data.reload(); reload();
+    } catch (e) { setError(errText(e)); }
   };
   // the project's build options (Project settings has the same ones): saved at once, the next build uses them
   const setOption = async (patch: Parameters<typeof workspaceApi.updateProject>[1], what: string) => {
@@ -204,10 +226,10 @@ export function PublicationPage() {
           onDragOver={(ev) => { if (!drag || !writable) return; ev.preventDefault(); ev.stopPropagation(); const where = zone(ev, true); if (drag.over !== k || drag.where !== where) setDrag({ ...drag, over: k, where }); }}
           onDrop={(ev) => { ev.preventDefault(); ev.stopPropagation(); onDrop(k, zone(ev, true)); }}>
           <header className="node group v2-chapter-head" style={{ '--depth': depth } as CSSProperties} aria-selected={selected === k} draggable={writable} onClick={() => setSelected(selected === k ? null : k)}
-            title={writable ? 'Select this chapter: modules you tick under Not placed are added to it' : undefined}
-            onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; setDrag({ from: k, pool: null, over: null, where: null }); }} onDragEnd={() => setDrag(null)}>
+            title={writable ? 'Select this chapter: unassigned modules you tick are added to it' : undefined}
+            onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; setDrag({ from: k, pool: null, over: null, where: null }); }} onDragEnd={endDrag}>
             <button type="button" className="twist" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${e.title}`} title={open ? "Collapse" : "Expand"} onClick={(ev) => { ev.stopPropagation(); toggleOpen(k); }}><Icon name={open ? 'down' : 'right'} size={14} /></button>
-            <input type="checkbox" className="chk" checked disabled={!writable} aria-label={`Include ${e.title}`} title={writable ? 'Untick to take the chapter out (its modules go back to Not placed)' : undefined}
+            <input type="checkbox" className="chk" checked disabled={!writable} aria-label={`Include ${e.title}`} title={writable ? 'Untick to take the chapter out (its modules become unassigned)' : undefined}
               onClick={(ev) => ev.stopPropagation()} onChange={() => remove(k)} />
             <span className="v2-chapter-no">{number}</span>
             <h3 className="label trunc">{e.title || '(untitled chapter)'}</h3>
@@ -221,7 +243,7 @@ export function PublicationPage() {
           </header>
           {open ? (
             <div className="v2-chapter-body">
-              {kids.length === 0 ? <div className="v2-chapter-empty" style={{ '--depth': depth + 1 } as CSSProperties}>{writable ? 'Drag data modules here, or select this chapter and tick one under Not placed.' : 'No data modules in this chapter.'}</div> : kids.map((c, i) => renderEntry(c, [...path, i], depth + 1, `${number}.${i + 1}`))}
+              {kids.length === 0 ? <div className="v2-chapter-empty" style={{ '--depth': depth + 1 } as CSSProperties}>{writable ? 'Drag data modules here, or select this chapter and tick an unassigned one.' : 'No data modules in this chapter.'}</div> : kids.map((c, i) => renderEntry(c, [...path, i], depth + 1, `${number}.${i + 1}`))}
             </div>
           ) : null}
         </section>
@@ -232,11 +254,11 @@ export function PublicationPage() {
     return (
       <div key={k} className={`node v2-mod ${!d.found ? 'missing' : ''} ${hint === 'before' ? 'drop-before' : ''} ${hint === 'after' ? 'drop-after' : ''}`} data-testid="pub-module" draggable={writable}
         style={{ '--depth': depth } as CSSProperties} title={[d.title, d.sub, d.code, d.issue ? `Issue ${d.issue}` : ''].filter(Boolean).join('\n')}
-        onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.stopPropagation(); setDrag({ from: k, pool: null, over: null, where: null }); }} onDragEnd={() => setDrag(null)}
+        onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.stopPropagation(); setDrag({ from: k, pool: null, over: null, where: null }); }} onDragEnd={endDrag}
         onDragOver={(ev) => { if (!drag || !writable) return; ev.preventDefault(); ev.stopPropagation(); const where = zone(ev, false); if (drag.over !== k || drag.where !== where) setDrag({ ...drag, over: k, where }); }}
         onDrop={(ev) => { ev.preventDefault(); ev.stopPropagation(); onDrop(k, zone(ev, false)); }}>
         <span className="twist" />
-        <input type="checkbox" className="chk" checked disabled={!writable} aria-label={`Include ${d.title}`} title={writable ? 'Untick to take it out of the publication (it goes back to Not placed)' : undefined} onChange={() => remove(k)} />
+        <input type="checkbox" className="chk" checked disabled={!writable} aria-label={`Include ${d.title}`} title={writable ? 'Untick to take it out of the publication (it becomes unassigned)' : undefined} onChange={() => remove(k)} />
         <span className="v2-mod-no">{number}</span>
         <span className="label trunc"><span className="v2-mod-title">{d.title}</span>{d.sub ? <span className="pub-sub"> · {d.sub}</span> : null}</span>
         {!d.found ? <span className="dot danger" title="Not in this project: nothing is published for it" /> : null}
@@ -258,20 +280,23 @@ export function PublicationPage() {
   const pdfSrc = built ? `${contentApi.pdfUrl(id)}?t=${Date.parse(built.builtAt) || 0}` : null;
   const lastPdf = built ? { builtAt: built.builtAt, size: built.size } : null;
   const selTitle = selected && getAt(entries, pathOf(selected))?.type === 'folder' ? (getAt(entries, pathOf(selected)) as { title: string }).title : null;
-  const poolOpen = !closed.has('pool');
   const p = summary.project;
   const side1 = p.sideText ?? { enabled: true, publisher: '', draftNote: true };
   const layouts = [...new Set(['xignal-s1000d', 'default', p.templateRef])];
   const paper = paperShort(pdfView);
   // UI redesign 2026-11-28 (mockup 4): structure on the left, the built PDF on a themed canvas in the middle, build settings and history on the right
   return (
-    <div className="pub" data-testid="pub-layout">
+    <div className="pub pub-split" data-view={view} data-testid="pub-layout">
       <h1 className="pub-sr">Publication</h1>
       <PubTopbar downloadHref={built ? contentApi.pdfUrl(id, true) : null} canBuild={writable} busy={busy !== null} onBuild={() => void build(false)} />
       <PubStatus jobs={jobs} pdf={lastPdf} view={pdfView} busy={busy === 'build'} />
-      <aside className="pane" aria-label="Publication structure">
+      <div className="tabs pub-views" role="tablist" aria-label="Publication view">
+        <button type="button" className="tab" role="tab" aria-selected={view === 'arrange'} onClick={() => setView('arrange')} data-testid="pub-view-arrange">Arrange</button>
+        <button type="button" className="tab" role="tab" aria-selected={view === 'pdf'} onClick={() => setView('pdf')} data-testid="pub-view-pdf">PDF preview</button>
+      </div>
+      <aside className="pane pub-chapters" aria-label="Publication structure">
         <div className="pane-head">
-          <span className="trunc" title={`${counts.folders} chapter${counts.folders === 1 ? '' : 's'}, ${counts.dms} data module${counts.dms === 1 ? '' : 's'}`}>Structure</span>
+          <span className="trunc" title={`${counts.folders} chapter${counts.folders === 1 ? '' : 's'}, ${counts.dms} data module${counts.dms === 1 ? '' : 's'}`}>Chapters</span>
           <span className="grow" />
           {writable ? <>
             <button className="icon-btn" onClick={() => setNaming(true)} data-testid="add-chapter" aria-label="Add chapter" title="Add chapter"><Icon name="plus" /></button>
@@ -283,6 +308,7 @@ export function PublicationPage() {
               <div className="menu" role="menu">
                 <a className="item" role="menuitem" href={pmcApi.exportUrl(id, 'pdf')} onClick={() => setMore(false)}><Icon name="download" />Export PM</a>
                 {writable ? <button type="button" className="item" role="menuitem" style={{ width: '100%', border: 0, background: 'none', textAlign: 'left' }} onClick={() => { setMore(false); importRef.current?.click(); }}><Icon name="upload" />Import PM…</button> : null}
+                {writable ? <button type="button" className="item" role="menuitem" data-testid="add-publication" style={{ width: '100%', border: 0, background: 'none', textAlign: 'left' }} onClick={() => { setMore(false); setAdding(true); }}><Icon name="plus" />Add a publication (PMC)…</button> : null}
               </div>
             ) : null}
           </span>
@@ -299,39 +325,45 @@ export function PublicationPage() {
         <div className="scroll">
           <div className="tree focused v2-pub-main" data-testid="pub-tree">
             {entries.length === 0 ? (
-              <Empty title="The publication is empty">{writable ? <>Add a chapter, then tick data modules under Not placed to put them in it.<div style={{ marginTop: 12 }}><button className="btn primary sm" onClick={() => setNaming(true)}><Icon name="plus" />Add the first chapter</button></div></> : 'Nothing has been placed in it yet.'}</Empty>
+              <Empty title="The publication is empty">{writable ? <>Add a chapter, then drag unassigned data modules into it.<div style={{ marginTop: 12 }}><button className="btn primary sm" onClick={() => setNaming(true)}><Icon name="plus" />Add the first chapter</button></div></> : 'Nothing has been placed in it yet.'}</Empty>
             ) : entries.map((e, i) => renderEntry(e, [i], 0, String(i + 1)))}
 
-            {notPlaced > 0 || q ? (
-              <div className="pub-pool" data-testid="pub-pool">
-                <div className="node group" onClick={() => toggleOpen('pool')} title={writable ? `Tick a module to add it to ${selTitle ? `“${selTitle}”` : 'the selected chapter (select a chapter first)'}` : undefined}>
-                  <button type="button" className="twist" aria-expanded={poolOpen} title={poolOpen ? "Collapse" : "Expand"} aria-label={`${poolOpen ? 'Collapse' : 'Expand'} Not placed`} onClick={(ev) => { ev.stopPropagation(); toggleOpen('pool'); }}><Icon name={poolOpen ? 'down' : 'right'} size={14} /></button>
-                  <input type="checkbox" className="chk" checked={false} disabled aria-label="Not placed: not in the publication" />
-                  <span className="label trunc">Not placed</span>
-                  <span className="meta">{notPlaced}</span>
-                </div>
-                {poolOpen ? <>
-                  {dms.length - placed.size > 6 || q ? <div className="pub-pool-search"><input className="input search" placeholder="Search data modules…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search data modules not placed" /></div> : null}
-                  {pool.length === 0 ? <div className="pub-pool-none">No data module matches.</div> : pool.slice(0, poolDrawn.limit).map((d) => (
-                    <div key={d.file} className="node v2-pool-item" style={{ '--depth': 1 } as CSSProperties} draggable={writable} data-testid="pool-item" title={[d.techName, d.infoName, d.dmc].filter(Boolean).join('\n')}
-                      onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'copy'; setDrag({ from: null, pool: d, over: null, where: null }); }} onDragEnd={() => setDrag(null)}>
-                      <span className="twist" />
-                      <input type="checkbox" className="chk" checked={false} disabled={!writable} aria-label={`Include ${d.techName || d.file}`} onChange={() => addModule(d)} />
-                      <span className="label trunc"><span className="v2-mod-title">{d.techName || d.file}</span>{d.infoName ? <span className="pub-sub"> · {d.infoName}</span> : null}</span>
-                      <span className="meta">{d.issueNumber ? `${d.issueNumber}-${d.inWork}` : ''}</span>
-                      {writable ? actions(<button className="icon-btn" onClick={() => addModule(d)} aria-label={`Add ${d.techName || d.file} to the selected chapter`} title={`Add to ${selTitle ? `“${selTitle}”` : 'the selected chapter'}`}><Icon name="plus" size={14} /></button>) : null}
-                    </div>
-                  ))}
-                  <MoreRows shown={poolDrawn.limit} total={pool.length} onMore={poolDrawn.more} onAll={poolDrawn.all} />
-                </> : null}
-              </div>
-            ) : null}
           </div>
         </div>
         {missing > 0 ? <div className="alert warning pub-note"><Icon name="warn" /><div>{missing} entr{missing === 1 ? 'y points' : 'ies point'} at data modules this project does not have. Nothing is published for {missing === 1 ? 'it' : 'them'} until you import the module or remove the entry.</div></div>
-          : notPlaced > 0 ? <div className="alert warning pub-note"><Icon name="warn" /><div>{notPlaced} data module{notPlaced === 1 ? ' is' : 's are'} not in the publication. {writable ? 'Select a chapter, then tick a module under Not placed to add it.' : ''}</div></div>
+          : notPlaced > 0 ? <div className="alert warning pub-note"><Icon name="warn" /><div>{notPlaced} data module{notPlaced === 1 ? ' is' : 's are'} not in the publication. {writable ? 'Drag them into a chapter to add them.' : ''}</div></div>
           : entries.length ? <div className="alert success pub-note"><Icon name="ok" /><div>All {counts.dms} data module{counts.dms === 1 ? ' is' : 's are'} in the publication, in {counts.folders} chapter{counts.folders === 1 ? '' : 's'}.</div></div> : null}
         {!writable ? <div className="alert warning pub-note"><Icon name="warn" /><div>You have {role} access: you can look at the publication, but only editors, managers and owners can change or build it.</div></div> : null}
+      </aside>
+
+      <aside className={`pane pub-pool${overPool && canUnassign ? ' drop-inside' : ''}`} aria-label="Unassigned data modules" data-testid="pub-pool"
+        onDragOver={(ev) => { if (!canUnassign) return; ev.preventDefault(); if (!overPool) setOverPool(true); }}
+        onDragLeave={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) setOverPool(false); }}
+        onDrop={(ev) => { ev.preventDefault(); if (canUnassign) remove(drag!.from!); endDrag(); }}>
+        <div className="pane-head">
+          <span className="trunc">Unassigned DMCs</span>
+          <span className="grow" />
+          <span className="badge">{notPlaced}</span>
+        </div>
+        {notPlaced > 6 || q ? <div className="pub-pool-search"><input className="input search" placeholder="Search data modules…" aria-label="Search unassigned data modules" value={q} onChange={(e) => setQ(e.target.value)} /></div> : null}
+        <div className="scroll">
+          <div className="tree focused">
+            {notPlaced === 0 && !q ? <div className="pub-pool-none">{dms.length ? 'Every data module is in a chapter.' : 'This project has no data modules yet.'}</div>
+              : pool.length === 0 ? <div className="pub-pool-none">No data module matches.</div> : pool.slice(0, poolDrawn.limit).map((d) => (
+                <div key={d.file} className="node v2-pool-item" draggable={writable} data-testid="pool-item" title={[d.techName, d.infoName, d.dmc].filter(Boolean).join('\n')}
+                  onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'copy'; setDrag({ from: null, pool: d, over: null, where: null }); }} onDragEnd={endDrag}>
+                  <input type="checkbox" className="chk" checked={false} disabled={!writable} aria-label={`Include ${d.techName || d.file}`} onChange={() => addModule(d)} />
+                  <span className="label pub-pool-text">
+                    <span className="trunc"><span className="v2-mod-title">{d.techName || d.file}</span>{d.infoName ? <span className="pub-sub"> · {d.infoName}</span> : null}</span>
+                    <span className="trunc pub-pool-code">{d.dmc}</span>
+                  </span>
+                  <span className="meta">{d.issueNumber ? `${d.issueNumber}-${d.inWork}` : ''}</span>
+                  {writable ? actions(<button className="icon-btn" onClick={() => addModule(d)} aria-label={`Add ${d.techName || d.file} to the selected chapter`} title={`Add to ${selTitle ? `“${selTitle}”` : 'the selected chapter'}`}><Icon name="plus" size={14} /></button>) : null}
+                </div>
+              ))}
+            <MoreRows shown={poolDrawn.limit} total={pool.length} onMore={poolDrawn.more} onAll={poolDrawn.all} />
+          </div>
+        </div>
       </aside>
 
       <section className="pane viewer" aria-label="PDF preview" data-testid="pub-preview">
@@ -339,7 +371,7 @@ export function PublicationPage() {
           placeholder={<div className="pub-empty"><Icon name="pdf" size={30} /><p>{writable ? 'Not built yet. Press Build publication to make the PDF.' : 'Not built yet.'}</p></div>} />
       </section>
 
-      <aside className="pane" aria-label="Build settings">
+      <aside className="pane pub-settings" aria-label="Build settings">
         <div className="tabs" role="tablist" aria-label="Build">
           <button className="tab" role="tab" aria-selected={side === 'build'} onClick={() => setSide('build')}>Build</button>
           <button className="tab" role="tab" aria-selected={side === 'history'} onClick={() => setSide('history')}>History</button>
@@ -395,8 +427,33 @@ export function PublicationPage() {
       </aside>
 
       {guard}
+      {adding ? <AddPublication currentId={id} onClose={() => setAdding(false)} onAdd={(source) => void includePm(source)} /> : null}
       {naming ? <PromptModal title="New chapter" label="Chapter title" confirmLabel="Add chapter" onClose={() => setNaming(false)} onSubmit={async (t) => { addChapter(t); }} /> : null}
       {rename ? <PromptModal title="Rename" label="Title" initial={rename.title} onClose={() => setRename(null)} onSubmit={async (t) => { apply(updateAt(entries, pathOf(rename.key), (x) => ({ ...x, title: t }) as PmEntry)); }} /> : null}
     </div>
+  );
+}
+
+/** Choose what to add: another S1000D project's publication, or a publication module file. */
+function AddPublication({ currentId, onClose, onAdd }: { currentId: string; onClose: () => void; onAdd: (source: string | File) => void }) {
+  const projects = useAsync(() => workspaceApi.projects(), []);
+  const choices = (projects.data ?? []).filter((p) => p.id !== currentId && p.format === 's1000d' && p.type !== 'CIR');
+  const [source, setSource] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  return (
+    <Modal title="Add a publication (PMC)" onClose={onClose}
+      buttons={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" data-testid="add-publication-go" disabled={!file && !source} onClick={() => onAdd(file ?? source)}>Add</button></>}>
+      <p>It becomes a chapter at the end of this publication, and its content is printed with the book. This saves the publication.</p>
+      {projects.error ? <Alert tone="bad">{projects.error}</Alert> : null}
+      <Field label="From a project" hint="The data modules it names, and their illustrations, are copied into this project. The copies do not follow later changes there.">
+        <select className="select" data-testid="add-publication-project" value={source} disabled={!!file} onChange={(e) => setSource(e.target.value)}>
+          <option value="">{projects.loading ? 'Loading…' : choices.length ? 'Choose a project' : 'No other S1000D project'}</option>
+          {choices.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Or a PMC file" hint="Its data modules must already be in this project.">
+        <input className="input" type="file" accept=".xml,.XML" data-testid="add-publication-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      </Field>
+    </Modal>
   );
 }

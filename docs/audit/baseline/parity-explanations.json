@@ -250,6 +250,16 @@
       "decision": "Phase 3 live co-editing (docs/phase3/COLLAB-CONTRACT.md C24)",
       "batch": "Phase 8 collab cleanup",
       "date": "2026-11-28"
+    },
+    {
+      "category": "tests",
+      "key": "e2e 00-platform.spec.ts > the administrator creates an Author: the username is suggested from the name, the temporary password is username-<random>",
+      "reason": "Renamed, not removed: the owner asked on 2026-11-30 for temporary passwords in the form username@year. Every assertion is kept; the password expectation changed to that form.",
+      "newHome": "e2e 00-platform.spec.ts > the administrator creates an Author: the username is suggested from the name, the temporary password is username@year",
+      "checklistRow": "Users, approvals, sessions, audit",
+      "decision": "Owner request 2026-11-30",
+      "batch": "owner changes 2026-11-30",
+      "date": "2026-11-30"
     }
   ]
 }

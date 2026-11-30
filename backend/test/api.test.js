@@ -188,7 +188,7 @@ test('release and watermark: unreleased builds are NOT RELEASED until an adminis
 test('access control: non-members see nothing; a viewer cannot write; an invited editor can', async () => {
   const mk = await admin.post('/api/admin/users', { username: 'priya', fullName: 'Priya Nair', role: 'author' });
   assert.equal(mk.status, 200);
-  assert.match(mk.json.tempPassword, /^priya-[a-hjkmnp-z2-9]{8}$/, 'temporary password is username-<8 random characters> (SEC-004)');
+  assert.equal(mk.json.tempPassword, `priya@${new Date().getFullYear()}`, 'temporary password is username@year (owner decision 2026-11-30)');
   const priya = new h.Client('priya');
   const login = await priya.post('/api/auth/login', { username: 'priya', password: mk.json.tempPassword });
   assert.equal(login.status, 200);

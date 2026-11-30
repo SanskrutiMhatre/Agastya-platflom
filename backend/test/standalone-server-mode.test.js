@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 delete process.env.AGASTYA_DEPLOYMENT;
 const { boot } = require('./helpers');
 
-const PW = 'quiet harbour lantern 42';
+const PW = 'quiet harbour lantern 42!';
 let h;
 test.before(async () => { h = await boot(); });
 test.after(async () => { if (h) await h.close(); });

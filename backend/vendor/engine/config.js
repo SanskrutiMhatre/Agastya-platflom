@@ -255,6 +255,13 @@ function stage2Params(eff) {
     // xsl:if-gated toggle in this pipeline already uses.
     if (s1fm.showChapterColumn !== undefined) add('toc.s1000d.showChapter', s1fm.showChapterColumn ? '1' : '0');
     if (s1fm.showPageColumn !== undefined) add('toc.s1000d.showPage', s1fm.showPageColumn ? '1' : '0');
+    // Which of the generated S1000D prelims are printed (Ancillary pages). Unset = printed, as before.
+    if (s1fm.showContents !== undefined) add('fm.s1000d.show.toc', s1fm.showContents ? '1' : '0');
+    if (s1fm.showIllustrations !== undefined) add('fm.s1000d.show.loi', s1fm.showIllustrations ? '1' : '0');
+    if (s1fm.showAbbreviations !== undefined) add('fm.s1000d.show.loa', s1fm.showAbbreviations ? '1' : '0');
+    // DME (Ancillary pages): the footer writes the module code as <enterprise code>-<DMC>. Direct S1000D engine only.
+    const foot = L.footer || {};
+    if (foot.dme !== undefined) add('dme.enterprise.code', foot.dme ? '1' : '0');
 
     // Code No. / Rev No. on the title page. Blank (the default) prints nothing.
     add('cover.codeNo', fmx.codeNo);

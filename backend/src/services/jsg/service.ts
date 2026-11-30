@@ -22,7 +22,8 @@ import { readProjectJson, updateProjectJson } from '../projectRecord';
 import { registerDocumentCreator } from '../documentCreators';
 import { registerPublishCheck } from '../publishChecks';
 import { registerOwnEngineFormat } from '../ownEngines';
-import { jsgTypeById, ISPL_PREFACE, UHB_FRONT_COUNTS, UHB_PREFACE, type JsgDocType } from './registry';
+import { jsgTypeById, ISPL_PREFACE, UHB_FRONT_COUNTS, type JsgDocType } from './registry';
+import { ISPL_ABBREVIATIONS, UHB_ABBREVIATIONS, UHB_CERTIFICATE, UHB_DEMOLITION, UHB_DONTS, UHB_DOS, UHB_FIRST_AID, UHB_IMPORTANT, UHB_PREFACE, UHB_WARNING } from './frontDefaults';
 import { escText as esc, escAttr } from '../../lib/xml';
 import { sha256 as sha } from '../../lib/hash';
 
@@ -73,7 +74,7 @@ function uhbSkeleton(type: JsgDocType, input: NewDocInput): string {
   const now = new Date();
   const issue = `${now.toLocaleString('en-GB', { month: 'long' }).toUpperCase()}, ${now.getFullYear()}`;
   let n = 0;
-  const items = (k: number): string => Array.from({ length: k }, () => '      <item></item>').join('\n');       // the stencil's numbered, empty lines
+  const itemsOf = (lines: string[]): string => lines.map((t) => `      <item>${esc(t)}</item>`).join('\n');
   const chapters = (type.chapters ?? []).map((c) => {
     const sections = c.sections.map((s) => {
       const clauses = (s.clauses ?? []).map((t) => {
@@ -101,22 +102,31 @@ function uhbSkeleton(type: JsgDocType, input: NewDocInput): string {
     <classification>RESTRICTED</classification>
   </meta>
   <front>
+    <certificate>${UHB_CERTIFICATE}</certificate>
     <amendments minRows="${UHB_FRONT_COUNTS.amendmentRows}"/>
     <warning>
-${items(UHB_FRONT_COUNTS.warning)}
+${itemsOf(UHB_WARNING)}
     </warning>
-    <abbreviations minRows="${UHB_FRONT_COUNTS.abbreviationRows}"/>
+    <demolition>
+${UHB_DEMOLITION.map((p) => `      <para${p.heading ? ' align="center"' : ''}>${esc(p.text)}</para>`).join('\n')}
+    </demolition>
+    <firstAid>
+${itemsOf(UHB_FIRST_AID)}
+    </firstAid>
+    <abbreviations>
+${abbrOf(UHB_ABBREVIATIONS)}
+    </abbreviations>
     <preface>
 ${UHB_PREFACE.map((t) => `      <para>${esc(t)}</para>`).join('\n')}
     </preface>
     <dos>
-${items(UHB_FRONT_COUNTS.dos)}
+${itemsOf(UHB_DOS)}
     </dos>
     <donts>
-${items(UHB_FRONT_COUNTS.donts)}
+${itemsOf(UHB_DONTS)}
     </donts>
     <important>
-${items(UHB_FRONT_COUNTS.important)}
+${itemsOf(UHB_IMPORTANT)}
     </important>
     <photos/>
   </front>
@@ -127,6 +137,8 @@ ${appendices}
 </jsgdoc>
 `;
 }
+
+const abbrOf = (rows: Array<[string, string]>): string => rows.map(([a, b]) => `      <abbr short="${escAttr(a)}" long="${escAttr(b)}"/>`).join('\n');
 
 function isplSkeleton(type: JsgDocType, input: NewDocInput): string {
   const now = new Date();
@@ -157,7 +169,9 @@ function isplSkeleton(type: JsgDocType, input: NewDocInput): string {
 ${preface}
     </preface>
     <amendments minRows="20"/>
-    <abbreviations/>
+    <abbreviations>
+${abbrOf(ISPL_ABBREVIATIONS)}
+    </abbreviations>
     <supplied equipment=""/>
   </front>
   <plates>

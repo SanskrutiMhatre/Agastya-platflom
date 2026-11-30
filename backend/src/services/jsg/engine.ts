@@ -38,10 +38,10 @@ export const PDF_NAME = 'jsg-output.pdf';
 /** What the last build said about itself: the release fingerprint it rendered and whether it was released. */
 export const BUILD_STATE = '.jsg-publish-state.json';
 
-/** The printable box of the JSG portrait page (210 x 296.9 mm, margins 25 / 15 / 20 / 20, jsg-common.xsl), which the watermark is sized to. */
+/** The printable width of a JSG portrait page (170 mm in both books, jsg-common.xsl), which the watermark is sized to. */
 const JSG_BOX_MM = { w: 210 - 25 - 15, h: 296.9 - 20 - 20 };
 /** Page masters that carry no watermark: the covers (as the JSS engine leaves its cover alone). */
-const UNMARKED_MASTERS = new Set(['cover', 'i-cover']);
+const UNMARKED_MASTERS = new Set(['u-cover', 'i-cover']);
 
 const inFlight = new Map<string, Promise<unknown>>();
 function serial<T>(key: string, task: () => Promise<T>): Promise<T> {

@@ -76,7 +76,7 @@ test('the administrator oversees but does not create projects: its navigation ha
   await expect(adminPage.getByTestId('backup')).toBeVisible();
 });
 
-test('the administrator creates an Author: the username is suggested from the name, the temporary password is username-<random>', async () => {
+test('the administrator creates an Author: the username is suggested from the name, the temporary password is username@year', async () => {
   const page = adminPage;
   await page.goto('/settings/users');
   await page.getByRole('button', { name: 'New user' }).click();
@@ -85,7 +85,7 @@ test('the administrator creates an Author: the username is suggested from the na
   await page.getByLabel('Role', { exact: true }).selectOption('author');
   await page.getByRole('button', { name: 'Create account' }).click();
   asha = await page.getByLabel('Temporary password').inputValue();
-  expect(asha).toMatch(/^asha-[a-hjkmnp-z2-9]{8}$/);
+  expect(asha).toBe(`asha@${new Date().getFullYear()}`);
   await page.getByRole('button', { name: 'Done' }).click();
   // the next person with the same first name gets firstname.lastinitial
   await page.getByRole('button', { name: 'New user' }).click();
@@ -357,6 +357,32 @@ test('publication: chapters can be rearranged by drag and drop, and modules adde
   await expect.poll(names).toEqual(['Maintenance', 'Description', 'Operation']);      // the order survives saving
 });
 
+test('publication: an unassigned data module is dragged into a chapter and back; the PDF preview is its own view', async () => {
+  await page.getByRole('complementary', { name: 'Project navigation' }).getByRole('link', { name: 'Publication', exact: true }).click();
+  await expect(page.getByTestId('pub-preview')).toBeHidden();
+  const chapter = page.getByRole('region', { name: 'Chapter Operation' });
+  const pool = page.getByTestId('pool-item');
+  await expect(page.getByTestId('pub-pool')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Chapter Description' }).getByTestId('pub-module').first()).toBeVisible();
+  // earlier tests placed the modules: drag one back to the unassigned list (not saved; discarded at the end)
+  await page.getByRole('region', { name: 'Chapter Description' }).getByTestId('pub-module').first().dragTo(page.getByTestId('pub-pool'));
+  await expect(pool.first()).toBeVisible();
+  const free = await pool.count();
+  const title = await pool.first().locator('.v2-mod-title').innerText();
+  await pool.first().dragTo(chapter.locator('header'), { targetPosition: { x: 120, y: 3 } });      // even at the header's edge it goes inside
+  await expect(chapter.getByTestId('pub-module').locator('.v2-mod-title')).toHaveText(title);
+  await expect(pool).toHaveCount(free - 1);
+  await chapter.getByTestId('pub-module').dragTo(page.getByTestId('pub-pool'));
+  await expect(chapter.getByTestId('pub-module')).toHaveCount(0);
+  await expect(pool).toHaveCount(free);
+  await shot(page, '36-publication-assign');
+  await page.getByTestId('pub-view-pdf').click();
+  await expect(page.getByTestId('pub-preview')).toBeVisible();
+  await expect(page.getByTestId('pub-pool')).toBeHidden();
+  await page.getByTestId('pub-view-arrange').click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+});
+
 test('validation: run, review a finding, jump to it in the editor', async () => {
   await page.getByRole('complementary', { name: 'Project navigation' }).getByRole('link', { name: 'Validation' }).click();
   await page.getByTestId('run-validation').click();
@@ -482,14 +508,20 @@ test('graphics: a project lists only its own ICNs and symbols; the main page lis
   await expect(page.getByText(/must be named ICN-/)).toBeVisible();
   await page.getByLabel('Add as').selectOption('auto');
 
-  // another project does not see this project's symbol; the main page groups by project
+  // another project does not see this project's symbol; the main page shows a card per project, each opening that project's graphics
   await page.goto('/graphics');
   await expect(page.getByRole('heading', { name: 'Graphics management' })).toBeVisible();
-  const own = page.getByRole('region', { name: 'Graphics of Hydraulic Pump Manual' });
-  const other = page.getByRole('region', { name: 'Graphics of Handbook One' });
-  await expect(own.locator('[data-name="only-here.png"]')).toBeVisible();
-  await expect(other).toBeVisible();                                                            // loaded: Handbook One has none of it
-  await expect(other.locator('[data-name="only-here.png"]')).toHaveCount(0);
+  const card = (name: string) => page.getByRole('link', { name: `Graphics of ${name}` });
+  const opened = (name: string) => page.getByRole('region', { name: `Graphics of ${name}` });
+  await card('Hydraulic Pump Manual').click();
+  await expect(opened('Hydraulic Pump Manual').locator('[data-name="only-here.png"]')).toBeVisible();
+  await page.getByTestId('graphics-back').click();
+  await card('Handbook One').click();
+  await expect(opened('Handbook One')).toBeVisible();                                          // loaded: Handbook One has none of it
+  await expect(opened('Handbook One').locator('[data-name="only-here.png"]')).toHaveCount(0);
+  await page.goBack();
+  await page.getByLabel('Find a project').fill('hydraulic');
+  await expect(page.getByTestId('graphics-project')).toHaveCount(1);
 
   await page.goto(`${projectUrl}/graphics`);
   await page.getByRole('button', { name: 'Delete only-here.png' }).click();
@@ -711,7 +743,7 @@ test.describe('a second person: account creation, onboarding, sharing and read-o
     const box = page.getByLabel('Temporary password');
     await expect(box).toBeVisible();
     temp = await box.inputValue();
-    expect(temp).toMatch(/^priya-[a-hjkmnp-z2-9]{8}$/);
+    expect(temp).toBe(`priya@${new Date().getFullYear()}`);
     await page.getByRole('button', { name: 'Done' }).click();
     await shot(page, '17-users');
   });

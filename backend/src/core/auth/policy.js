@@ -19,7 +19,7 @@ const COMMON_PASSWORDS = new Set([
   '66666666', '77777777', '88888888', '99999999', 'qazwsxed', 'zaq12wsx', 'qwertyuiop', 'asdfghjkl',
 ]);
 
-const PASSWORD_MIN = 8;
+const PASSWORD_MIN = 6;
 const PASSWORD_MAX = 128;
 
 /*
@@ -42,12 +42,14 @@ const DEFAULT_PASSWORDS = new Set(DEFAULT_ACCOUNTS.map((a) => a.password.toLower
 
 /*
   Central policy. Returns { ok: true } or { ok: false, error }.
-  There is explicitly NO "must not contain the username" rule, and no composition rule (NIST SP 800-63B-4).
+  Owner decision 2026-11-30: a new password has at least 6 characters and includes a letter, a number and a symbol (this replaced
+  the 15-character, no-composition rule). There is still no "must not contain the username" rule.
 
-  `min` is the security policy's minimum length (default 15 there, RES-009; PASSWORD_MIN when no policy is given).
+  `min` is the security policy's minimum length (default 6 there; PASSWORD_MIN when no policy is given).
   `context` words (the username, the person's name; the product names are always included) are refused when the
   password is nothing but one of them with digits or symbols around it ("Asha2026!", "agastya-123"): the first thing
-  someone who knows the person would try (RES-009 "extend the blocklist with context words").
+  someone who knows the person would try (RES-009 "extend the blocklist with context words"). This also keeps a temporary
+  password (username@year) from being chosen as the new one.
 */
 const PRODUCT_WORDS = ['agastya', 'agastyaplatform', 'jsspublisher', 's1000d', 'publisher'];
 function validatePassword(password, { min = PASSWORD_MIN, context = [] } = {}) {
@@ -63,6 +65,9 @@ function validatePassword(password, { min = PASSWORD_MIN, context = [] } = {}) {
   }
   if (password.length > PASSWORD_MAX) {
     return { ok: false, error: `Password must be at most ${PASSWORD_MAX} characters.` };
+  }
+  if (!/\p{L}/u.test(password) || !/\p{N}/u.test(password) || !/[^\p{L}\p{M}\p{N}\s]/u.test(password)) {
+    return { ok: false, error: 'Password must include at least one letter, one number and one symbol (for example @ # ! -).' };
   }
   if (COMMON_PASSWORDS.has(password.toLowerCase())) {
     return { ok: false, error: 'That password is too common. Choose something less guessable.' };
@@ -128,31 +133,14 @@ function surnameOf(fullName) {
 }
 
 /*
-  Temporary password: <username>-<random> (see the next comment), e.g. "kumble-k7m2q9xw".
+  Temporary password: <username>@<year>, e.g. "asha@2026" (owner decision 2026-11-30).
 
-  JSS Publisher used Surname@Year ("Kumble@2026"), which anyone who knows a new
-  colleague's name can guess for the window between account creation and the
-  person's first sign-in. The surname prefix is kept so the administrator can
-  read the password to the right person; the random part (40 bits from a CSPRNG,
-  unambiguous alphabet) is what makes it unguessable. Still single-use by
-  construction: every issuer also gates the account (onboarding or forced
-  change), and completing that gate replaces the password and revokes all other
-  sessions.
+  This reverses audit SEC-004 / PLT-014: anyone who knows a person's username can guess it until that person has signed in and
+  chosen their own password. The owner accepted that risk. What limits it: every issuer gates the account (onboarding or forced
+  change), so the temporary password opens nothing else, and completing the gate replaces it and revokes all other sessions.
 */
-const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-
-/*
-  Temporary password: <username>-<8 random characters> (audit SEC-004 / PLT-014: the former username@year
-  could be guessed by anyone who knew a colleague's name). The random part comes from the CSPRNG
-  (crypto.randomInt, no modulo bias) over TEMP_ALPHABET, about 40 bits. It only ever works for the first
-  sign-in: the account is created with onboarding pending and the forced-change gate.
-*/
-const TEMP_RANDOM_LENGTH = 8;
-function tempPasswordFor(username) {
-  const { randomInt } = require('crypto');
-  let r = '';
-  for (let i = 0; i < TEMP_RANDOM_LENGTH; i++) r += TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
-  return `${normalizeUsername(username)}-${r}`;
+function tempPasswordFor(username, now = new Date()) {
+  return `${normalizeUsername(username)}@${now.getFullYear()}`;
 }
 
 const ascii = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');

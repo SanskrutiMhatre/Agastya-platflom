@@ -53,6 +53,8 @@ export interface EditorOptions {
   tableTemplates?: TableTemplate[];
   /** What a new chapter starts from (its sections and the stencil tables under them), for a type with free chapters. */
   chapterStarter?: OutlineNode | null;
+  /** A type with no stencil: its chapters are not tied to systems or sub-systems, so the wording does not say so. */
+  blank?: boolean;
   /** The text shown beside a section's heading (its document code) - only the sections that are data modules of the package, and only when this returns text. `chapter` is 0 for a section below the top level. */
   sectionBadge?: (s: Section, chapter: number) => string | null;
 }
@@ -496,7 +498,7 @@ export class JssEditor {
     this.paper.textContent = '';
     for (const ch of this.doc.chapters) this.paper.append(this.chapterEl(ch));
     if (this.opts.chapterRule === 'free' && !this.opts.readOnly) {
-      this.paper.append(h('button', { type: 'button', class: 'jss-addch', 'data-testid': 'jss-add-chapter', title: 'Add a chapter for another system or sub-system', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.addChapter() } }, '+ Add a chapter'));
+      this.paper.append(h('button', { type: 'button', class: 'jss-addch', 'data-testid': 'jss-add-chapter', title: this.opts.blank ? 'Add a chapter' : 'Add a chapter for another system or sub-system', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.addChapter() } }, '+ Add a chapter'));
     }
     this.renderOutline(); this.applyFindingMarks(); this.markOutline();
     if (this.view === 'source') this.sourceEl.textContent = this.getXml();
@@ -508,7 +510,7 @@ export class JssEditor {
     const el = this.reg(ch, h('section', { class: 'jss-chapter', 'data-kind': 'chapter' }));
     const free = this.opts.chapterRule === 'free';
     const page = ch.orientation === 'a3-landscape' ? 'A3 landscape pages' : ch.orientation === 'landscape' ? 'landscape pages' : '';
-    const title = h('div', { class: 'jss-ch-title', ...(free ? { 'data-ph': 'Name of the system or sub-system' } : { title: 'The stencil fixes the chapters of this publication, so their titles cannot be changed here' }) });
+    const title = h('div', { class: 'jss-ch-title', ...(free ? { 'data-ph': this.opts.blank ? 'Chapter title' : 'Name of the system or sub-system' } : { title: 'The stencil fixes the chapters of this publication, so their titles cannot be changed here' }) });
     if (free) this.plainEditable(title, () => ch.title, (v) => { ch.title = v; }, { node: ch, slot: 'title' });
     else title.append(ch.title, h('span', { class: 'jss-ch-lock' }, 'fixed by the stencil'));
     el.append(
@@ -532,7 +534,7 @@ export class JssEditor {
       mk('✕', 'Delete this chapter', () => void this.deleteChapter(ch), last > 0));
   }
 
-  /** A new chapter, started from the stencil's first chapter (its sections and tables), on the same page as the others; its title is selected, ready to be typed over. */
+  /** A new chapter, started from the type's first chapter (its sections and tables), on the same page as the others; its title is selected, ready to be typed over. */
   private addChapter(after?: Chapter): void {
     if (this.opts.readOnly || this.opts.chapterRule !== 'free') return;
     const at = after ? this.doc.chapters.indexOf(after) : this.doc.chapters.length - 1; const orientation = this.doc.chapters[0]?.orientation;
@@ -1125,7 +1127,7 @@ export class JssEditor {
       { label: isCh ? 'Add a section to this chapter (heading level 2)' : `Add a heading after this one (level ${level})`, disabled: !isCh && false, run: () => make(isCh ? cur : (ops.locate(this.doc, cur as Section)?.owner ?? cur), isCh ? 'end' : 'after') },
       { label: `Add a sub-heading inside this one (level ${level + 1})`, disabled: level + 1 > this.opts.maxDepth, hint: level + 1 > this.opts.maxDepth ? `level ${this.opts.maxDepth} is the deepest` : `of ${this.opts.maxDepth}`, run: () => make(cur, 'end') },
     ];
-    if (this.opts.chapterRule === 'free') items.push({ label: 'Add a chapter (another system or sub-system)', run: () => this.addChapter(ops.chapterOf(this.doc, cur) ?? undefined) });
+    if (this.opts.chapterRule === 'free') items.push({ label: this.opts.blank ? 'Add a chapter' : 'Add a chapter (another system or sub-system)', run: () => this.addChapter(ops.chapterOf(this.doc, cur) ?? undefined) });
     return items;
   }
 

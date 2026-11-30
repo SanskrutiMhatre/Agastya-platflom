@@ -79,7 +79,7 @@ test('save and the PDF: plates, views, pictures with labels, the 11- and 10-colu
   // the stencil's column widths: 11 columns (2551 designation) on a plate with a set column, 10 (3119) without
   assert.ok(fo.includes('proportional-column-width(2551)') && fo.includes('proportional-column-width(3119)'));
   // landscape plate pages (296.9 x 210) with RESTRICTED in the foot and the page number under it in the head
-  assert.match(fo, /master-name="l-page" page-width="296.9mm" page-height="210mm"/);
+  assert.match(fo, /master-name="il-page" page-width="296.9mm" page-height="210mm"/);
   // the plate index (children of the divider plate: I-A and I-B, not I-A/1)
   assert.match(fo, /<fo:table-cell[^>]*><fo:block[^>]*>I-A<\/fo:block><\/fo:table-cell><fo:table-cell[^>]*><fo:block[^>]*>Bridging System/);
   assert.equal((fo.match(/>Pontoon Assy</g) || []).length, 0, 'a sub-plate (I-A/1) is not in the index of plate I');
@@ -104,18 +104,19 @@ test('the User Handbook takes its cover artwork and first-aid figures from the s
   const r = await w.post('/api/projects', { name: 'Jsg UHB art', format: 'jsg', domain: 'land', manualType: 'uhb' });
   uhbId = r.json.project.id; const d = path.join(h.ws, 'projects', uhbId);
   const doc = (await w.get(`/api/projects/${uhbId}/jsg`)).json;
-  const xml = doc.xml.replace(/<warning>\s*<item><\/item>/, '<warning><item>Do not touch.</item>');          // the first of the stencil's six numbered lines
+  // a warning line of the author's own, and the sample's one-line first aid deleted, so the stencil's two first-aid pages (with the figures) print
+  const xml = doc.xml.replace(/<warning>\s*<item>/, '<warning><item>Do not touch.</item><item>').replace(/<firstAid>[\s\S]*?<\/firstAid>/, '');
   assert.equal((await w.put(`/api/projects/${uhbId}/jsg`, { xml, baseHash: (await w.get(`/api/projects/${uhbId}/jsg`)).json.hash })).json.report.errors, 0);
   const b = await w.post(`/api/projects/${uhbId}/jsg/build`); assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 400));
   const fo = fs.readFileSync(path.join(d, 'jsg-output.fo'), 'utf8');
   for (const f of ['emblem.png', 'supplier-logo.png', 'firstaid-1.png', 'firstaid-2.png', 'firstaid-3.png', 'firstaid-4.png']) assert.ok(fo.includes(f), `the FO does not use ${f}`);
   assert.match(fo, /content-height="40.2mm" content-width="30.2mm"/, 'the emblem is printed at the size of the Word drawing');
   assert.match(fo, /content-height="16.9mm" content-width="20.1mm"/, 'and the logo');
-  // front-matter titles are bold blue 14 pt; the warning items are red; the appendix heading is right-aligned and underlined
-  assert.match(fo, /font-weight="bold" font-size="14pt" color="#0000FF" text-align="center"[^>]*>AMENDMENTS/);
-  assert.match(fo, /color="#FF0000"[^>]*><fo:list-item>.*Do not touch\./s);
+  // as the sample: front-matter titles bold blue 18 pt; the warning is a red box; the appendix heading is right-aligned and underlined
+  assert.match(fo, /font-weight="bold" font-size="18pt" color="#0000FF" text-align="center"[^>]*>AMENDMENTS/);
+  assert.match(fo, /border="0.75pt solid #FF0000"[^>]*color="#FF0000">.*Do not touch\./s);
   assert.match(fo, /text-align="right" font-weight="bold" color="#0000FF" text-decoration="underline"[^>]*>APPENDIX/);
-  // the cover is followed by a blank verso
-  assert.match(fo, /master-name="cover-seq"/); assert.match(fo, /master-reference="cover-seq"[^>]*force-page-count="end-on-even"/);
+  // single-sided: the cover is followed directly by the next page
+  assert.match(fo, /master-reference="u-cover"[^>]*force-page-count="no-force"/);
   for (const f of ['emblem.png', 'supplier-logo.png', 'firstaid-1.png', 'firstaid-4.png']) assert.ok(fs.existsSync(path.resolve(__dirname, '..', 'schemas', 'jsg', 'engine', 'assets', f)), `${f} ships with the engine`);
 });

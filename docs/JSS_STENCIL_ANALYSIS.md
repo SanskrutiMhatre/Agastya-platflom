@@ -199,9 +199,8 @@ from the stencil's grid), and sections the stencil sets landscape (Vol 1, Vol 2,
 | TM Part IV Vol 1 Parts List | Vol_1_PL.docx | one chapter per subsystem family; an assembly (landscape) with the 10-column parts table |
 | TM Part IV Vol 2 Illustrations | Vol_2_Illustrations.docx | the same chapters; an assembly (landscape) for its figure |
 | ISPL, ISPL (JSS cross-referenced) | ISPL.docx, ISPL_wrt_JSS.docx | Mechanical; Electronics and Electrical; Miscellaneous - an assembly each, landscape, with the parts table |
-| **TM Part I Volume 2 Drawings** | *no file* (chapter 4 of TM_PI + landscape pages of Vol_2_Illustrations) | one chapter per subsystem family: List of Drawings, then a landscape section per drawing |
-| **Complete Equipment Schedule**, **Field Inspection Standard**, **Base Inspection Standard** | *no file in the stencil set* | built on the shared frame and the body of the nearest stencils (PRS, TOTE_and_CS); marked `source: derived` and shown with a note in the wizard. Their outlines are placeholders until the owner supplies the stencils |
+| **TM Part I Volume 2 Drawings**, **Complete Equipment Schedule**, **Field Inspection Standard**, **Base Inspection Standard** (Land, "Draft Outline") | *no file in the stencil set* | blank since 2026-11-30 (owner's request): the shared frame, then one empty chapter the author renames; free chapters, no fixed tables, no chapter divider, table captions optional; marked `source: derived`, `blank: true` |
 
 Front-matter wording follows each stencil: the Foreword's postal address (G Building / Defence Engineering Block / Defence Engineering Building, "&" or "and"), the notice legends
 ("Denotes" / "Denote"), and whether the System Name or the Cautions / Notes page is present. Known limits: ISPL_wrt_JSS differs from ISPL only by live cross-references in the
-chapter index (still plain text here); a landscape body starts its chapter on a portrait page; the three derived types need their real stencils.
+chapter index (still plain text here); a landscape body starts its chapter on a portrait page.

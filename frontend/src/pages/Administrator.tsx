@@ -387,7 +387,7 @@ function SecuritySection() {
           <div className="adm-grid-3">
             <Field label="Sign out after this many minutes without activity" hint="0 means no idle limit. Typing in an editor counts as activity."><input className="input" type="number" min={0} max={1440} value={form.idleMinutes} onChange={num('idleMinutes')} data-testid="sec-idle" /></Field>
             <Field label="Sign out this many hours after signing in" hint="Whatever happens; one working day is usual."><input className="input" type="number" min={1} max={720} value={form.absoluteHours} onChange={num('absoluteHours')} data-testid="sec-absolute" /></Field>
-            <Field label="Shortest password a person may choose" hint="15 or more when there is no second sign-in factor. Existing passwords keep working."><input className="input" type="number" min={8} max={64} value={form.passwordMinLength} onChange={num('passwordMinLength')} data-testid="sec-pwmin" /></Field>
+            <Field label="Shortest password a person may choose" hint="6 or more; a letter, a number and a symbol are always required. Existing passwords keep working."><input className="input" type="number" min={6} max={64} value={form.passwordMinLength} onChange={num('passwordMinLength')} data-testid="sec-pwmin" /></Field>
           </div>
           <div>
             <div className="toggle"><span><div className="t">One session per person</div><div className="d">Signing in on another computer signs the first one out (it is told why).</div></span>

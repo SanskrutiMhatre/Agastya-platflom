@@ -23,7 +23,7 @@ export function monitoredProjects(user: Actor): string[] {
     .map((p: Row) => p.id);
 }
 
-const EDIT = new Set(['dm.saved', 'dm.created', 'dm.imported', 'dm.deleted', 'pm.saved', 'pm.imported']);
+const EDIT = new Set(['dm.saved', 'dm.created', 'dm.imported', 'dm.deleted', 'pm.saved', 'pm.imported', 'pm.included']);
 const BUILD = new Set(['publish.built']);
 const CHECK = new Set(['validation.run']);
 

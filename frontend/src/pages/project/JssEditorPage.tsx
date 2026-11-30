@@ -68,7 +68,7 @@ export function JssEditorPage() {
     const user = me ? { id: me.id, name: me.fullName || me.username } : null;
     const build = (doc: JssDoc, readOnly: boolean): JssEditor => new JssEditor(mount, {
       doc, maxDepth: loaded.maxDepth, readOnly,
-      chapterRule: loaded.chapterRule, sectionsFixed: loaded.sectionsFixed, tableTemplates: loaded.tableTemplates, chapterStarter: loaded.chapterStarter,
+      chapterRule: loaded.chapterRule, sectionsFixed: loaded.sectionsFixed, tableTemplates: loaded.tableTemplates, chapterStarter: loaded.chapterStarter, blank: loaded.blank,
       host: {
         graphics: async (): Promise<GraphicInfo[]> => (await graphicsApi.list(id)).map((g) => ({ src: `${g.dir === 'csdb' ? 'csdb' : 'Media'}/${g.name}`, name: g.name, url: graphicsApi.url(id, g.name) })),
         uploadGraphic: async (file: File): Promise<GraphicInfo> => {

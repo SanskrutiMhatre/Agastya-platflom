@@ -64,6 +64,14 @@ the navbar for all three editors, JSS/JSG themed sheets, consistency of every pa
   (pdfReview/source.ts footerText/dmsOnPage; old links re-traced on read); EditorPage read ?file= only at mount -> effect on change;
   the viewer's jump was cancelled by effect clean-up / lost while hidden -> settle loop in PdfJsViewer. e2e pdf-review-editor.spec.ts.
 
+**Owner requests 2026-11-30** (log: "Owner requests: passwords, Publication and Graphics screens"): temporary password is
+`username@year` (accepted risk, reverses SEC-004; release gate G-SEC-2 stays FAIL); new passwords need 6+ with letter, number and
+symbol; S1000D Publication page = chapters | unassigned DMCs, PDF in its own view; Graphics management = project card grid.
+Land JSS types tm-pi-vol-2, ces, fis, bis are blank "Draft Outline" manuals (one empty chapter, registry flag `blank`); Naval CES is unchanged.
+JSG User Handbook layout follows the owner's new PDF sample since 2026-11-30 (JSG_ENGINE.md section 0); ISPL unchanged.
+New JSG documents start with the sample books' ancillary wording; S1000D has an Ancillary pages page (front pages, contents columns, page numbering,
+ICN, DME = enterprise code before the DMC in the footer) and "Add a publication (PMC)" (2026-11-30; see the implementation log).
+
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by
 Phase 3 (027 default accounts, 028 PDF annotations, 029 GitLab, 030 collaboration documents). Next free: 031. The server

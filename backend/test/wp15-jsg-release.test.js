@@ -44,8 +44,8 @@ test('a JSG build: a job on the warm renderer, with its report; NOT RELEASED on 
   assert.match(fs.readFileSync(path.join(dir, '_watermark.svg'), 'utf8'), /NOT RELEASED/);
   const fo = fs.readFileSync(path.join(dir, 'jsg-output.fo'), 'utf8');
   const m = marked(fo);
-  assert.ok(m.includes('p-odd') && m.includes('p-even'), `the body pages carry the stamp: ${m}`);
-  assert.ok(!m.includes('cover'), 'the cover does not');
+  assert.ok(m.includes('u-page') && m.includes('u-landscape'), `the body pages carry the stamp: ${m}`);
+  assert.ok(!m.includes('u-cover'), 'the cover does not');
   const pdf = await w.get(`${U}/jsg/pdf`);
   assert.equal(pdf.headers.get('x-release-state'), 'not-released'); assert.equal(pdf.headers.get('x-pdf-stale'), '0');
   const info = (await readPdf(path.join(dir, 'jsg-output.pdf'))).info;

@@ -423,7 +423,7 @@ function registerAuthRoutes(deps) {
       const body = req.body || {};
       const uCheck = policy.validateUsername(body.username);
       if (!uCheck.ok) return res.status(400).json({ error: uCheck.error });
-      const pCheck = checkPassword(String(body.password || ''), [body.username, req.auth && req.auth.user && req.auth.user.fullName]);
+      const pCheck = checkPassword(String(body.password || ''), [body.username, fresh.username, req.auth && req.auth.user && req.auth.user.fullName]);
       if (!pCheck.ok) return res.status(400).json({ error: pCheck.error });
 
       const taken = store.findUserByUsername(uCheck.username);
@@ -638,7 +638,7 @@ function registerAuthRoutes(deps) {
 
   /*
     Account creation: username + Full Name (required) + global role. The
-    server makes a random temporary password (policy.js) and returns it
+    server makes the temporary password (policy.js) and returns it
     exactly ONCE in this response — it is never stored retrievably and
     never logged.
   */

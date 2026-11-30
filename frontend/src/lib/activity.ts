@@ -16,7 +16,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'object.created': 'created a CSDB object in', 'object.saved': 'saved a CSDB object in', 'object.deleted': 'deleted a CSDB object from',
   'brex.created': 'created business rules for', 'dml.generated': 'generated a data module list for', 'identity.changed': 'changed the identity codes of',
   // publication and publishing
-  'pm.saved': 'changed the publication of', 'pm.imported': 'imported a publication into', 'publish.built': 'built the PDF of', 'publish.downloaded': 'downloaded the PDF of',
+  'pm.saved': 'changed the publication of', 'pm.imported': 'imported a publication into', 'pm.included': 'added a publication into', 'publish.built': 'built the PDF of', 'publish.downloaded': 'downloaded the PDF of',
   'publish.waiver.added': 'waived a publishing check for', 'publish.waiver.removed': 'withdrew a publishing waiver for',
   'validation.run': 'validated', 'validation.issue': 'recorded a validation finding in', 'watermark.updated': 'changed the watermark of',
   'jss.saved': 'saved the JSS document of', 'jss.exported': 'exported the JSS document of', 'jss.ancillary.saved': 'changed the front matter of',

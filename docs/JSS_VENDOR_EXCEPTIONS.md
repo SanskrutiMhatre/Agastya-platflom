@@ -324,3 +324,19 @@ Arial stays (owner decision); the licence basis is in `backend/vendor/tools/font
 **Regression tests.** `backend/test/wp15-jsg-release.test.js` reads Title, Author, Subject, Keywords and Creator of a JSG, a JSS and an S1000D PDF with pdf.js.
 
 **To undo.** Remove the two `if (typeof o.onFo === 'function')` lines (and the option comment) from `build.js`.
+
+## Exception: "S1000D ancillary page settings" (2026-11-30, owner's request)
+
+**Reason.** The owner asked for S1000D project settings to leave out generated front pages, and for a "DME" footer that writes the data module code as
+`<enterprise code>-<DMC>`. The contents columns, page numbering and ICN line were already parameters; only the project screen is new for those.
+
+**Affected files.** `backend/vendor/engine/config.js` (maps `frontMatter.s1000d.showContents / showIllustrations / showAbbreviations` and `layout.footer.dme`),
+`backend/vendor/pipeline/s1000dtofo/frontmatter-s1000d.xsl` (parameters `fm.s1000d.show.toc / loi / loa`), `headers_footers.xsl` (parameter
+`dme.enterprise.code`, the footer's code marker, template `dme-prefix`).
+
+**Behaviour.** A project that sets nothing: the same FO. With DME on, the footer of a data module without an `identExtension` starts with its responsible
+partner company's enterprise code; generated front pages use the publication module's. References and the contents keep the plain code.
+
+**Regression tests.** `backend/test/s1000d-ancillary.test.js`.
+
+**To undo.** Remove the lines marked "DME" and "Ancillary pages" in `config.js` and the new parameters, conditions and template in the three stylesheets.

@@ -7,7 +7,7 @@ const fs = require('node:fs'); const os = require('node:os'); const path = requi
 const { spawnSync } = require('node:child_process');
 
 const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'reset-admin.js');
-const NEW_PW = 'quiet violet harbour 42';
+const NEW_PW = 'quiet violet harbour 42!';
 
 function run(args, input, ws) {
   return spawnSync(process.execPath, [SCRIPT, ...args], { input, encoding: 'utf8', env: { ...process.env, AGASTYA_WORKSPACE_DIR: ws }, timeout: 60000 });

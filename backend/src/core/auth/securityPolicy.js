@@ -9,12 +9,12 @@
 //   singleSession       a new sign-in ends the account's other sessions (the person is told why, UX-022). Default on.
 //   separationOfDuties  the person who requests a release may not approve it (D7: enforced by default; an administrator may
 //                       switch it off for a one-person installation, and the switch is in the audit log). Default on.
-//   passwordMinLength   the shortest password a person may choose (NIST SP 800-63B-4 single-factor: 15). Default 15.
+//   passwordMinLength   the shortest password a person may choose Default 6 (owner decision 2026-11-30; letters, numbers and symbols required, policy.js).
 //                       Existing passwords keep working; the rule applies when a password is set.
 
 const COLLECTION = 'security-policy';
-const DEFAULTS = Object.freeze({ idleMinutes: 30, absoluteHours: 12, singleSession: true, separationOfDuties: true, passwordMinLength: 15 });
-const RANGES = { idleMinutes: [5, 1440], absoluteHours: [1, 720], passwordMinLength: [8, 64] };
+const DEFAULTS = Object.freeze({ idleMinutes: 30, absoluteHours: 12, singleSession: true, separationOfDuties: true, passwordMinLength: 6 });
+const RANGES = { idleMinutes: [5, 1440], absoluteHours: [1, 720], passwordMinLength: [6, 64] };
 
 function createSecurityPolicy(store, nowIso = () => new Date().toISOString()) {
   let cache = null; let cachedAt = 0;

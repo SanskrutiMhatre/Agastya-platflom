@@ -30,10 +30,10 @@ const PAGES: PageDef[] = [
   { id: 'certificate', label: 'Certificate', kind: 'optional', hint: 'The sentence certifying the page count, then a signature block. {docNo}, {total}, {frontLast} and {mainLast} are filled in by the build.' },
   { id: 'associated', label: 'Associated handbooks', kind: 'optional', hint: 'The handbooks that belong with this one. A document number left empty joins the one above it.' },
   { id: 'amendments', label: 'Amendments', kind: 'always', hint: 'The table of amendments; empty rows are printed up to the number you set.' },
-  { id: 'warning', label: 'Warning', kind: 'always', hint: 'Numbered warnings, printed in red.' },
-  { id: 'demolition', label: 'Demolition of equipment', kind: 'always', hint: 'The demolition notice, printed in red. Leave it empty to print the stencil\'s sentence.' },
-  { id: 'firstAid', label: 'First aid (electrical shock)', kind: 'always', hint: 'The steps on the first first-aid page. Leave it empty to print the stencil\'s two steps. The second first-aid page is the standard one.' },
-  { id: 'abbreviations', label: 'Abbreviations', kind: 'always', hint: 'The abbreviations used; empty numbered rows are printed up to the number you set (the stencil has 37).' },
+  { id: 'warning', label: 'Warning', kind: 'always', hint: 'Numbered warnings, printed in a red box.' },
+  { id: 'demolition', label: 'Demolition of equipment', kind: 'always', hint: 'The demolition notice. A paragraph ticked as a sub-heading prints in blue and centred. Leave it empty to print the standard text.' },
+  { id: 'firstAid', label: 'First aid (electrical shock)', kind: 'always', hint: 'One line alone (for example "Not applicable for this system.") prints as a single page. Two or more lines are the steps of the first page, followed by the standard second page. Leave it empty for the standard two pages.' },
+  { id: 'abbreviations', label: 'Abbreviations', kind: 'always', hint: 'The abbreviations used. To print empty numbered rows below them, set the number of rows.' },
   { id: 'preface', label: 'Preface', kind: 'optional', hint: 'Numbered paragraphs.' },
   { id: 'dos', label: 'Do’s', kind: 'optional', hint: 'Numbered lines.' },
   { id: 'donts', label: 'Don’ts', kind: 'optional', hint: 'Numbered lines.' },
@@ -233,7 +233,7 @@ function PageEditor({ ispl, page, doc, front, writable, touch, pictures }: Edito
           blank={() => ({ no: '', page: '', para: '', required: '', authority: '', date: '', by: '' })} ro={ro} touch={() => { front.has.amendments = true; touch(); }} noun="amendment" />
       </>);
     case 'warning': return <LinesEditor lines={front.warning} ro={ro} touch={() => { front.has.warning = true; touch(); }} noun="warning" />;
-    case 'demolition': return <ParasEditor paras={front.demolition} ro={ro} touch={() => { front.has.demolition = true; touch(); }} noun="paragraph" empty="The stencil's sentence is printed: THE DEMOLITION OF THE EQUIPMENT WILL BE HELD ONLY ON THE ORDER OF THE COMMANDING OFFICER." />;
+    case 'demolition': return <ParasEditor paras={front.demolition} ro={ro} touch={() => { front.has.demolition = true; touch(); }} noun="paragraph" headings empty="The standard text is printed: the demolition sentence and the METHOD OF DESTRUCTION heading." />;
     case 'firstAid': return <LinesEditor lines={front.firstAid} ro={ro} touch={() => { front.has.firstAid = true; touch(); }} noun="step" multiline empty="The stencil's two steps are printed." />;
     case 'supplied': return (
       <>
@@ -350,7 +350,7 @@ function LinesEditor({ lines, ro, touch, noun, multiline, empty }: { lines: Inli
 }
 
 /** Paragraphs (the preface, the demolition notice). `all` is the full list when `paras` is only its paragraphs. */
-function ParasEditor({ paras, all, ro, touch, noun, numbered, empty }: { paras: Para[]; all?: unknown[]; ro: boolean; touch: () => void; noun: string; numbered?: boolean; empty?: string }) {
+function ParasEditor({ paras, all, ro, touch, noun, numbered, empty, headings }: { paras: Para[]; all?: unknown[]; ro: boolean; touch: () => void; noun: string; numbered?: boolean; empty?: string; /** a paragraph can be marked as a sub-heading (written as a centred paragraph) */ headings?: boolean }) {
   const list = (all ?? paras) as Array<Para | { k: string }>;
   return (
     <div className="pp-form" data-testid="jsg-anc-paras">
@@ -359,6 +359,7 @@ function ParasEditor({ paras, all, ro, touch, noun, numbered, empty }: { paras: 
         <div key={i} className="v2-row" style={{ alignItems: 'flex-start', gap: 8 }}>
           {numbered ? <span className="v2-hint" style={{ width: 22, paddingTop: 7, flex: 'none' }}>{i + 1}.</span> : null}
           <textarea className="input" rows={Math.min(8, Math.max(2, Math.ceil(toText(p.inline).length / 80)))} style={{ flex: 1, height: 'auto' }} disabled={ro} value={toText(p.inline)} aria-label={`${noun} ${i + 1}`} onChange={(e) => { p.inline = fromText(e.target.value, p.inline); touch(); }} />
+          {headings ? <label className="v2-hint" style={{ paddingTop: 7, flex: 'none' }}><input type="checkbox" checked={p.align === 'center'} disabled={ro} onChange={(e) => { if (e.target.checked) p.align = 'center'; else delete p.align; touch(); }} /> Sub-heading</label> : null}
           <Buttons i={i} n={paras.length} move={(from, to) => { const a = list.indexOf(paras[from]); const b = list.indexOf(paras[to]); if (a < 0 || b < 0) return; [list[a], list[b]] = [list[b], list[a]]; touch(); }} remove={(k) => { const at = list.indexOf(paras[k]); if (at >= 0) list.splice(at, 1); touch(); }} ro={ro} />
         </div>
       ))}

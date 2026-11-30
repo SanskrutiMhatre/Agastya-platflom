@@ -102,6 +102,10 @@
   -->
   <xsl:param name="toc.s1000d.showChapter">0</xsl:param>
   <xsl:param name="toc.s1000d.showPage"/>
+  <!-- Which of the generated prelims are printed ('0' leaves one out). The title page is always printed. -->
+  <xsl:param name="fm.s1000d.show.toc">1</xsl:param>
+  <xsl:param name="fm.s1000d.show.loi">1</xsl:param>
+  <xsl:param name="fm.s1000d.show.loa">1</xsl:param>
   <!--
     The Page column is resolved once. A project that states it ('1' / '0', from the house template or the
     project's layout) is obeyed; one that does not gets what its layout profile prints: the Xignal reference
@@ -188,9 +192,9 @@
   -->
   <xsl:template name="s1000d-frontmatter">
     <xsl:call-template name="s1000d-title-page"/>
-    <xsl:call-template name="s1000d-toc"/>
-    <xsl:call-template name="s1000d-loi"/>
-    <xsl:call-template name="s1000d-loa"/>
+    <xsl:if test="$fm.s1000d.show.toc != '0'"><xsl:call-template name="s1000d-toc"/></xsl:if>
+    <xsl:if test="$fm.s1000d.show.loi != '0'"><xsl:call-template name="s1000d-loi"/></xsl:if>
+    <xsl:if test="$fm.s1000d.show.loa != '0'"><xsl:call-template name="s1000d-loa"/></xsl:if>
   </xsl:template>
 
   <!-- ==================================================================== -->

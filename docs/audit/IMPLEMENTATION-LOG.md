@@ -2842,3 +2842,74 @@ Tests: backend pdf-review.test.js 11/11 (new: same words in two modules, area co
 pdf-review-editor.spec.ts (a real built sample publication: Comments tab -> Show; review page -> Open in editor; module and page checked).
 e2e pdf-review-editor + pdf-review + wp22-navigation + collab-s1000d/jss/jsg + jss-editor + jsg-editor + wp21-editor-chrome 73/73; vitest 953;
 tsc both; lint, lint:theme 0, parity PASS, cleanup PASS; guard tests (authz, wp29, wp10, wp11) 35/35.
+
+## Owner requests: passwords, Publication and Graphics screens (2026-11-30)
+
+1. **Temporary password is `username@year`** (`core/auth/policy.js`). Reverses audit SEC-004 / PLT-014. The owner was told it is
+   guessable until the person has signed in, and chose it. It still opens only the onboarding / forced-change gate.
+2. **New passwords: 6 or more characters with a letter, a number and a symbol** (was 15, no composition rule). Policy default and
+   lowest setting 6. The default, common and name-only refusals are kept; onboarding also refuses the temporary username as a base.
+   An installation that already saved a security policy keeps its saved minimum.
+3. **S1000D Publication page:** chapters and unassigned DMCs side by side; drag in, drag back out; the PDF preview is a second view
+   (opens after a build). This departs from mockup 4 at the owner's request. JSS / JSG Publication pages are unchanged.
+4. **Graphics management:** a grid of project cards with a project search; a card opens that project's graphics (`?project=`).
+
+Tests changed for the intended behaviour: auth-core, wp03-auth, auth-http, api, notifications, standalone-accounts,
+standalone-server-mode, wp04-reset-admin; e2e 00-platform (two new cases' worth of assertions, one rename with a parity row).
+
+Checked on Linux, Node 24, Chrome: gate 129/137 steps, the 8 failures being the same files as before these changes (see the setup
+notes of this date); e2e publish-waivers + zz-responsive-layout + zz-core-routes + zz-layout-strict 76/76. e2e 00-platform: 28 pass,
+then "the owner gives her view access" times out because the second user's open Workspace does not show the newly shared project; with
+a reload added (probe only, not committed) 42/42. Not run: Edge, the visual suite (Publication and Graphics screenshots will differ).
+
+## Owner request: blank "Draft Outline" JSS types (2026-11-30)
+
+TM Part I Volume 2 Drawings, Complete Equipment Schedule, Field Inspection Standard and Base Inspection Standard (all Land) have no
+stencil. Their borrowed outlines, tables, landscape pages and (CES) borrowed foreword address / notice legends are removed.
+
+* Registry flag `blank`: one empty chapter "New chapter" (the schema needs a title), free chapters, headings to level 6, no table
+  templates, no caption warning, no chapter divider page. The shared front pages from Settings are unchanged.
+* Editor wording for a blank type says "chapter", not "system or sub-system".
+* Import / conversion into a blank type keeps the source's own chapter titles instead of the type's plan.
+* Documents already written from the old outlines stay valid (chapters are free).
+* The Naval Complete Equipment Schedule has a stencil file and is unchanged.
+
+Checked: tsc; jss-authoring (new blank-type test), jss-naval; jss-cover-isolation still fails as it did before. Import / conversion into
+a blank type has no test of its own.
+Gate with --keep-going on Linux: 129/137, the same 8 files as before. e2e jss-editor passes; collab-jss "two authors type in the same
+paragraph" fails at the per-person undo step (4 runs, also with the two editor files at their old versions); it passed earlier the same
+day. Not explained.
+
+## Owner request: new JSG User Handbook format (2026-11-30)
+
+Reference: the owner's two PDFs in `manual format/JSG_FORMAT`. The UHB stylesheet follows `DT0311_U0110` (details: `docs/JSG_ENGINE.md` section 0); positions of the
+cover, head and foot compared with `pdftotext -bbox` and other pages by eye on a test handbook holding the sample's opening text. The whole 109-page sample was
+not re-keyed, so page-by-page equality is not claimed. ISPL compared by eye with `DT0311_U0500`: no change made. Schema unchanged; no existing document needs editing.
+Visible change for existing handbooks: fewer pages, and demolition text that was red is now black.
+
+Tests updated for the intended change: jsg-engine (page order without blank pages), jsg-ispl (UHB title size, red box, cover; the landscape assertion now names the
+master the ISPL really uses), wp15-jsg-release (master names). PDF baseline jsg-uhb re-taken on Linux and looked at (104 to 71 pages).
+
+Gate with --keep-going on Linux: 128/137: the 8 files that already failed, plus applic-publish once (12/12 on three reruns). jsg-editor e2e 12/12.
+
+## Owner request: JSG default ancillary pages and S1000D publication settings, items 6 to 11 (2026-11-30)
+
+**6. JSG ancillary default content.** A new User Handbook or ISPL starts with the wording of the owner's sample books (`services/jsg/frontDefaults.ts`):
+certificate, warning, demolition, first aid, abbreviations, preface, do's, don'ts, important points (ISPL: abbreviations; its certificate and preface
+were already the stencil's). It is ordinary content, edited or deleted under Ancillary pages. Existing documents are not changed. Clear spelling slips
+are corrected. Not taken over: photographs, contract numbers. Note: this is wording of a RESTRICTED sample, now in source code.
+
+**S1000D projects have an Ancillary pages page** (`S1000dAncillaryPage.tsx`), saved in the project's own settings (never the shared template):
+front pages on/off and their headings; (7) contents chapter and page numbers; (8) page numbering continuous or restarting per data module;
+(9) ICN code under figures; (11) DME: the footer code is written `<enterprise code>-<DMC>` (the owner's definition; not the S1000D `identExtension`).
+Defaults are unchanged. Page numbering and DME apply to the direct S1000D engine. Vendor change recorded in `docs/JSS_VENDOR_EXCEPTIONS.md`.
+The owner-removed PMC/ICN/contents switches of the editor's Codes strip stay removed; these are publication settings the owner asked for.
+
+**10. A PMC inside a PMC** (Publication page, "Add a publication (PMC)"; `services/pmInclude.ts`, `POST /api/projects/:id/pmc/include`): another
+S1000D project's publication (its modules and illustrations are copied; read access to that project required) or an uploaded PMC file, added as a
+chapter and printed. Copies do not follow later changes. Existing `pmRef` annexure entries are unchanged (still not printed).
+
+**Tests.** `test/s1000d-ancillary.test.js`, `e2e/s1000d-ancillary.spec.ts`; `jsg-engine` and `jsg-ispl` updated for the new default pages; authorisation
+snapshot: one added route, reviewed. PDF baselines unchanged by this work.
+
+Gate on Linux: 130/138; the eight failing files are the ones known on this machine (wp33-fo-equivalence fails the same three cases with the committed stylesheets; a DME parameter error this work first caused there was fixed and the file rerun). The skip budget entry for final-file-busy is still missing.

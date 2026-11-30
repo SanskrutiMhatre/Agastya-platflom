@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { boot } = require('./helpers');
 
 const PW = 'Correct-Horse-9!';
-const PW2 = 'blue harbour lantern 7';
+const PW2 = 'blue harbour lantern 7!';
 let h; let admin;
 
 async function person(name, role = 'author') {
@@ -98,7 +98,7 @@ test('disable ends the live session and refuses sign-in; enable lets the person 
 test('administrator reset: ends the person\'s sessions, the temporary password opens only the change gate (onboarded) or onboarding (never onboarded)', async () => {
   const c = await person('resetme');
   const r = await admin.post(`/api/admin/users/${c.id}/reset`, {});
-  assert.equal(r.status, 200); assert.match(r.json.tempPassword, /^resetme-[a-hjkmnp-z2-9]{8}$/);
+  assert.equal(r.status, 200); assert.equal(r.json.tempPassword, `resetme@${new Date().getFullYear()}`);
   const me = await c.get('/api/auth/me'); assert.equal(me.status, 401, 'the live session ended'); assert.equal(me.json.code, 'SESSION_REVOKED');
   assert.equal((await c.post('/api/auth/login', { username: 'resetme', password: PW })).status, 401, 'the old password is gone');
   assert.equal((await c.post('/api/auth/login', { username: 'resetme', password: r.json.tempPassword })).status, 200);
@@ -165,7 +165,7 @@ test('forgot-password: a neutral 202 whether or not the account exists; it share
   assert.equal(q.json.requests.filter((r) => r.username === 'nobody-here').length, 0);
   assert.equal((await c.get('/api/admin/resets')).status, 403);
   const ap = await admin.post(`/api/admin/resets/${req.id}/approve`, {});
-  assert.equal(ap.status, 200); assert.match(ap.json.tempPassword, /^forgetful-/);
+  assert.equal(ap.status, 200); assert.match(ap.json.tempPassword, /^forgetful@\d{4}$/);
   assert.equal((await admin.post(`/api/admin/resets/${req.id}/approve`, {})).status, 404, 'decided once');
   const back = new h.Client('forgetful-back');
   assert.equal((await back.post('/api/auth/login', { username: 'forgetful', password: ap.json.tempPassword })).status, 200);

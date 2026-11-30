@@ -29,7 +29,7 @@ const DEFAULTS = [
   { username: 'author', password: 'Author@123', role: 'author', auditor: 0 },
   { username: 'auditor', password: 'Auditor@123', role: 'author', auditor: 1 },
 ];
-const NEW_PW = 'quiet harbour lantern 42';
+const NEW_PW = 'quiet harbour lantern 42!';
 
 function start(ws, deployment, action = 'start') {
   const env = { ...process.env, AGASTYA_WORKSPACE_DIR: ws, AGASTYA_NO_WORKSPACE_LOCK: '1' };
@@ -218,7 +218,7 @@ test('a default password is never accepted as the new password; the normal polic
   }
   const lower = await c.manager.post('/api/auth/change-password', { currentPassword: 'Manager@123', newPassword: 'manager@123' });
   assert.equal(lower.status, 400, 'case does not matter');
-  const short = await c.manager.post('/api/auth/change-password', { currentPassword: 'Manager@123', newPassword: 'Short@1234' });
+  const short = await c.manager.post('/api/auth/change-password', { currentPassword: 'Manager@123', newPassword: 'Ab1@x' });
   assert.equal(short.status, 400, 'the normal policy (minimum length) applies');
   assert.match(short.json.error, /at least/);
   assert.equal((await c.manager.get('/api/projects')).status, 403, 'still behind the gate');

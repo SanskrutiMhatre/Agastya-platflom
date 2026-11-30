@@ -114,9 +114,12 @@ test('sessions: a new sign-in displaces the other (single session); with the pol
 test('password policy: the accept/refuse table', () => {
   const ctx = { min: 15, context: ['asha.rao', 'Asha Rao'] };
   const table = [
-    ['', false], ['short-pass-12', false], ['x'.repeat(129), false], ['password123', false, { min: 8 }], ['Password123', false, { min: 8 }],
+    ['', false], ['short-pass-12', false], [`a1!${'x'.repeat(126)}`, false], ['password123', false, { min: 8 }], ['Password@123', false, { min: 8 }],
     ['asha.rao-2026-!!', false], ['AshaRao!!2026###', false], ['agastya-123456789', false], ['Publisher-2026-2026!', false],
-    ['blue harbour lantern 7', true], ['correct horse battery staple', true], ['x'.repeat(128), true],
+    // owner decision 2026-11-30: 6 characters or more, with a letter, a number and a symbol
+    ['ab1!', false, { min: 6 }], ['ab12!x', true, { min: 6 }], ['abcdef1', false, { min: 6 }], ['abcdef!', false, { min: 6 }], ['123456!', false, { min: 6 }],
+    ['abc 123', false, { min: 6 }], ['correct horse battery staple', false],
+    ['blue harbour lantern 7!', true], [`a1!${'x'.repeat(125)}`, true],
   ];
   for (const [pw, ok, opts] of table) assert.equal(policy.validatePassword(pw, opts || ctx).ok, ok, JSON.stringify(pw));
   assert.equal(policy.validatePassword(12345678).ok, false, 'not a string');
@@ -127,7 +130,7 @@ test('usernames, names and temporary passwords', () => {
   for (const bad of ['ab', '-asha', 'asha rao', 'a'.repeat(33), 'admin', 'root', 'api']) assert.equal(policy.validateUsername(bad).ok, false, bad);
   assert.equal(policy.validateUsername('admin', { allowReserved: true }).ok, true, 'only bootstrap may take a reserved name');
   assert.equal(policy.validateFullName('  Asha   Rao ').fullName, 'Asha Rao'); assert.equal(policy.validateFullName('').ok, false);
-  assert.match(policy.tempPasswordFor('Asha'), /^asha-[a-hjkmnp-z2-9]{8}$/);
+  assert.equal(policy.tempPasswordFor('Asha', new Date(2026, 5, 1)), 'asha@2026');                // owner decision 2026-11-30: username@year
   assert.equal(policy.suggestUsername('Asha Rao', (u) => u === 'asha'), 'asha.r');
 });
 

@@ -24,7 +24,7 @@ import { validateSource } from './validate';
 export interface ImportResult { hash: string; report: JssReport; import: ImportReport }
 
 /** The package read, its front matter set aside and the rest mapped to the canonical document: the part of an import that does not depend on where the result goes. */
-export async function loadAndMap(pkg: RwiPackage, chapterTitles: string[], maxDepth: number, findings: Findings): Promise<{ modules: SourceModule[]; pub: SourcePublication; body: SourceModule[]; frontMatter: Array<{ m: SourceModule; page: string }>; mapped: MapResult }> {
+export async function loadAndMap(pkg: RwiPackage, chapterPlan: string[] | ((pub: SourcePublication) => string[]), maxDepth: number, findings: Findings): Promise<{ modules: SourceModule[]; pub: SourcePublication; body: SourceModule[]; frontMatter: Array<{ m: SourceModule; page: string }>; mapped: MapResult }> {
   // parse: a file that cannot be read is reported and left out, not fatal
   const modules: SourceModule[] = [];
   for (const f of pkg.modules) {
@@ -49,6 +49,7 @@ export async function loadAndMap(pkg: RwiPackage, chapterTitles: string[], maxDe
     return true;
   });
   if (frontMatter.length) findings.add('info', 'front-matter-skipped', `${frontMatter.length} front-matter page${frontMatter.length === 1 ? '' : 's'} of the package (${frontMatter.slice(0, 4).map((f) => f.m.infoName || f.m.techName || f.m.file).join(', ')}${frontMatter.length > 4 ? ', ...' : ''}) ${frontMatter.length === 1 ? 'was' : 'were'} not imported as sections: the handbook's cover and front pages are made from its Settings. ${frontMatter.length === 1 ? 'It is' : 'They are'} kept with the project's package record.`);
+  const chapterTitles = typeof chapterPlan === 'function' ? chapterPlan(pub) : chapterPlan;
   const mapped = mapPackage(pkg, body, pub, chapterTitles, findings, maxDepth);
   return { modules, pub, body, frontMatter, mapped };
 }
@@ -57,14 +58,19 @@ export async function importRwiProject(projectId: string, zipFile: string): Prom
   if (!isJssAuthored(projectId)) throw bad('Importing a project is available in a JSS document project.', 'IMPORT_TYPE');
   const type = jssTypeOfProject(projectId);
   if (!type?.ready || !type.chapters) throw bad('Importing a project is not available for this kind of document yet.', 'IMPORT_TYPE');
-  const chapterTitles = type.chapters.map((c) => c.title);
+  const planned = type.chapters.map((c) => c.title);
+  // a blank type has no chapter plan of its own: the package's top-level contents entries become its chapters
+  const chapterPlan = type.blank ? (pub: SourcePublication): string[] => {
+    const own = pub.entries.map((e) => e.title).filter((t): t is string => !!t);
+    return own.length ? own : planned;
+  } : planned;
 
   let pkg;
   try { pkg = await readPackage(zipFile); }
   catch (e) { if (e instanceof RwiPackageError) throw bad(e.message, e.code); throw e; }
   const findings = new Findings();
   try {
-    const { modules, pub, body, frontMatter, mapped } = await loadAndMap(pkg, chapterTitles, type.maxDepth, findings);
+    const { modules, pub, body, frontMatter, mapped } = await loadAndMap(pkg, chapterPlan, type.maxDepth, findings);
 
     // the project's own identity is kept; only the body is replaced
     const current = authoredMeta(readSource(projectId).xml);

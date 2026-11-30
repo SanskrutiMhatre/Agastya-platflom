@@ -112,7 +112,7 @@ function Setup() {
       }) : Promise.resolve())}>
         <Field label="Full name"><input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} name="fullName" /></Field>
         <Field label="Username" hint="3–32 characters: lowercase letters, digits, dot, dash, underscore."><input className="input" value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" name="username" /></Field>
-        <Field label="Password" hint="At least 15 characters (a few words make a good one), and not a common password or your name."><PasswordInput value={p} onChange={(e) => setP(e.target.value)} autoComplete="new-password" name="password" /></Field>
+        <Field label="Password" hint="At least 6 characters, with a letter, a number and a symbol; not a common password or your name."><PasswordInput value={p} onChange={(e) => setP(e.target.value)} autoComplete="new-password" name="password" /></Field>
         <Field label="Repeat password" error={rep.error}><PasswordInput id={rep.id} value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" name="password2" /></Field>
       </Form>
     </Frame>
@@ -161,7 +161,7 @@ function ForcedChange() {
         await load();
       }) : Promise.resolve())}>
         <Field label={isDefault ? 'Default password' : 'Temporary password'}><PasswordInput autoFocus value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" name="currentPassword" /></Field>
-        <Field label="New password" hint={isDefault ? 'At least 15 characters (a few words make a good one); not a default or common password, nor your name.' : undefined}>
+        <Field label="New password" hint={isDefault ? 'At least 6 characters, with a letter, a number and a symbol; not a default or common password, nor your name.' : undefined}>
           <PasswordInput value={p} onChange={(e) => setP(e.target.value)} autoComplete="new-password" name="newPassword" /></Field>
         <Field label="Repeat password" error={rep.error}><PasswordInput id={rep.id} value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" name="newPassword2" /></Field>
       </Form>

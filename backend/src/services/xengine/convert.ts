@@ -233,7 +233,9 @@ async function toJss(user: User, hub: Hub, name: string, opts: TargetOpts): Prom
       const imp = out.import; for (const f of imp.findings) hub.findings.add(f.severity, f.code, f.message, f.where, f.detail);
       return { ok: true, from: hub.from, to: 'jss', project: card, findings: hub.findings.list, counts: { chapters: imp.counts.chapters, sections: imp.counts.sections, pictures: imp.counts.pictures }, identity: identitySummary(id) };
     }
-    const titles = type.chapters.map((c) => c.title);
+    // a blank type has no chapter plan of its own: the source's chapters are kept
+    const own = type.blank && hub.doc!.chapters.length ? hub.doc!.chapters : type.chapters;
+    const titles = own.map((c) => c.title);
     const chapters = intoStencil(hub.doc!, hub.appendices, titles, type.maxDepth, hub.findings);
     const current = authoredMeta(readJss(id).xml);
     const meta: Record<string, string> = { ...current };

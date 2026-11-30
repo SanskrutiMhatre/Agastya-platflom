@@ -48,7 +48,7 @@ export function registerJssRoutes(app: Express): void {
     res.json({
       docType: type?.id ?? null, label: type?.label ?? null, bodyKind: type?.bodyKind ?? null, stencil: type?.stencil ?? null,
       chapters: (type?.chapters ?? []).map((c) => c.title), maxDepth: type?.maxDepth ?? 5,
-      domain: type?.domain ?? null, chapterRule: type?.chapterRule ?? 'fixed', sectionsFixed: !!type?.sectionsFixed, bodyPage: type?.bodyPage ?? null, tableTemplates: tableTemplatesOf(type),
+      domain: type?.domain ?? null, chapterRule: type?.chapterRule ?? 'fixed', sectionsFixed: !!type?.sectionsFixed, blank: !!type?.blank, bodyPage: type?.bodyPage ?? null, tableTemplates: tableTemplatesOf(type),
       chapterStarter: type?.chapterRule === 'free' ? (type.chapters?.[0] ?? null) : null,
       xml, hash, report: await validateJss(req.project.id, xml, { reuse: true }),   // WP-17 (PERF-011): the kept report when nothing it depends on changed
     });

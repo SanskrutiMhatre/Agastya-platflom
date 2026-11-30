@@ -396,6 +396,18 @@
   <!-- ==================================================================== -->
   <!--                    MARKER GENERATION TEMPLATES                        -->
   <!-- ==================================================================== -->
+  <!-- 1: the footer writes the data module code as <responsible partner company's enterprise code>-<code> (DME). -->
+  <xsl:param name="dme.enterprise.code">0</xsl:param>
+
+  <!-- DME: "<enterprise code>-" in front of the footer's module code; nothing when the module states no code. -->
+  <xsl:template name="dme-prefix">
+    <xsl:param name="code"/>
+    <xsl:if test="normalize-space($code) != ''">
+      <xsl:value-of select="normalize-space($code)"/>
+      <xsl:text>-</xsl:text>
+    </xsl:if>
+  </xsl:template>
+
   <xsl:template name="generate-markers">
     <!--
       info: the information code of a page the BUILD generates (contents 009, list of illustrations 00A, abbreviations 005).
@@ -466,9 +478,20 @@
       <xsl:choose>
         <xsl:when test="$layout.profile = 'xignal' and $info != '' and not(identAndStatusSection/dmAddress)">
           <xsl:variable name="sdc" select="substring(concat($all.dmodules[1]/identAndStatusSection/dmAddress/dmIdent/dmCode/@systemDiffCode, 'A'), 1, 1)"/>
+          <xsl:if test="$dme.enterprise.code = '1'">
+            <xsl:call-template name="dme-prefix">
+              <xsl:with-param name="code" select="/pm/identAndStatusSection/pmStatus/responsiblePartnerCompany/@enterpriseCode"/>
+            </xsl:call-template>
+          </xsl:if>
           <xsl:value-of select="concat(/pm/identAndStatusSection/pmAddress/pmIdent/pmCode/@modelIdentCode, '-', $sdc, '-00-00-00-00A-', $info, 'A-D')"/>
         </xsl:when>
         <xsl:otherwise>
+          <!-- a module with an identExtension already writes its producer's code in front -->
+          <xsl:if test="$dme.enterprise.code = '1' and identAndStatusSection/dmAddress and not(identAndStatusSection/dmAddress/dmIdent/identExtension)">
+            <xsl:call-template name="dme-prefix">
+              <xsl:with-param name="code" select="identAndStatusSection/dmStatus/responsiblePartnerCompany/@enterpriseCode"/>
+            </xsl:call-template>
+          </xsl:if>
           <xsl:apply-templates select="identAndStatusSection/dmAddress/dmIdent/identExtension"/>
           <xsl:apply-templates select="identAndStatusSection/dmAddress/dmIdent/dmCode"/>
         </xsl:otherwise>

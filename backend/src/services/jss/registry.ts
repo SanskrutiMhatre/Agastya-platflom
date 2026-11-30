@@ -57,7 +57,7 @@ export interface JssDocType {
   domain: JssDomain;
   /** The name the stencil's cover gives the publication. */
   label: string;
-  /** The stencil file this type was read from. */
+  /** The stencil file this type was read from; empty for a blank type, which has none. */
   stencil: string;
   /** `derived`: the stencil set has no file for this document; its body is built on the shared frame and the nearest stencil's tables (see `derivedFrom`). */
   source?: TypeSource;
@@ -75,6 +75,11 @@ export interface JssDocType {
   chapterRule?: 'fixed' | 'free';
   /** True when the stencil also fixes the sections under each chapter (Complete Equipment Schedule): they must be present, in this order. */
   sectionsFixed?: boolean;
+  /**
+   * No stencil and no predefined layout (owner's request, 2026-11-30): a new document is one empty chapter that the author renames and fills, mostly with tables.
+   * Nothing about its body is checked against a stencil, and an import keeps the source's own chapters.
+   */
+  blank?: boolean;
   /** The page the stencil sets the body on when it is not the portrait A4 of the chapter manuals: written on each chapter as its orientation. */
   bodyPage?: PageOrientation;
   /** The table every table of the document follows (parts list, MRLS, SMT / STE): the pipeline checks the number of columns and the head. */
@@ -284,13 +289,6 @@ const ISPL_CHAPTERS: OutlineNode[] = [
   { title: 'Miscellaneous Items', children: [sec('Assembly-3', [partsTable('Parts List of Assembly-3')], undefined, 'landscape')] },
 ];
 
-// Technical Manual Part I Volume 2 - Drawings: the stencil set has no file for it. Its body is chapter 4 of TM_PI ("Drawings / Documents": one list of drawings and documents per
-// subsystem family) with the landscape drawing pages of Vol_2_Illustrations: per family, the list, then a landscape section to hold each drawing.
-const TM_PI_VOL2_CHAPTERS: OutlineNode[] = FAMILY_TITLES.map((t, i) => ({ title: t, children: [
-  sec('List of Drawings', [tbl(`List of ${t} Drawings`, ['Sl. No.', 'Description', 'Drawing / Document No.', 'No. of Sheets / Pages', 'Revision'], 3, '6* 30* 30* 18* 16*')]),
-  sec(`Drawing-${i + 1}`, undefined, undefined, 'landscape'),
-] }));
-
 // User Handbook, variant 2 (UHB2.docx): the seven chapters of the UHB, with the chapter 1 sections of this variant
 const UHB2_CHAPTERS: OutlineNode[] = [
   { title: 'Leading Particulars and General Data', children: [
@@ -332,32 +330,6 @@ const UHB2_CHAPTERS: OutlineNode[] = [
   ] },
 ];
 
-// The three schedules the stencil set does not contain a file for (Complete Equipment Schedule, Field Inspection Standard, Base Inspection Standard). They are built on the shared
-// frame and on the body of the nearest stencils (PRS and TOTE_and_CS: one chapter of fixed headings holding captioned tables), so they print, validate and export like the rest.
-// When the owner supplies their stencils the outlines below are replaced by the stencil's own headings.
-const CES_CHAPTERS: OutlineNode[] = [
-  { title: 'Complete Equipment Schedule', children: [
-    sec('General'),
-    sec('Schedule of Equipment', undefined, [
-      sec('Main Equipment', [tbl('Main Equipment', ['Sl. No.', 'Nomenclature', 'Part No. / Cat No.', 'Qty', 'UOM', 'Remarks'], 4, '8* 30* 22* 8* 8* 24*')]),
-      sec('Accessories and Attachments', [tbl('Accessories and Attachments', ['Sl. No.', 'Nomenclature', 'Part No. / Cat No.', 'Qty', 'UOM', 'Remarks'], 4, '8* 30* 22* 8* 8* 24*')]),
-      sec('Tools and Test Equipment', [tbl('Tools and Test Equipment', ['Sl. No.', 'Nomenclature', 'Part No. / Cat No.', 'Qty', 'UOM', 'Remarks'], 4, '8* 30* 22* 8* 8* 24*')]),
-      sec('Spares and Consumables', [tbl('Spares and Consumables', ['Sl. No.', 'Nomenclature', 'Part No. / Cat No.', 'Qty', 'UOM', 'Remarks'], 4, '8* 30* 22* 8* 8* 24*')]),
-      sec('Publications and Documents', [tbl('Publications and Documents', ['Sl. No.', 'Title', 'Code No.', 'Qty', 'Remarks'], 3, '8* 42* 24* 8* 18*')]),
-    ]),
-  ] },
-];
-const inspection = (level: 'Field' | 'Base'): OutlineNode[] => [
-  { title: 'Introduction', children: [sec('Scope'), sec('Applicability'), sec(`${level} Inspection Levels`), sec('Safety Precautions')] },
-  { title: `${level} Inspection Standards`, children: [
-    sec('Inspection Procedure'),
-    sec('Inspection Schedule', [tbl(`${level} Inspection Schedule`, ['Sl. No.', 'Subsystem / Unit', 'Inspection Check', 'Standard', 'Limits / Tolerance', 'Remarks'], 5, '8* 20* 26* 16* 16* 14*')]),
-    sec('Special Tools and Test Equipment', [tbl('Special Tools and Test Equipment', ['Sl. No.', 'Nomenclature', 'Part No. / Cat No.', 'Qty', 'Remarks'], 3, '8* 40* 24* 8* 20*')]),
-  ] },
-  { title: 'Acceptance and Rejection Criteria', children: [sec('Acceptance Criteria'), sec('Rejection Criteria'), sec('Records and Reports')] },
-];
-
-
 // Front-matter wording per stencil (read from each Word file): the Foreword's postal address and the legends under the notice symbols.
 const addr = (house: string, and: boolean): string[] => [`Head, Documentation ${and ? 'and' : '&'} Training,`, `L&T Defence, Larsen ${and ? 'and' : '&'} Toubro.`, `${house}, Gate No. 1,`, 'Saki Vihar Road, Powai.', 'Mumbai - 400 072.'];
 const LEGENDS_DENOTE = { note: 'Denote additional information.', warning: 'Denote possibility of danger to personnel due to improper use of equipment.', caution: 'Denote possibility of damage to equipment.' };
@@ -369,8 +341,13 @@ const UHB_LIKE: string[] = ['cautionsNotes'];                     // the front p
 const TM_LIKE: string[] = ['systemNamePage'];
 const std = { bodyKind: 'chapter-manual' as BodyKind, ready: true, coverInbr: false };
 
-const derivedDrawings = 'The stencil set has no file for the drawings volume: built on the shared frame, the drawings list of TM_PI (chapter 4) and the landscape pages of Vol_2_Illustrations. Replace the outline when the stencil is supplied.';
-const derived = 'Built on the shared frame and the body of the nearest stencils (PRS, TOTE_and_CS): the stencil set has no file for it. Replace the outline when the stencil is supplied.';
+// TM Part I Volume 2 (Drawings), Complete Equipment Schedule, Field Inspection Standard and Base Inspection Standard are "Draft Outline" manuals: the stencil set
+// has no file for them and they usually hold only tables. The owner asked for them to be blank (2026-11-30): the shared frame, then one empty chapter.
+const BLANK_CHAPTERS: OutlineNode[] = [{ title: 'New chapter' }];
+const blank = {
+  ...std, stencil: '', source: 'derived' as const, derivedFrom: 'No stencil: the manual starts blank, with one empty chapter. Add your own chapters and tables.',
+  blank: true, chapters: BLANK_CHAPTERS, chapterRule: 'free' as const, chapterDivider: false, captionTables: false, maxDepth: 6, omitPages: UHB_LIKE,
+};
 
 const LAND_TYPES: Array<Omit<JssDocType, 'domain'>> = [
   { id: 'uhb', label: 'User Handbook', stencil: 'UHB.docx', bodyKind: 'chapter-manual', ready: true, chapters: UHB_CHAPTERS, maxDepth: 6, defaultBookName: 'User Handbook', coverInbr: false, coverTitle: ['USER HANDBOOK'], omitPages: ['cautionsNotes'] },
@@ -378,7 +355,7 @@ const LAND_TYPES: Array<Omit<JssDocType, 'domain'>> = [
   { id: 'orm', label: 'Technical Manual - Part III Overhaul and Reconditioning', stencil: 'ORM.docx', bodyKind: 'chapter-manual', ready: true, chapters: ORM_CHAPTERS, maxDepth: 6, defaultBookName: 'Technical Manual Part III Overhaul and Reconditioning', coverInbr: false, coverTitle: ['TECHNICAL MANUAL', 'PART III OVERHAUL AND RECONDITIONING'], omitPages: ['systemNamePage'], frontMatter: { foreword: { postalAddress: ['Head, Documentation & Training,', 'L&T Defence, Larsen & Toubro.', 'Defence Engineering Block, Gate No. 1,', 'Saki Vihar Road, Powai.', 'Mumbai - 400 072.'] }, noticeLegends: { note: 'Denote additional information.', warning: 'Denote possibility of danger to personnel due to improper use of equipment.', caution: 'Denote possibility of damage to equipment.' } } },
   { id: 'uhb2', label: 'User Handbook (variant 2)', stencil: 'UHB2.docx', ...std, bodyKind: 'chapter-manual', chapters: UHB2_CHAPTERS, maxDepth: 6, defaultBookName: 'User Handbook', coverInbr: true, coverTitle: ['USER HANDBOOK'], omitPages: UHB_LIKE, frontMatter: FRONT_UHB2 },
   { id: 'tm-pi', label: 'Technical Manual - Part I Volume 1 Technical Information', stencil: 'TM_PI.docx', ...std, chapters: TM_PI_CHAPTERS, maxDepth: 6, defaultBookName: 'Technical Manual Part I Volume 1 Technical Information', coverTitle: ['TECHNICAL MANUAL', 'PART I VOLUME 1 TECHNICAL INFORMATION'], omitPages: UHB_LIKE },
-  { id: 'tm-pi-vol-2', label: 'Technical Manual - Part I Volume 2 Drawings', stencil: 'TM_PI.docx', source: 'derived', derivedFrom: derivedDrawings, ...std, bodyKind: 'illustrations', chapters: TM_PI_VOL2_CHAPTERS, maxDepth: 3, defaultBookName: 'Technical Manual Part I Volume 2 Drawings', coverTitle: ['TECHNICAL MANUAL', 'PART I VOLUME 2 DRAWINGS'], omitPages: UHB_LIKE },
+  { ...blank, id: 'tm-pi-vol-2', label: 'Technical Manual - Part I Volume 2 Drawings', defaultBookName: 'Technical Manual Part I Volume 2 Drawings', coverTitle: ['TECHNICAL MANUAL', 'PART I VOLUME 2 DRAWINGS'] },
   { id: 'ds', label: 'Design Specification', stencil: 'DS.docx', ...std, chapters: DS_CHAPTERS, maxDepth: 6, defaultBookName: 'Design Specification', coverTitle: ['DESIGN SPECIFICATION'], omitPages: UHB_LIKE },
   { id: 'tote-cs', label: 'Table of Tools and Equipment and Carried Spares', stencil: 'TOTE_and_CS.docx', ...std, chapters: TOTE_CHAPTERS, maxDepth: 6, defaultBookName: 'Table of Tools and Equipment and Carried Spares', coverTitle: ['TABLE OF TOOLS AND EQUIPMENT AND CARRIED SPARES'], omitPages: UHB_LIKE, frontMatter: FRONT_TOTE },
   { id: 'prs', label: 'Permissive Repair Schedule', stencil: 'PRS.docx', ...std, chapters: PRS_CHAPTERS, maxDepth: 6, defaultBookName: 'Permissive Repair Schedule', coverTitle: ['PERMISSIVE REPAIR SCHEDULE'], omitPages: UHB_LIKE },
@@ -388,9 +365,9 @@ const LAND_TYPES: Array<Omit<JssDocType, 'domain'>> = [
   { id: 'vol-2-illustrations', label: 'Technical Manual - Part IV Volume 2 Illustrations', stencil: 'Vol_2_Illustrations.docx', ...std, bodyKind: 'illustrations', chapters: VOL2_CHAPTERS, maxDepth: 2, defaultBookName: 'Technical Manual Part IV Volume 2 Illustrations', coverTitle: ['TECHNICAL MANUAL', 'PART IV VOLUME 2 ILLUSTRATIONS'], omitPages: TM_LIKE, frontMatter: FRONT_MM },
   { id: 'ispl', label: 'Illustrative Spares Part List (ISPL)', stencil: 'ISPL.docx', ...std, bodyKind: 'parts-list', chapters: ISPL_CHAPTERS, maxDepth: 3, defaultBookName: 'Illustrative Spares Part List (ISPL)', coverTitle: ['ILLUSTRATIVE SPARES PART LIST (ISPL)'], omitPages: UHB_LIKE, frontMatter: FRONT_AND_G },
   { id: 'ispl-wrt-jss', label: 'Illustrative Spares Part List (ISPL), JSS cross-referenced', stencil: 'ISPL_wrt_JSS.docx', ...std, bodyKind: 'parts-list', chapters: ISPL_CHAPTERS, maxDepth: 3, defaultBookName: 'Illustrative Spares Part List (ISPL)', coverTitle: ['ILLUSTRATIVE SPARES PART LIST (ISPL)'], omitPages: UHB_LIKE, frontMatter: FRONT_AND_G },
-  { id: 'ces', label: 'Complete Equipment Schedule', stencil: 'TOTE_and_CS.docx', source: 'derived', derivedFrom: derived, ...std, chapters: CES_CHAPTERS, maxDepth: 4, defaultBookName: 'Complete Equipment Schedule', coverTitle: ['COMPLETE EQUIPMENT SCHEDULE'], omitPages: UHB_LIKE, frontMatter: FRONT_TOTE },
-  { id: 'fis', label: 'Field Inspection Standard', stencil: 'PRS.docx', source: 'derived', derivedFrom: derived, ...std, chapters: inspection('Field'), maxDepth: 4, defaultBookName: 'Field Inspection Standard', coverTitle: ['FIELD INSPECTION STANDARD'], omitPages: UHB_LIKE },
-  { id: 'bis', label: 'Base Inspection Standard', stencil: 'PRS.docx', source: 'derived', derivedFrom: derived, ...std, chapters: inspection('Base'), maxDepth: 4, defaultBookName: 'Base Inspection Standard', coverTitle: ['BASE INSPECTION STANDARD'], omitPages: UHB_LIKE },
+  { ...blank, id: 'ces', label: 'Complete Equipment Schedule', defaultBookName: 'Complete Equipment Schedule', coverTitle: ['COMPLETE EQUIPMENT SCHEDULE'] },
+  { ...blank, id: 'fis', label: 'Field Inspection Standard', defaultBookName: 'Field Inspection Standard', coverTitle: ['FIELD INSPECTION STANDARD'] },
+  { ...blank, id: 'bis', label: 'Base Inspection Standard', defaultBookName: 'Base Inspection Standard', coverTitle: ['BASE INSPECTION STANDARD'] },
 ];
 
 /** Every JSS document type: the Land stencils (JSS-0251) then the Naval ones. The wizard's catalogue (services/formats) is built from this list, so it cannot offer what the engine lacks. */

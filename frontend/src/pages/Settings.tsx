@@ -58,7 +58,7 @@ function Account() {
           <div className="card-head"><h3 id="acct-pw"><Icon name="key" />Change password</h3></div>
           <form className="card-body stack adm-gap" onSubmit={(e) => { e.preventDefault(); void change(); }}>
             <Field label="Current password"><PasswordInput value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" /></Field>
-            <Field label="New password" hint="At least 15 characters (a few words make a good one), and not a common password or your name."><PasswordInput value={p} onChange={(e) => setP(e.target.value)} autoComplete="new-password" /></Field>
+            <Field label="New password" hint="At least 6 characters, with a letter, a number and a symbol; not a common password or your name."><PasswordInput value={p} onChange={(e) => setP(e.target.value)} autoComplete="new-password" /></Field>
             <Field label="Repeat new password" error={mismatch && p !== p2 ? 'The new passwords do not match.' : undefined}><PasswordInput id={repeatId} value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" /></Field>
             {err ? <Callout tone="danger">{err}</Callout> : null}
             <div className="row end"><button className="btn primary" disabled={busy || !cur || !p}>Change password</button></div>

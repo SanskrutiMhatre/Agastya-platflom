@@ -35,6 +35,12 @@ export const pmcApi = {
     const fd = new FormData(); fd.append('file', file);
     return request<{ counts: PmcModel['counts']; warnings: string[]; backup: string; missingModules: string[] }>('POST', `/api/projects/${encodeURIComponent(projectId)}/pmc/import`, fd);
   },
+  /** Add another publication into this one, as a chapter: another project's (its id) or a PMC file. `baseHash` as for `save`. */
+  include: (projectId: string, source: string | File, baseHash = 'new') => {
+    const fd = new FormData(); fd.append('baseHash', baseHash);
+    if (typeof source === 'string') fd.append('projectId', source); else fd.append('file', source);
+    return request<{ title: string; references: number; modulesCopied: string[]; graphicsCopied: string[]; notes: string[]; missingModules: string[]; hash: string }>('POST', `/api/projects/${encodeURIComponent(projectId)}/pmc/include`, fd);
+  },
 };
 
 /** Turn a module into a dmRef entry, carrying its identity across intact. */

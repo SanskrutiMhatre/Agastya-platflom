@@ -5,6 +5,22 @@ three Word files in `manual format/JSG_FORMAT/` (see `JSG_STENCIL_ANALYSIS.md`).
 the Word XML (page setup, styles, numbering, run properties, drawing sizes, table grids) and is marked *declared* below; every choice the Word files do not settle is marked *assumed* and
 listed in section 5.
 
+## 0. User Handbook layout since 2026-11-30 (replaces the Word-stencil layout described below)
+
+The owner supplied a new handbook and spare parts list as PDFs (`manual format/JSG_FORMAT/DT0311_U0110_IFBF_R0.pdf`, `..._U0500_...`). The User Handbook engine
+now follows `U0110`; where section 3, 5 or "Measured against the stencil" below disagree with this section, this section is current.
+
+* Single-sided: no "intentionally left blank" pages, every part starts on the next page; A4 with 20 mm both sides; the page number is printed over the foot's RESTRICTED.
+* Cover order NSN, A/T or S/O No., DATED; "EQUIPMENT LIFE" bold with its text hanging.
+* Front-matter titles bold blue 18 pt. WARNING is a red title and a red box. Demolition is black text; a centred paragraph is a blue sub-heading.
+* First aid: exactly one line prints as one plain page; none or several print the two standard pages.
+* Preface, Do's, Don'ts and Important Points are numbered "1."; system photos get a title page "<project name> / IN / ACTION".
+* Contents: blue CHAPTER and SECTION lines with dot leaders and the first-level clauses under them (appendices are not listed one by one).
+* Notes, warnings and cautions in the text are a coloured band (blue, red, amber) with a closing rule.
+* The document format (schema) is unchanged. The ISPL engine is unchanged: its output already followed `U0500` on a visual comparison of the sample data.
+* Not matched: the icon in the note band; the sample's hand-set breaks and its inconsistent "APPX" / "APPENDIX" wording (the engine prints APPENDIX); the editor
+  sheet still shows the old typography. No Times New Roman file is bundled, as before.
+
 ## 1. Where it lives
 
 | Part | Files |

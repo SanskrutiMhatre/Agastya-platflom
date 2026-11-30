@@ -36,51 +36,41 @@
 
   <xsl:template name="layout-master-set">
     <fo:layout-master-set>
-      <!-- portrait, mirrored margins: recto has the binding on the left -->
+      <!-- the User Handbook (sample DT0311_U0110): single-sided A4, 20 mm both sides, no blank versos. The head's word is 11 mm from the top, the page number over the foot's
+           word 10 mm from the bottom. The cover is the same page without a number. -->
+      <fo:simple-page-master master-name="u-cover" page-width="{$page.w}" page-height="{$page.h}" margin="0">
+        <fo:region-body margin-top="20mm" margin-bottom="20mm" margin-left="20mm" margin-right="20mm"/>
+        <fo:region-before extent="20mm" margin-left="20mm" margin-right="20mm" display-align="before"/>
+        <fo:region-after extent="20mm" margin-left="20mm" margin-right="20mm" display-align="after"/>
+      </fo:simple-page-master>
+      <fo:simple-page-master master-name="u-page" page-width="{$page.w}" page-height="{$page.h}" margin="0">
+        <fo:region-body margin-top="20mm" margin-bottom="23mm" margin-left="20mm" margin-right="20mm"/>
+        <fo:region-before extent="20mm" margin-left="20mm" margin-right="20mm" display-align="before"/>
+        <fo:region-after extent="23mm" margin-left="20mm" margin-right="20mm" display-align="after"/>
+      </fo:simple-page-master>
+      <!-- landscape A4 (296.9 x 210) and A3 (419.9 x 297) -->
+      <fo:simple-page-master master-name="u-landscape" page-width="296.9mm" page-height="210mm" margin="0">
+        <fo:region-body margin-top="20mm" margin-bottom="23mm" margin-left="20mm" margin-right="20mm"/>
+        <fo:region-before extent="20mm" margin-left="20mm" margin-right="20mm" display-align="before"/>
+        <fo:region-after extent="23mm" margin-left="20mm" margin-right="20mm" display-align="after"/>
+      </fo:simple-page-master>
+      <fo:simple-page-master master-name="u-a3" page-width="419.9mm" page-height="297mm" margin="0">
+        <fo:region-body margin-top="20mm" margin-bottom="23mm" margin-left="20mm" margin-right="20mm"/>
+        <fo:region-before extent="20mm" margin-left="20mm" margin-right="20mm" display-align="before"/>
+        <fo:region-after extent="23mm" margin-left="20mm" margin-right="20mm" display-align="after"/>
+      </fo:simple-page-master>
+
+      <!-- the Illustrated Spare Parts List's portrait pages -->
       <fo:simple-page-master master-name="p-odd" page-width="{$page.w}" page-height="{$page.h}" margin="0">
         <fo:region-body margin-top="{$m.top}" margin-bottom="{$m.bottom}" margin-left="{$m.inner}" margin-right="{$m.outer}"/>
         <fo:region-before extent="{$m.top}" margin-left="{$m.inner}" margin-right="{$m.outer}" display-align="before"/>
         <fo:region-after extent="{$m.bottom}" margin-left="{$m.inner}" margin-right="{$m.outer}" display-align="after"/>
-      </fo:simple-page-master>
-      <fo:simple-page-master master-name="p-even" page-width="{$page.w}" page-height="{$page.h}" margin="0">
-        <fo:region-body margin-top="{$m.top}" margin-bottom="{$m.bottom}" margin-left="{$m.outer}" margin-right="{$m.inner}"/>
-        <fo:region-before extent="{$m.top}" margin-left="{$m.outer}" margin-right="{$m.inner}" display-align="before"/>
-        <fo:region-after extent="{$m.bottom}" margin-left="{$m.outer}" margin-right="{$m.inner}" display-align="after"/>
       </fo:simple-page-master>
       <!-- a page that exists only to put the next part on a right-hand page: the head, then the sentence -->
       <fo:simple-page-master master-name="p-blank-odd" page-width="{$page.w}" page-height="{$page.h}" margin="0">
         <fo:region-body margin-top="{$m.top}" margin-bottom="{$m.bottom}" margin-left="{$m.inner}" margin-right="{$m.outer}"/>
         <fo:region-before region-name="blank-head" extent="40mm" margin-left="{$m.inner}" margin-right="{$m.outer}" display-align="before"/>
         <fo:region-after extent="{$m.bottom}" margin-left="{$m.inner}" margin-right="{$m.outer}" display-align="after"/>
-      </fo:simple-page-master>
-      <fo:simple-page-master master-name="p-blank-even" page-width="{$page.w}" page-height="{$page.h}" margin="0">
-        <fo:region-body margin-top="{$m.top}" margin-bottom="{$m.bottom}" margin-left="{$m.outer}" margin-right="{$m.inner}"/>
-        <fo:region-before region-name="blank-head" extent="40mm" margin-left="{$m.outer}" margin-right="{$m.inner}" display-align="before"/>
-        <fo:region-after extent="{$m.bottom}" margin-left="{$m.outer}" margin-right="{$m.inner}" display-align="after"/>
-      </fo:simple-page-master>
-      <!-- the cover: 25 mm both sides -->
-      <fo:simple-page-master master-name="cover" page-width="{$page.w}" page-height="{$page.h}" margin="0">
-        <fo:region-body margin-top="{$m.top}" margin-bottom="{$m.top}" margin-left="25mm" margin-right="25mm"/>
-        <fo:region-before extent="{$m.top}" margin-left="25mm" margin-right="25mm" display-align="before"/>
-        <fo:region-after extent="{$m.top}" margin-left="25mm" margin-right="25mm" display-align="after"/>
-      </fo:simple-page-master>
-      <!-- landscape A4 (296.9 x 210), margins 20 / 20 / 15 / 15 -->
-      <fo:simple-page-master master-name="l-page" page-width="296.9mm" page-height="210mm" margin="0">
-        <fo:region-body margin-top="20mm" margin-bottom="20mm" margin-left="15mm" margin-right="15mm"/>
-        <fo:region-before extent="20mm" margin-left="15mm" margin-right="15mm" display-align="before"/>
-        <fo:region-after extent="20mm" margin-left="15mm" margin-right="15mm" display-align="after"/>
-      </fo:simple-page-master>
-      <!-- a landscape page that exists only to put the next part on an odd page: the head (with its page number), then the sentence -->
-      <fo:simple-page-master master-name="l-blank" page-width="296.9mm" page-height="210mm" margin="0">
-        <fo:region-body margin-top="20mm" margin-bottom="20mm" margin-left="15mm" margin-right="15mm"/>
-        <fo:region-before region-name="blank-head" extent="60mm" margin-left="15mm" margin-right="15mm" display-align="before"/>
-        <fo:region-after extent="20mm" margin-left="15mm" margin-right="15mm" display-align="after"/>
-      </fo:simple-page-master>
-      <!-- landscape A3 (419.9 x 297) -->
-      <fo:simple-page-master master-name="a3-page" page-width="419.9mm" page-height="297mm" margin="0">
-        <fo:region-body margin-top="20mm" margin-bottom="20mm" margin-left="20mm" margin-right="20mm"/>
-        <fo:region-before extent="20mm" margin-left="20mm" margin-right="20mm" display-align="before"/>
-        <fo:region-after extent="20mm" margin-left="20mm" margin-right="20mm" display-align="after"/>
       </fo:simple-page-master>
 
       <!-- the Illustrated Spare Parts List: portrait pages are not mirrored (25 mm left, 15 mm right, 20 mm top, the head 10 mm from the top, the foot 10 mm from the bottom) -->
@@ -119,37 +109,12 @@
           <fo:conditional-page-master-reference master-reference="il-page"/>
         </fo:repeatable-page-master-alternatives>
       </fo:page-sequence-master>
-
-      <!-- the cover is page one; the page after it is a blank verso (so the next part starts on a right-hand page) -->
-      <fo:page-sequence-master master-name="cover-seq">
-        <fo:repeatable-page-master-alternatives>
-          <fo:conditional-page-master-reference master-reference="cover" page-position="first"/>
-          <fo:conditional-page-master-reference master-reference="p-blank-odd" odd-or-even="odd" blank-or-not-blank="blank"/>
-          <fo:conditional-page-master-reference master-reference="p-blank-even" odd-or-even="even" blank-or-not-blank="blank"/>
-          <fo:conditional-page-master-reference master-reference="p-odd" odd-or-even="odd"/>
-          <fo:conditional-page-master-reference master-reference="p-even" odd-or-even="even"/>
-        </fo:repeatable-page-master-alternatives>
-      </fo:page-sequence-master>
-      <fo:page-sequence-master master-name="landscape">
-        <fo:repeatable-page-master-alternatives>
-          <fo:conditional-page-master-reference master-reference="l-blank" blank-or-not-blank="blank"/>
-          <fo:conditional-page-master-reference master-reference="l-page"/>
-        </fo:repeatable-page-master-alternatives>
-      </fo:page-sequence-master>
-      <fo:page-sequence-master master-name="portrait">
-        <fo:repeatable-page-master-alternatives>
-          <fo:conditional-page-master-reference master-reference="p-blank-odd" odd-or-even="odd" blank-or-not-blank="blank"/>
-          <fo:conditional-page-master-reference master-reference="p-blank-even" odd-or-even="even" blank-or-not-blank="blank"/>
-          <fo:conditional-page-master-reference master-reference="p-odd" odd-or-even="odd"/>
-          <fo:conditional-page-master-reference master-reference="p-even" odd-or-even="even"/>
-        </fo:repeatable-page-master-alternatives>
-      </fo:page-sequence-master>
     </fo:layout-master-set>
   </xsl:template>
 
   <!-- ===== running head and foot ===================================================================================================================
-       The stencils (header / footer parts of JSG_UHB_Stencil, JSG_UHB_Format, JSG_ISPL_Format): the classification word in RED, 12 pt, underlined and centred, in the
-       head (10 mm from the top) and in the foot (10 mm from the bottom); under the foot's word the page number in brackets, 12 pt, black. The cover's pair is bold. -->
+       The classification word in RED, 12 pt, underlined and centred, in the head and in the foot. The User Handbook prints the page number in brackets OVER the foot's
+       word (sample DT0311_U0110); its cover has no number. The ISPL has its own pair (jsg-ispl.xsl). -->
   <xsl:template name="classification-word">
     <xsl:param name="bold" select="false()"/>
     <fo:inline font-size="12pt" color="{$color.red}" text-decoration="underline"><xsl:if test="$bold"><xsl:attribute name="font-weight">bold</xsl:attribute></xsl:if><xsl:value-of select="$classification"/></fo:inline>
@@ -157,24 +122,15 @@
 
   <xsl:template name="head-foot">
     <xsl:param name="page-numbers" select="true()"/>
-    <!-- only the portrait page-sequence-master has the blank-page master (and its "blank-head" region) -->
-    <xsl:param name="blank" select="false()"/>
-    <xsl:param name="bold" select="false()"/>
     <fo:static-content flow-name="xsl-region-before">
-      <fo:block font-size="12pt" text-align="center" padding-top="28.35pt"><xsl:call-template name="classification-word"><xsl:with-param name="bold" select="$bold"/></xsl:call-template></fo:block>
+      <fo:block font-size="12pt" text-align="center" padding-top="28.35pt"><xsl:call-template name="classification-word"/></fo:block>
     </fo:static-content>
-    <xsl:if test="$blank">
-      <fo:static-content flow-name="blank-head">
-        <fo:block font-size="12pt" text-align="center" padding-top="28.35pt"><xsl:call-template name="classification-word"><xsl:with-param name="bold" select="$bold"/></xsl:call-template></fo:block>
-        <fo:block text-align="center" font-size="12pt" line-height="18pt" space-before="10mm"><xsl:value-of select="$blank.text"/></fo:block>
-      </fo:static-content>
-    </xsl:if>
     <fo:static-content flow-name="xsl-region-after">
-      <fo:block font-size="12pt" text-align="center" padding-bottom="42.55pt">
-        <fo:block><xsl:call-template name="classification-word"><xsl:with-param name="bold" select="$bold"/></xsl:call-template></fo:block>
+      <fo:block font-size="12pt" text-align="center" padding-bottom="28.35pt" line-height="13.8pt">
         <xsl:if test="$page-numbers">
           <fo:block>(<fo:page-number/>)</fo:block>
         </xsl:if>
+        <fo:block><xsl:call-template name="classification-word"/></fo:block>
       </fo:block>
     </fo:static-content>
   </xsl:template>
@@ -280,11 +236,14 @@
     <fo:block font-weight="bold" text-align="center" space-before="6pt" space-after="6pt" start-indent="7.1pt" id="figc-{$n}">Figure <xsl:value-of select="$n"/>: <xsl:value-of select="@title"/></fo:block>
   </xsl:template>
 
-  <!-- ===== notices ===== -->
+  <!-- ===== notices: a coloured band with the word in white, the text under it, closed by a rule (sample DT0311_U0110) ===== -->
   <xsl:template match="note | warning | caution" mode="body">
-    <fo:block start-indent="22.7pt" space-before="6pt" space-after="6pt" border="0.75pt solid black" padding="4pt" keep-together.within-page="always">
-      <fo:block font-weight="bold"><xsl:value-of select="translate(local-name(), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')"/></fo:block>
-      <xsl:for-each select="para"><fo:block text-align="justify" line-height="15.9pt"><xsl:apply-templates mode="inline"/></fo:block></xsl:for-each>
+    <xsl:variable name="band">
+      <xsl:choose><xsl:when test="self::warning">#C00000</xsl:when><xsl:when test="self::caution">#BF8F00</xsl:when><xsl:otherwise>#9CC2E5</xsl:otherwise></xsl:choose>
+    </xsl:variable>
+    <fo:block space-before="9pt" space-after="9pt" border-top="0.75pt solid black" border-bottom="0.75pt solid black" keep-together.within-page="always">
+      <fo:block background-color="{$band}" color="#FFFFFF" font-weight="bold" padding="0pt 4pt" line-height="13.8pt" border-bottom="0.75pt solid black"><xsl:value-of select="translate(local-name(), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')"/></fo:block>
+      <xsl:for-each select="para"><fo:block text-align="justify" line-height="13.8pt" start-indent="4pt" end-indent="4pt"><xsl:apply-templates mode="inline"/></fo:block></xsl:for-each>
     </fo:block>
   </xsl:template>
 

@@ -18,6 +18,7 @@ export interface JssDocument {
   bodyPage?: 'landscape' | 'a3-landscape' | null;
   /** the tables the stencil fixes (columns, head, caption, the section each belongs under) */
   tableTemplates?: TableTemplate[];
+  blank?: boolean;
   /** the first chapter of the stencil, what a new chapter of a free-chapter type starts from */
   chapterStarter?: OutlineNode | null;
 }

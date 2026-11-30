@@ -27,6 +27,7 @@ import * as pm from '../services/pm';
 import * as release from '../services/release';
 import * as lifecycle from '../services/lifecycle';
 import { publicationSources } from '../services/pm';
+import { includePublication } from '../services/pmInclude';
 import * as review from '../services/review';
 import * as pdfReview from '../services/pdfReview';
 import { createProjectBrex, missingBrex } from '../services/projectBrex';
@@ -303,6 +304,17 @@ export function registerProjectContentRoutes(app: Express): void {
     const ex = pm.explore(req.project.id);
     log(req, 'pm.imported', ex.counts);
     res.json({ counts: ex.counts, warnings: ex.warnings, backup: path.basename(abs) + '.bak', missingModules: ex.missing });
+  }));
+
+  // Add another publication module INTO this one, as a chapter: another project's ({ projectId }) or an uploaded PMC file (services/pmInclude.ts).
+  app.post(`${base}/pmc/include`, view('editor', 'pm.write'), singleUpload, versionGuard('publication'), wrap(async (req, res) => {
+    const sourceId = String(req.body?.projectId ?? '');
+    if (!req.file && !sourceId) throw bad('Say which project to add (projectId), or upload a publication module file.', 'BAD_BODY');
+    // the other project's content is copied here, so the caller must be able to read it
+    if (!req.file && !authz.evaluate(req.auth.user, sourceId, { minRole: 'viewer', cap: 'project.read' }).ok) throw notFound('No such project.');
+    const out = await includePublication(req.project.id, req.file ? { text: uploadedBytes(req.file).toString('utf8') } : { projectId: sourceId }, actor(req), res.locals.baseHash);
+    log(req, 'pm.included', { from: req.file ? 'file' : sourceId, modules: out.modulesCopied.length, graphics: out.graphicsCopied.length, missing: out.missingModules.length });
+    res.json(out);
   }));
 
   // The publication as a file: 'ietm' is the stored form, 'pdf' resolves every dmRef to the xi:include the build uses.

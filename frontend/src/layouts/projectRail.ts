@@ -27,7 +27,7 @@ export function projectRailItems(id: string, summary: RailSummary, opts: { gitla
     { to: `/projects/${id}/explore`, label: 'Explore', icon: 'explore' },
     { to: `/projects/${id}/publication`, label: 'Publication', icon: 'book' },
     { to: `/projects/${id}/graphics`, label: 'Graphics', icon: 'image' },
-    ...(jssDoc || jsg ? [{ to: `/projects/${id}/ancillary`, label: 'Ancillary pages', icon: 'file' as const }] : []),
+    ...(jssDoc || jsg || s1000d ? [{ to: `/projects/${id}/ancillary`, label: 'Ancillary pages', icon: 'file' as const }] : []),
     ...(s1000d ? [
       { to: `/projects/${id}/validation`, label: 'Validation', icon: 'shield' as const, badge: v && v.error > 0 ? { text: String(v.error), tone: 'bad' as const } : null },
     ] : []),
