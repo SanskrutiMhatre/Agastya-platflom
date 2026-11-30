@@ -16,11 +16,11 @@ Upgrading and uninstalling never touch the data folder. **Back it up** (section 
 
 ## 2. Starting it
 
-* **Tray application** (default): Start menu → *Agastya Platform*. A tray icon appears, the server starts, and the application opens at
-  `http://localhost:4040/` in its own window (an app window of Microsoft Edge, which shares the WebView2 engine) or - when Edge is not on the
-  computer, or `[app] Window=browser` - in the default browser, with a notice saying why. Right-click the icon for *Open*, *Open data folder*,
-  *Open log folder*, *Restart server*, *Exit*. It runs while the user is signed in. The installer can start it at sign-in (*Start Agastya
-  Platform when I sign in*).
+* **Desktop application** (default): Start menu → *Agastya Platform*. A status window appears at once, the server starts, and the application opens
+  at `http://localhost:4040/` in its own Microsoft Edge or Chrome window (in the default browser when neither is installed). The window shows the
+  address and any start-up error. Closing it keeps the program running behind the icon beside the clock; right-click that icon for *Open*, *Show
+  status window*, *Open data folder*, *Open log folder*, *Restart server*, *Exit*. Starting the program again shows the running copy. It runs while
+  the user is signed in. The installer can start it at sign-in (*Start Agastya Platform when I sign in*), which starts it quietly in the tray.
 * **Windows service** (servers): starts with Windows whether or not anyone is signed in. Chosen in the installer (*Run as a Windows service*), or
   later from an elevated prompt:
 
@@ -460,6 +460,7 @@ connection* with a known user name, map one test group, sign in as a member, che
 
 | Symptom | Look at |
 | --- | --- |
+| Nothing opens, or the status window reports an error | run `Collect-Report.bat` (Start menu: *Create a problem report*); `Start-without-window.bat` runs the server without the window |
 | The browser says the site cannot be reached | `--status`; `logs\agastya-server.log`; is the port in `agastya.ini` the one in the address? |
 | "Port 4040 is used by another program" | change `[server] Port` |
 | The tray icon says *Stopped (see logs)* | `logs\agastya-host.log` - the server stopped six times in two minutes; the server log says why |

@@ -1,6 +1,6 @@
 {
   "name": "agastya-platform-v2",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Offline, on-premises S1000D authoring and publishing platform: workspace, projects, the S1000D Studio editor, validation, release and PDF publishing.",
   "scripts": {

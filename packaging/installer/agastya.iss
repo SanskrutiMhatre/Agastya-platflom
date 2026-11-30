@@ -119,12 +119,13 @@ Source: "{#SourceDir}\*"; DestDir: "{app}\versions\{#AppVersion}"; Excludes: "po
 [Icons]
 Name: "{autoprograms}\{#AppName}\{#AppName}"; Filename: "{app}\AgastyaPlatform.exe"; WorkingDir: "{app}"
 Name: "{autoprograms}\{#AppName}\Check this installation"; Filename: "{cmd}"; Parameters: "/k """"{app}\AgastyaCtl.exe"" --doctor"""; WorkingDir: "{app}"; Comment: "Runs the self-check and shows the result"
+Name: "{autoprograms}\{#AppName}\Create a problem report"; Filename: "{app}\Collect-Report.bat"; WorkingDir: "{app}"; Comment: "Collects the self-check and logs into one text file"
 Name: "{autoprograms}\{#AppName}\Open the log folder"; Filename: "{win}\explorer.exe"; Parameters: """{code:GetStateDir}\logs"""
 Name: "{autoprograms}\{#AppName}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\AgastyaPlatform.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
-Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AgastyaPlatform"; ValueData: """{app}\AgastyaPlatform.exe"""; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AgastyaPlatform"; ValueData: """{app}\AgastyaPlatform.exe"" --background"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{app}\AgastyaPlatform.exe"; Description: "Start {#AppName} now"; Flags: nowait postinstall skipifsilent; Check: not ServiceWanted

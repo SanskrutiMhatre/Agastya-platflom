@@ -246,13 +246,7 @@ for (const [out, extra] of [
 }
 fs.rmSync(work, { recursive: true, force: true });
 
-// ---- 6a. the WebView2 runtime's offline installer (WP-25, PRD-005) ------------------------------------------------------------------------
-// Microsoft's standalone ("offline") Evergreen installer is not in the repository and is never downloaded by this script: put the x64 file in
-// packaging/redist/ before a release. Shipped in redist\, Setup runs it when the runtime is missing and every offline update runs it again, so
-// an air-gapped machine's runtime does not silently age. Without it the product still opens (an Edge app window, or the default browser).
-const wv2 = path.join(root, 'packaging', 'redist', 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe');
-if (fs.existsSync(wv2)) { fs.copyFileSync(wv2, path.join(mk('redist'), path.basename(wv2))); log('including the WebView2 runtime offline installer (redist\\)'); }
-else log('NOTE: packaging/redist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe is absent: this build cannot install the WebView2 runtime on a machine without it (PRD-005)');
+for (const f of ['Collect-Report.bat', 'Start-without-window.bat']) fs.copyFileSync(path.join(root, 'packaging', 'windows', f), path.join(stage, f));
 
 // ---- 6b. no path may be so long that an ordinary install folder would hit Windows' 260-character limit --------------------------------------
 {

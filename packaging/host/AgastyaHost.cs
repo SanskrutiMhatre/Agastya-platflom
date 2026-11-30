@@ -2,7 +2,7 @@
 // Agastya Platform - Windows host.
 //
 // One small native program that runs the bundled Node.js server the way a Windows product is expected to run:
-//   AgastyaPlatform.exe            tray application: starts the server, opens the browser, keeps it running
+//   AgastyaPlatform.exe            desktop application: status window and tray icon; starts the server and opens it (--background: tray only)
 //   AgastyaPlatform.exe --service  entry point the Windows Service Control Manager uses
 //   AgastyaCtl.exe <command>       the same code built as a console program, for administrators and scripts
 //
@@ -30,6 +30,7 @@ using System.Threading;
 #if GUI
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Win32;
 #endif
 
 namespace Agastya
@@ -841,92 +842,274 @@ namespace Agastya
 
 #if GUI
     // ---------------------------------------------------------------------------------------------------------------
-    // Tray application.
+    // The desktop application. Starting it must always be visible: a window from the first moment, every failure shown on
+    // screen, and the address on display in case the browser cannot be opened. The tray icon is a convenience, never the only sign.
     // ---------------------------------------------------------------------------------------------------------------
+    internal static class Browser
+    {
+        /// <summary>Open the application: its own window in Edge or Chrome when one is installed (an old default browser cannot run it),
+        /// otherwise the default browser. False when nothing could be started.</summary>
+        public static bool Open(string url)
+        {
+            foreach (string exe in new string[] { "msedge.exe", "chrome.exe" })
+            {
+                string path = AppPath(exe);
+                if (path == null) continue;
+                try { Process.Start(new ProcessStartInfo(path, "--app=" + url) { UseShellExecute = false }); return true; }
+                catch (Exception e) { Host.Warn("could not start " + path + ": " + e.Message); }
+            }
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return true; }
+            catch (Exception e) { Host.Warn("could not open the default browser: " + e.Message); }
+            try { Process.Start("explorer.exe", "\"" + url + "\""); return true; }
+            catch (Exception e) { Host.Error("no browser could be opened: " + e.Message); return false; }
+        }
+
+        private static string AppPath(string exe)
+        {
+            foreach (RegistryKey root in new RegistryKey[] { Registry.CurrentUser, Registry.LocalMachine })
+            {
+                try
+                {
+                    using (RegistryKey k = root.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + exe))
+                    {
+                        string v = k == null ? null : k.GetValue(null) as string;
+                        if (!string.IsNullOrEmpty(v) && File.Exists(v.Trim('"'))) return v.Trim('"');
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+    }
+
+    internal static class Ui
+    {
+        public static void Alert(string text, MessageBoxIcon icon)
+        {
+            MessageBox.Show(text, "Agastya Platform", MessageBoxButtons.OK, icon, MessageBoxDefaultButton.Button1, MessageBoxOptions.DefaultDesktopOnly);
+        }
+
+        /// <summary>The last lines of a log file, even while it is being written.</summary>
+        public static string Tail(string file, int lines)
+        {
+            try
+            {
+                if (!File.Exists(file)) return "";
+                using (FileStream f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (StreamReader r = new StreamReader(f, Encoding.UTF8))
+                {
+                    Queue<string> q = new Queue<string>();
+                    string l;
+                    while ((l = r.ReadLine()) != null) { q.Enqueue(l); if (q.Count > lines) q.Dequeue(); }
+                    return string.Join("\r\n", q.ToArray());
+                }
+            }
+            catch (Exception e) { return "(cannot read " + file + ": " + e.Message + ")"; }
+        }
+    }
+
+    internal sealed class MainWindow : Form
+    {
+        public readonly Label Headline = new Label();
+        public readonly TextBox Address = new TextBox();
+        public readonly TextBox Details = new TextBox();
+        public readonly Button OpenButton = new Button();
+        public readonly Button LogsButton = new Button();
+        public readonly Button ExitButton = new Button();
+
+        public MainWindow(string url)
+        {
+            Text = "Agastya Platform " + Agastya.Layout.Version;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(560, 340);
+            MinimumSize = new Size(480, 300);
+            StartPosition = FormStartPosition.CenterScreen;
+            Headline.SetBounds(16, 14, 528, 28); Headline.Font = new Font("Segoe UI", 12F, FontStyle.Bold); Headline.Text = "Starting...";
+            Address.SetBounds(16, 50, 528, 24); Address.ReadOnly = true; Address.TabStop = false; Address.Text = url;
+            Details.SetBounds(16, 84, 528, 200); Details.Multiline = true; Details.ReadOnly = true; Details.ScrollBars = ScrollBars.Vertical;
+            OpenButton.SetBounds(16, 296, 150, 30); OpenButton.Text = "Open Agastya"; OpenButton.Enabled = false;
+            LogsButton.SetBounds(176, 296, 130, 30); LogsButton.Text = "Open log folder";
+            ExitButton.SetBounds(414, 296, 130, 30); ExitButton.Text = "Stop and exit";
+            AnchorStyles wide = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            Headline.Anchor = wide; Address.Anchor = wide;
+            Details.Anchor = wide | AnchorStyles.Bottom;
+            OpenButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left; LogsButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            ExitButton.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            Controls.AddRange(new Control[] { Headline, Address, Details, OpenButton, LogsButton, ExitButton });
+        }
+    }
+
     internal sealed class TrayApp : ApplicationContext
     {
         private readonly Settings cfg;
         private readonly Supervisor sup;
         private readonly NotifyIcon tray;
         private readonly ToolStripMenuItem status;
-        private readonly Control invoker;
+        private readonly MainWindow window;
+        private volatile bool quitting;
+        private volatile bool ready;
 
-        public TrayApp(Settings s)
+        public TrayApp(Settings s, bool background)
         {
             cfg = s;
             sup = new Supervisor(s);
-            sup.WindowKind = Agastya.Shell.PlannedWindow(s);
-            tray = new NotifyIcon();
-            try { tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { tray.Icon = SystemIcons.Application; }
-            tray.Text = "Agastya Platform";
-            ContextMenuStrip m = new ContextMenuStrip();
-            status = new ToolStripMenuItem("Starting..."); status.Enabled = false;
-            m.Items.Add(status);
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Open Agastya Platform", null, delegate { OpenBrowser(); });
-            m.Items.Add("Open data folder", null, delegate { Shell(cfg.WorkspaceDir); });
-            m.Items.Add("Open log folder", null, delegate { Shell(Layout.LogDir); });
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Restart server", null, delegate { RestartServer(); });
-            m.Items.Add("Exit", null, delegate { Quit(); });
-            tray.ContextMenuStrip = m;
-            tray.DoubleClick += delegate { OpenBrowser(); };
-            tray.Visible = true;
-            invoker = new Control(); invoker.CreateControl(); IntPtr forceHandle = invoker.Handle;   // a window handle on the UI thread to marshal Quit onto
-            sup.StateChanged += delegate { UpdateStatus(); };
-            ThreadPool.QueueUserWorkItem(delegate { Boot(); });
+            window = new MainWindow(s.Url);
+            IntPtr forceHandle = window.Handle;   // a window handle on the UI thread for other threads to post to, shown or not
+            window.OpenButton.Click += delegate { OpenBrowser(); };
+            window.LogsButton.Click += delegate { Shell(Layout.LogDir); };
+            window.ExitButton.Click += delegate { Quit(); };
+            window.FormClosing += OnWindowClosing;
+            try
+            {
+                tray = new NotifyIcon();
+                try { tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { tray.Icon = SystemIcons.Application; }
+                tray.Text = "Agastya Platform";
+                ContextMenuStrip m = new ContextMenuStrip();
+                status = new ToolStripMenuItem("Starting..."); status.Enabled = false;
+                m.Items.Add(status);
+                m.Items.Add(new ToolStripSeparator());
+                m.Items.Add("Open Agastya Platform", null, delegate { OpenBrowser(); });
+                m.Items.Add("Show status window", null, delegate { ShowWindow(); });
+                m.Items.Add("Open data folder", null, delegate { Shell(cfg.WorkspaceDir); });
+                m.Items.Add("Open log folder", null, delegate { Shell(Layout.LogDir); });
+                m.Items.Add(new ToolStripSeparator());
+                m.Items.Add("Restart server", null, delegate { RestartServer(); });
+                m.Items.Add("Exit", null, delegate { Quit(); });
+                tray.ContextMenuStrip = m;
+                tray.DoubleClick += delegate { OpenBrowser(); };
+                tray.Visible = true;
+            }
+            catch (Exception e)
+            {
+                Host.Warn("no tray icon: " + e.Message);   // the window then stays the way in and out
+                tray = null;
+            }
+            if (!background || tray == null) ShowWindow();
+            sup.StateChanged += delegate { Post(UpdateStatus); };
+            Thread boot = new Thread(delegate () { Boot(background); }); boot.IsBackground = true; boot.Name = "boot"; boot.Start();
         }
 
-        private void Boot()
+        private void Post(Action a)
+        {
+            try { if (!quitting && window.IsHandleCreated) window.BeginInvoke(a); } catch { }
+        }
+
+        private void Boot(bool background)
         {
             sup.Start();
-            if (Probe.WaitUntilAlive(cfg.Port, 90, sup))
+            DateTime began = DateTime.UtcNow;
+            while (!quitting)
             {
-                UpdateStatus();
-                Host.Info("ready at " + cfg.Url);
-                if (cfg.OpenBrowser) OpenBrowser();
+                if (Probe.Alive(cfg.Port))
+                {
+                    ready = true;
+                    Host.Info("ready at " + cfg.Url);
+                    Post(delegate { Ready(cfg.OpenBrowser && !background); });
+                    return;
+                }
+                if (sup.GaveUp) { Post(delegate { Failed("The server keeps stopping."); }); return; }
+                int secs = (int)(DateTime.UtcNow - began).TotalSeconds;
+                Post(delegate { Waiting(secs); });
+                Thread.Sleep(1000);
             }
-            else
-            {
-                string why = sup.GaveUp ? "The server keeps stopping." : "The server did not answer within 90 seconds.";
-                Host.Error(why);
-                tray.ShowBalloonTip(8000, "Agastya Platform", why + " Open the log folder from the tray menu.", ToolTipIcon.Error);
-            }
+        }
+
+        private void Waiting(int secs)
+        {
+            if (ready) return;
+            window.Headline.Text = "Starting... " + secs + " s";
+            string t = "The server is starting. The first start can take a few minutes while antivirus software checks the new files.\r\n" +
+                       "Agastya Platform opens by itself when it is ready.";
+            if (secs >= 20) t += "\r\n\r\nLatest messages:\r\n" + Ui.Tail(Path.Combine(Layout.LogDir, "agastya-server.log"), 12);
+            if (window.Details.Text != t) window.Details.Text = t;
+        }
+
+        private void Ready(bool open)
+        {
+            window.OpenButton.Enabled = true;
+            UpdateStatus();
+            window.Details.Text = "Agastya Platform is running.\r\n\r\nIf it did not open, press \"Open Agastya\", or type the address above into Microsoft Edge or Google Chrome.\r\n\r\n" +
+                                  "Closing this window keeps the program running (see the icon beside the clock). \"Stop and exit\" ends it.";
+            if (open) OpenBrowser();
+        }
+
+        private void Failed(string why)
+        {
+            Host.Error(why);
+            window.Headline.Text = "Agastya Platform could not start";
+            window.Details.Text = why + "\r\n\r\nData: " + cfg.WorkspaceDir + "\r\nLogs: " + Layout.LogDir + "\r\n\r\n" +
+                                  Ui.Tail(Path.Combine(Layout.LogDir, "agastya-server.log"), 40) + "\r\n\r\n" +
+                                  Ui.Tail(Path.Combine(Layout.LogDir, "agastya-host.log"), 15);
+            ShowWindow();
         }
 
         private void UpdateStatus()
         {
-            try { status.Text = sup.Running ? "Running - " + cfg.Url : (sup.GaveUp ? "Stopped (see logs)" : "Starting..."); tray.Text = "Agastya Platform - " + (sup.Running ? "running" : "not running"); } catch { }
+            string line = sup.Running ? (ready ? "Running" : "Starting...") : (sup.GaveUp ? "Stopped (see logs)" : "Starting...");
+            if (ready && sup.Running) window.Headline.Text = "Agastya Platform is running";
+            if (tray == null) return;
+            status.Text = sup.Running && ready ? "Running - " + cfg.Url : line;
+            tray.Text = "Agastya Platform - " + (sup.Running ? "running" : "not running");
         }
 
-        public void RequestQuit()
+        private void ShowWindow()
         {
-            try { if (invoker != null && invoker.IsHandleCreated) invoker.BeginInvoke(new Action(Quit)); else Quit(); } catch { Quit(); }
+            window.Show();
+            if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
+            window.Activate();
         }
 
-        private bool noticeShown;
-        /// <summary>WP-25 (PRD-005): an app window when possible; the default browser otherwise, with a notice saying why (once per run).</summary>
+        private void OnWindowClosing(object sender, FormClosingEventArgs e)
+        {
+            if (quitting) return;
+            if (e.CloseReason != CloseReason.UserClosing)   // Windows is shutting down or signing out, or the task is being ended
+            {
+                quitting = true;
+                sup.Stop();
+                if (tray != null) tray.Dispose();
+                ExitThread();
+                return;
+            }
+            e.Cancel = true;
+            if (tray == null) { window.WindowState = FormWindowState.Minimized; return; }
+            window.Hide();
+            tray.ShowBalloonTip(5000, "Agastya Platform", "Still running. Double-click this icon to open it.", ToolTipIcon.Info);
+        }
+
+        /// <summary>The icon was started again while this copy runs.</summary>
+        public void RequestShow()
+        {
+            Post(delegate { ShowWindow(); if (ready) OpenBrowser(); });
+        }
+
+        public void RequestQuit() { Post(Quit); }
+
         private void OpenBrowser()
         {
-            string notice = Agastya.Shell.Open(cfg, cfg.Url);
-            if (notice != null && !noticeShown)
+            if (!ready) { ShowWindow(); return; }
+            if (!Browser.Open(cfg.Url))
             {
-                noticeShown = true;
-                Host.Info("window: " + notice);
-                try { tray.ShowBalloonTip(8000, "Agastya Platform", notice, ToolTipIcon.Info); } catch { }
+                ShowWindow();
+                window.Details.Text = "No web browser could be opened.\r\nType this address into Microsoft Edge or Google Chrome:\r\n\r\n" + cfg.Url;
             }
         }
-        private static void Shell(string target) { try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { } }
+
+        private static void Shell(string target) { try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch (Exception e) { Ui.Alert("Cannot open " + target + "\n\n" + e.Message, MessageBoxIcon.Warning); } }
 
         private void RestartServer()
         {
-            ThreadPool.QueueUserWorkItem(delegate { sup.Stop(); sup.Start(); });
+            ready = false; window.OpenButton.Enabled = false;
+            ThreadPool.QueueUserWorkItem(delegate { sup.Stop(); Boot(true); });
         }
 
         private void Quit()
         {
-            tray.Visible = false;
-            tray.Dispose();
+            if (quitting) return;
+            quitting = true;
+            if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            window.Hide();
             ThreadPool.QueueUserWorkItem(delegate { sup.Stop(); Host.Info("tray application closed"); Application.Exit(); });
         }
     }
@@ -936,6 +1119,7 @@ namespace Agastya
     internal static class Program
     {
         public static bool ConsoleMode;
+        public static bool Background;     // --background: start quietly in the tray (used at sign-in)
 
         public static string QuitEventName(int port) { return "Global\\AgastyaPlatform-quit-" + port; }
 
@@ -999,6 +1183,7 @@ namespace Agastya
                 else if (a == "--firewall") team.Firewall = true;
                 else if (a == "--check-server") { mode = a; if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) label = args[++i]; }
                 else if (a == "--lan") lan = true;
+                else if (a == "--background") Background = true;
                 else if (a == "--backup-db" && i + 1 < args.Length) { mode = a; label = args[++i]; }
                 else if (a == "--reset-admin" && i + 1 < args.Length) { mode = a; label = args[++i]; }
                 else if (a == "--parse-event-line" && i + 1 < args.Length) return AuditTools.ParseCommand(args[++i]);   // hidden: tests of the event-line format
@@ -1013,7 +1198,14 @@ namespace Agastya
 
             Settings cfg;
             try { cfg = Settings.Load(); }
-            catch (Exception e) { Console.Error.WriteLine("Cannot read " + Layout.ConfigFile + ": " + e.Message); return 1; }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("Cannot read " + Layout.ConfigFile + ": " + e.Message);
+#if GUI
+                if (mode == null) Ui.Alert("Cannot read " + Layout.ConfigFile + "\n\n" + e.Message, MessageBoxIcon.Error);
+#endif
+                return 1;
+            }
             Host.HostLog = new RotatingLog(Path.Combine(Layout.LogDir, "agastya-host.log"), cfg.LogMaxMb, cfg.LogKeep);
 
 #if GUI
@@ -1072,7 +1264,7 @@ namespace Agastya
                     case "--check-server": return TeamServer.CheckCommand(cfg, label);
                     case null:
 #if GUI
-                        return RunTray(cfg);
+                        return RunTray(cfg, Background);
 #else
                         Console.WriteLine(string.Format(Usage, Layout.Version)); return 0;
 #endif
@@ -1083,6 +1275,9 @@ namespace Agastya
             {
                 Host.Error("fatal: " + e);
                 Console.Error.WriteLine("Error: " + e.Message);
+#if GUI
+                if (mode == null) Ui.Alert("Agastya Platform could not start.\n\n" + e.Message + "\n\nDetails are in:\n" + Path.Combine(Layout.LogDir, "agastya-host.log"), MessageBoxIcon.Error);
+#endif
                 return 1;
             }
         }
@@ -1142,31 +1337,53 @@ namespace Agastya
         }
 
 #if GUI
-        private static int RunTray(Settings cfg)
+        private static string ShowEventName(int port) { return "Global\\AgastyaPlatform-show-" + port; }
+
+        /// <summary>Open the address, and say so on screen when that is not possible.</summary>
+        private static void OpenOrTell(Settings cfg)
         {
-            bool created;
-            string mutexName = "Global\\AgastyaPlatform-tray-" + cfg.Port;
-            using (Mutex single = new Mutex(true, mutexName, out created))
+            if (!Browser.Open(cfg.Url)) Ui.Alert("Agastya Platform is running.\n\nOpen this address in Microsoft Edge or Google Chrome:\n" + cfg.Url, MessageBoxIcon.Information);
+        }
+
+        private static int RunTray(Settings cfg, bool background)
+        {
+            Application.EnableVisualStyles();
+            bool created = false;
+            Mutex single = null;
+            try { single = new Mutex(true, "Global\\AgastyaPlatform-tray-" + cfg.Port, out created); }
+            catch (UnauthorizedAccessException) { Host.Warn("another Windows user is running Agastya Platform on port " + cfg.Port); }
+            if (!created)
             {
-                if (!created) { if (cfg.OpenBrowser) Shell.Open(cfg, cfg.Url); return 0; }
-                // WP-28: a client of a team server opens the server's address and runs nothing of its own
-                string team = TeamServer.ClientServer(cfg);
-                if (team.Length > 0) { Host.Info("client of " + team); Shell.Open(cfg, team); return 0; }
-                if (!File.Exists(Layout.NodeExe)) { MessageBox.Show("The Node.js runtime is missing:\n" + Layout.NodeExe + "\n\nRepair the installation.", "Agastya Platform", MessageBoxButtons.OK, MessageBoxIcon.Error); return 1; }
+                // Already running: ask that copy to show itself. It opens the browser once its server answers.
+                try { EventWaitHandle.OpenExisting(ShowEventName(cfg.Port)).Set(); return 0; }
+                catch (Exception e) { Host.Warn("could not reach the running copy: " + e.Message); }
+                if (Probe.Alive(cfg.Port)) OpenOrTell(cfg);
+                else Ui.Alert("Agastya Platform is already running (perhaps for another Windows user) but is not answering yet.\n\nWait a minute and try again, or restart the computer.\n\nLogs: " + Layout.LogDir, MessageBoxIcon.Warning);
+                return 0;
+            }
+            using (single)
+            {
+                if (!File.Exists(Layout.NodeExe)) { Ui.Alert("The Node.js runtime is missing:\n" + Layout.NodeExe + "\n\nUnzip the whole package, or repair the installation. Antivirus software may have removed the file.", MessageBoxIcon.Error); return 1; }
                 // Another copy (the Windows service, or a console run) may already own the port: then just open it.
-                if (Probe.Alive(cfg.Port)) { if (cfg.OpenBrowser) Shell.Open(cfg, cfg.Url); return 0; }
+                if (Probe.Alive(cfg.Port)) { if (!background) OpenOrTell(cfg); return 0; }
                 if (!Probe.PortFree(cfg.Port, cfg.BindAddress))
                 {
-                    MessageBox.Show("Port " + cfg.Port + " is used by another program.\n\nChoose a different Port in:\n" + Layout.ConfigFile, "Agastya Platform", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Ui.Alert("Port " + cfg.Port + " cannot be used: another program has it, or Windows reserves it.\n\nChoose a different Port in:\n" + Layout.ConfigFile, MessageBoxIcon.Error);
                     return 1;
                 }
-                Application.EnableVisualStyles();
                 Host.Info("tray application starting (version " + Layout.Version + ")");
-                TrayApp app = new TrayApp(cfg);
                 EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName(cfg.Port));
-                Thread watcher = new Thread(delegate () { quit.WaitOne(); app.RequestQuit(); });
+                EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName(cfg.Port));
+                TrayApp app = new TrayApp(cfg, background);
+                Thread watcher = new Thread(delegate ()
+                {
+                    WaitHandle[] events = new WaitHandle[] { quit, show };
+                    while (WaitHandle.WaitAny(events) == 1) app.RequestShow();
+                    app.RequestQuit();
+                });
                 watcher.IsBackground = true; watcher.Start();
                 Application.Run(app);
+                GC.KeepAlive(show);
                 return 0;
             }
         }
