@@ -20,11 +20,14 @@ export type ToPopout =
 
 export const channelFor = (projectId: string): BroadcastChannel => new BroadcastChannel(`agastya.preview.${projectId}`);
 
-export const popoutUrl = (projectId: string, mode: Mode): string => `/preview/${projectId}/${mode}`;
+/** Which engine's PDF the window shows: S1000D (the default), a JSS document or a JSG document. */
+export type PopoutKind = 'jss' | 'jsg';
+
+export const popoutUrl = (projectId: string, mode: Mode, kind?: PopoutKind): string => `/preview/${projectId}/${mode}${kind ? `?kind=${kind}` : ''}`;
 
 /** Open (or focus) the pop-out window for one mode. Returns null when the browser blocked it. */
-export function openPopout(projectId: string, mode: Mode): Window | null {
-  const w = window.open(popoutUrl(projectId, mode), `agastya-${mode}-${projectId}`, 'popup=yes,width=900,height=1000');
+export function openPopout(projectId: string, mode: Mode, kind?: PopoutKind): Window | null {
+  const w = window.open(popoutUrl(projectId, mode, kind), `agastya-${mode}-${projectId}`, 'popup=yes,width=900,height=1000');
   w?.focus();
   return w;
 }

@@ -94,7 +94,7 @@ function plate(e: Element): Plate {
 }
 
 function row(e: Element): Row {
-  return R({ cells: kids(e).map((c): Cell => {
+  return R({ ...(attr(e, 'height') ? { height: attr(e, 'height') } : {}), cells: kids(e).map((c): Cell => {
     if (c.tagName !== 'cell') fail(c, 'a row holds <cell> only');
     const align = attr(c, 'align') as Align | undefined;
     return R({ ...(attr(c, 'colspan') ? { colspan: Number(attr(c, 'colspan')) } : {}), ...(attr(c, 'rowspan') ? { rowspan: Number(attr(c, 'rowspan')) } : {}), ...(align ? { align } : {}), ...(attr(c, 'bold') === 'true' ? { bold: true } : {}), parts: kids(c).map(part) }, c);
@@ -239,7 +239,7 @@ function listXml(l: List, pad: string): string {
 }
 
 function tableXml(t: Table, pad: string): string {
-  const rows = (rs: Row[], p: string): string => rs.map((r) => `${p}<row>\n${r.cells.map((c) => `${p}  <cell${at('colspan', c.colspan)}${at('rowspan', c.rowspan)}${at('align', c.align)}${c.bold ? ' bold="true"' : ''}>\n${c.parts.map((x) => partXml(x, p + '    ')).join('\n')}\n${p}  </cell>`).join('\n')}\n${p}</row>`).join('\n');
+  const rows = (rs: Row[], p: string): string => rs.map((r) => `${p}<row${at('height', r.height)}>\n${r.cells.map((c) => `${p}  <cell${at('colspan', c.colspan)}${at('rowspan', c.rowspan)}${at('align', c.align)}${c.bold ? ' bold="true"' : ''}>\n${c.parts.map((x) => partXml(x, p + '    ')).join('\n')}\n${p}  </cell>`).join('\n')}\n${p}</row>`).join('\n');
   return `${pad}<table${at('id', t.id)}${t.title !== undefined ? ` title="${escA(t.title)}"` : ''}${at('widths', t.widths)}>\n${t.head.length ? `${pad}  <head>\n${rows(t.head, pad + '    ')}\n${pad}  </head>\n` : ''}${pad}  <body>\n${rows(t.body, pad + '    ')}\n${pad}  </body>\n${pad}</table>`;
 }
 

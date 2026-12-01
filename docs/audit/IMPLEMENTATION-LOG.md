@@ -2913,3 +2913,24 @@ chapter and printed. Copies do not follow later changes. Existing `pmRef` annexu
 snapshot: one added route, reviewed. PDF baselines unchanged by this work.
 
 Gate on Linux: 130/138; the eight failing files are the ones known on this machine (wp33-fo-equivalence fails the same three cases with the committed stylesheets; a DME parameter error this work first caused there was fixed and the file rerun). The skip budget entry for final-file-busy is still missing.
+
+## Owner request: clickable contents and lists in the JSG PDF (2026-12-01)
+
+User Handbook: every line of Contents, List of figures and List of tables is a link to what it names. ISPL: every cell of a plate's or appendix's row in
+its Contents jumps to that plate or appendix (`jsg-uhb.xsl`, `jsg-ispl.xsl`). The printed pages are unchanged (jsg-uhb baseline raster 0.000 %);
+the baseline was re-taken for its link count only (0 to 173). Tests: `jsg-engine`, `jsg-ispl` check the links and that each lands on a page.
+
+## Owner request: JSG table sizes, preview pop-outs, demolition sub-heading (2026-12-01)
+
+**Table sizes (JSG editor).** Drag a column border or a row's lower border, or Alt+Shift+arrows in a cell; double-click a row border to undo its height
+(`frontend/src/jsg/tableResize.ts`). Column widths use the existing `widths`; rows gain an optional `height` (schema, model, XML, engine). No database
+change. Not for the ISPL's parts tables (the stencil's fixed columns).
+
+**Pop-out.** The JSS and JSG editors' PDF pane opens Quick preview and Generate in their own windows (as S1000D's did); both Publication pages have
+"Pop out" for the built PDF (`lib/previewBus.ts` carries the kind).
+
+**Demolition.** A sub-heading prints in capitals at the sample's size and spacing; lines starting "a)" hang as the sample's list; the editor shows a
+ticked sub-heading in the same style.
+
+**Tests.** `tableResize.test.ts`, `jsg-engine` (row height, capitals), `e2e/jsg-table-popout.spec.ts`; 126 related browser tests and the PDF baselines pass.
+The full gate was not rerun.

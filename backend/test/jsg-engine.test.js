@@ -139,6 +139,13 @@ test('a new User Handbook prints the stencil: same pages, the red underlined RES
   assert.match(page(contents), /SECTION 1 INTRODUCTION[ .]*\d+ 1\.1 General[ .]*\d+ 1\.2 Special Features and Specifications/, 'the clauses are listed under their section');
   assert.match(page(contents) + page(contents + 1), /SECTION 6 APPENDICES/);
   assert.match(page(find(/LIST OF FIGURES/)), /Figure 1: FIGURE NAME[ .]*\d+ Figure 2: System Tree Chart/); assert.match(page(find(/LIST OF TABLES/)), /Table 1: Technical Specifications/);
+  // the contents and the two lists are clickable: each entry is a link to what it names, and every link lands on a page of the book
+  const R = require('./pdfregress');
+  const opened = await R.openPdf(fs.readFileSync(pdf)); const links = await R.linksOf(opened); await opened.destroy();
+  assert.deepEqual(links.unresolved, []);
+  for (const ref of ['figc-1', 'figc-2', 'tabc-1']) assert.match(fo, new RegExp(`<fo:basic-link internal-destination="${ref}"`), ref);
+  const entries = (fo.match(/<fo:page-number-citation ref-id="(?!front-last|main-last)[^"]+"/g) || []).length;
+  assert.ok(entries > 40 && links.internal >= entries, `${links.internal} links for ${entries} listed entries`);
   // body: CHAPTER and SECTION dividers, then 1.1 General with its captioned placeholder figure, 1.2 with a lettered list and Table 1, and 1.3 on a landscape page
   const chapter = find(/^(?!.*CONTENTS).*CHAPTER 1 GENERAL DESCRIPTION/);
   assert.match(page(chapter), /\(1\)/, 'the body starts again at 1'); assert.match(page(chapter + 1), /SECTION 1 INTRODUCTION/);
@@ -147,4 +154,17 @@ test('a new User Handbook prints the stencil: same pages, the red underlined RES
   const size = doc.pageSize(chapter + 3);
   assert.ok(size.width > size.height, `the System Tree Chart page is landscape (${size.width} x ${size.height} pt)`);
   find(/APPENDIX ‘H’ SYSTEM SPECIFICATION/);
+});
+
+test('a table row keeps the height set in the editor, and a demolition sub-heading prints in capitals whatever was typed (owner, 2026-12-01)', { timeout: 300000 }, async () => {
+  const pid = (await w.post('/api/projects', { name: 'Jsg UHB rows', format: 'jsg', domain: 'land', manualType: 'uhb' })).json.project.id;
+  const d = (await w.get(`/api/projects/${pid}/jsg`)).json;
+  const xml = d.xml.replace('>METHOD OF DESTRUCTION<', '>method of destruction<').replace(/<row>(\s*<cell)/, '<row height="31mm">$1');
+  assert.match(xml, /<row height="31mm">/);
+  const saved = await w.put(`/api/projects/${pid}/jsg`, { xml, baseHash: d.hash });
+  assert.equal(saved.json.report.errors, 0, JSON.stringify(saved.json.report.findings));
+  const b = await w.post(`/api/projects/${pid}/jsg/build`); assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 400));
+  assert.match(fs.readFileSync(path.join(h.ws, 'projects', pid, 'jsg-output.fo'), 'utf8'), /<fo:table-row[^>]*height="31mm"/);
+  const { readPdf } = require('./pdftools');
+  assert.match((await readPdf(path.join(h.ws, 'projects', pid, 'jsg-output.pdf'))).text(), /METHOD OF DESTRUCTION/);
 });

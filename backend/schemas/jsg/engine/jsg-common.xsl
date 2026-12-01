@@ -286,6 +286,7 @@
   <xsl:template match="row" mode="row">
     <xsl:param name="head" select="false()"/>
     <fo:table-row keep-together.within-page="always">
+      <xsl:if test="@height"><xsl:attribute name="height"><xsl:value-of select="@height"/></xsl:attribute></xsl:if>
       <xsl:apply-templates select="cell" mode="cell"><xsl:with-param name="head" select="$head"/></xsl:apply-templates>
     </fo:table-row>
   </xsl:template>

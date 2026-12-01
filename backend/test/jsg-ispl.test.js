@@ -76,6 +76,12 @@ test('save and the PDF: plates, views, pictures with labels, the 11- and 10-colu
     'GENERAL ASSY OF 100M INFANTRY FOOT BRIDGE FLOATING', 'ISOMETRIC VIEW 1', 'Plate Ref. No.', 'Designation', 'No. Off (for 100m)', 'No. Off (For 1 Set)', 'I-B/3', 'Item No.', '14/5340-72-058-3836']) {
     assert.ok(fo.includes(s), `the FO lacks "${s}"`);
   }
+  // the contents is clickable: every row of a plate or appendix jumps to it, and every link lands on a page of the book
+  const R = require('./pdfregress');
+  const opened = await R.openPdf(pdf.buf); const links = await R.linksOf(opened); await opened.destroy();
+  assert.deepEqual(links.unresolved, []);
+  for (const re of [/internal-destination="pl-[^"]+"[^>]*>BRIDGING SYSTEM</, /internal-destination="pl-[^"]+"[^>]*>PLATE – I-B</]) assert.match(fo, re);
+  assert.ok(links.internal >= 4 * 3, `${links.internal} links for three plates`);
   // the stencil's column widths: 11 columns (2551 designation) on a plate with a set column, 10 (3119) without
   assert.ok(fo.includes('proportional-column-width(2551)') && fo.includes('proportional-column-width(3119)'));
   // landscape plate pages (296.9 x 210) with RESTRICTED in the foot and the page number under it in the head

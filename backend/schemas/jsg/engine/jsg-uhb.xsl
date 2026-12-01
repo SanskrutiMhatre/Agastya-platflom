@@ -249,7 +249,8 @@
     </fo:block>
   </xsl:template>
 
-  <!-- DEMOLITION: black text; a centred paragraph is a blue sub-heading ("METHOD OF DESTRUCTION") -->
+  <!-- DEMOLITION: black text; a centred paragraph is a blue sub-heading ("METHOD OF DESTRUCTION"), set in capitals in the title's size and face; a line
+       that starts "a)" hangs under its letter, as the sample's list does -->
   <xsl:template name="uhb-demolition">
     <fo:block break-before="page">
       <fo:block font-weight="bold" font-size="18pt" color="{$color.heading}" text-align="center" line-height="24pt" space-after="30pt">DEMOLITION OF EQUIPMENT<fo:block/>TO PREVENT ENEMY USE</fo:block>
@@ -257,18 +258,36 @@
         <xsl:when test="front/demolition/para">
           <xsl:for-each select="front/demolition/para">
             <xsl:choose>
-              <xsl:when test="@align = 'center'"><fo:block font-weight="bold" font-size="18pt" color="{$color.heading}" text-align="center" space-before="13pt" space-after="13pt" keep-with-next.within-page="always"><xsl:apply-templates mode="inline"/></fo:block></xsl:when>
+              <xsl:when test="@align = 'center'">
+                <xsl:call-template name="uhb-subheading"><xsl:with-param name="text"><xsl:apply-templates mode="inline"/></xsl:with-param></xsl:call-template>
+              </xsl:when>
+              <xsl:when test="contains('abcdefghijklmnopqrstuvwxyz', substring(normalize-space(.), 1, 1)) and substring(normalize-space(.), 2, 2) = ') '">
+                <fo:list-block start-indent="7.1pt" provisional-distance-between-starts="18pt" provisional-label-separation="4pt">
+                  <xsl:if test="not(contains('abcdefghijklmnopqrstuvwxyz', substring(normalize-space(preceding-sibling::para[1]), 1, 1)) and substring(normalize-space(preceding-sibling::para[1]), 2, 2) = ') ')">
+                    <xsl:attribute name="space-before">11.8pt</xsl:attribute>
+                  </xsl:if>
+                  <fo:list-item>
+                    <fo:list-item-label end-indent="label-end()"><fo:block line-height="15.85pt"><xsl:value-of select="substring(normalize-space(.), 1, 2)"/></fo:block></fo:list-item-label>
+                    <fo:list-item-body start-indent="body-start()"><fo:block line-height="15.85pt"><xsl:value-of select="substring(normalize-space(.), 4)"/></fo:block></fo:list-item-body>
+                  </fo:list-item>
+                </fo:list-block>
+              </xsl:when>
               <xsl:otherwise><fo:block text-align="justify" line-height="13.8pt" space-after="2pt"><xsl:apply-templates mode="inline"/></fo:block></xsl:otherwise>
             </xsl:choose>
           </xsl:for-each>
         </xsl:when>
         <xsl:otherwise>
           <fo:block text-align="justify" line-height="13.8pt">The demolition procedure outlined below will be used to prevent the enemy from using or salvaging the equipment. Demolition of the equipment will be held only on order of the commanding officer.</fo:block>
-          <fo:block font-weight="bold" font-size="18pt" color="{$color.heading}" text-align="center" space-before="13pt" space-after="13pt">METHOD OF DESTRUCTION</fo:block>
+          <xsl:call-template name="uhb-subheading"><xsl:with-param name="text">METHOD OF DESTRUCTION</xsl:with-param></xsl:call-template>
           <fo:block line-height="13.8pt">Use any or all the following methods to destroy the equipment.</fo:block>
         </xsl:otherwise>
       </xsl:choose>
     </fo:block>
+  </xsl:template>
+
+  <xsl:template name="uhb-subheading">
+    <xsl:param name="text"/>
+    <fo:block font-weight="bold" font-size="18pt" color="{$color.heading}" text-align="center" text-transform="uppercase" line-height="24pt" space-before="25.5pt" space-after="6.7pt" keep-with-next.within-page="always"><xsl:copy-of select="$text"/></fo:block>
   </xsl:template>
 
   <xsl:template name="uhb-firstaid">
@@ -458,8 +477,10 @@
   <xsl:template name="toc-line">
     <xsl:param name="id"/><xsl:param name="label"/><xsl:param name="text"/>
     <fo:block font-weight="bold" color="{$color.heading}" text-align-last="justify" line-height="13.8pt" space-before="4pt" space-after="4pt" end-indent="14pt">
-      <xsl:value-of select="$label"/><xsl:text>&#160;&#160;&#160;</xsl:text><xsl:value-of select="$text"/>
-      <fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="{$id}"/>
+      <fo:basic-link internal-destination="{$id}">
+        <xsl:value-of select="$label"/><xsl:text>&#160;&#160;&#160;</xsl:text><xsl:value-of select="$text"/>
+        <fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="{$id}"/>
+      </fo:basic-link>
     </fo:block>
   </xsl:template>
 
@@ -480,8 +501,8 @@
           <xsl:for-each select="clause">
             <fo:list-block start-indent="14pt" end-indent="28pt" provisional-distance-between-starts="32.8pt" provisional-label-separation="4pt" space-before="3pt" space-after="3pt">
               <fo:list-item>
-                <fo:list-item-label end-indent="label-end()"><fo:block line-height="13.8pt"><xsl:value-of select="$sec"/>.<xsl:value-of select="position()"/></fo:block></fo:list-item-label>
-                <fo:list-item-body start-indent="body-start()"><fo:block text-align-last="justify" line-height="13.8pt"><xsl:value-of select="@title"/><fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="{generate-id()}"/></fo:block></fo:list-item-body>
+                <fo:list-item-label end-indent="label-end()"><fo:block line-height="13.8pt"><fo:basic-link internal-destination="{generate-id()}"><xsl:value-of select="$sec"/>.<xsl:value-of select="position()"/></fo:basic-link></fo:block></fo:list-item-label>
+                <fo:list-item-body start-indent="body-start()"><fo:block text-align-last="justify" line-height="13.8pt"><fo:basic-link internal-destination="{generate-id()}"><xsl:value-of select="@title"/><fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="{generate-id()}"/></fo:basic-link></fo:block></fo:list-item-body>
               </fo:list-item>
             </fo:list-block>
           </xsl:for-each>
@@ -503,8 +524,8 @@
       <xsl:for-each select="//figure">
         <xsl:variable name="n"><xsl:number level="any" count="figure"/></xsl:variable>
         <fo:block text-align-last="justify" line-height="19.8pt">
-          Figure <xsl:value-of select="$n"/>: <xsl:value-of select="@title"/>
-          <fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="figc-{$n}"/>
+          <fo:basic-link internal-destination="figc-{$n}">Figure <xsl:value-of select="$n"/>: <xsl:value-of select="@title"/>
+          <fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="figc-{$n}"/></fo:basic-link>
         </fo:block>
       </xsl:for-each>
     </fo:block>
@@ -516,8 +537,8 @@
       <xsl:for-each select="//table[@title]">
         <xsl:variable name="n"><xsl:number level="any" count="table[@title]"/></xsl:variable>
         <fo:block text-align-last="justify" line-height="19.8pt">
-          Table <xsl:value-of select="$n"/>: <xsl:value-of select="@title"/>
-          <fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="tabc-{$n}"/>
+          <fo:basic-link internal-destination="tabc-{$n}">Table <xsl:value-of select="$n"/>: <xsl:value-of select="@title"/>
+          <fo:leader leader-pattern="dots"/><fo:page-number-citation ref-id="tabc-{$n}"/></fo:basic-link>
         </fo:block>
       </xsl:for-each>
     </fo:block>

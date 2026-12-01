@@ -3,8 +3,9 @@
 // when no editor answers it builds the publication itself.
 
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { contentApi } from '../api';
+import { jsgApi } from '../api/jsg';
 import { Icon } from '../components/Icon';
 import { LazyPdfViewer } from '../components/pdf/LazyPdfViewer';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -15,6 +16,8 @@ import '../styles/pages/preview.css';   // WP-35 second pass: the pop-out window
 export function PreviewWindow() {
   const { id = '', mode: raw = 'quick' } = useParams();
   const mode: Mode = raw === 'build' ? 'build' : 'quick';
+  const jsg = useSearchParams()[0].get('kind') === 'jsg';                 // a JSS document builds and is served as an S1000D publication is
+  const pdfUrl = () => `${jsg ? jsgApi.pdfUrl(id) : contentApi.pdfUrl(id)}?t=${Date.now()}`;
   const title = mode === 'quick' ? 'Quick preview' : 'Generate';
   const [src, setSrc] = useState<string | null>(null);
   const [label, setLabel] = useState('');
@@ -45,14 +48,14 @@ export function PreviewWindow() {
     const bye = () => ch.postMessage({ t: 'bye', mode } satisfies ToEditor);
     window.addEventListener('pagehide', bye);
     // The last build is a good first thing to show in a Generate window.
-    if (mode === 'build') setSrc(`${contentApi.pdfUrl(id)}?t=${Date.now()}`);
+    if (mode === 'build') setSrc(pdfUrl());
     return () => { window.removeEventListener('pagehide', bye); bye(); ch.close(); if (blobUrl.current) URL.revokeObjectURL(blobUrl.current); };
   }, [id, mode, title]);
 
   const run = async () => {
     if (editor || mode === 'quick') { setBusy(true); chan.current?.postMessage({ t: 'run', mode } satisfies ToEditor); return; }
     setBusy(true); setProblem('');
-    try { const out = await contentApi.build(id); setSrc(`${contentApi.pdfUrl(id)}?t=${Date.now()}`); setLabel('Publication'); setNote(`Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s`); }
+    try { const out = await (jsg ? jsgApi.build(id) : contentApi.build(id)); setSrc(pdfUrl()); setLabel('Publication'); setNote(`Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s`); }
     catch (e) { setProblem(errText(e)); } finally { setBusy(false); }
   };
 

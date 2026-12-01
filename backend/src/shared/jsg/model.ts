@@ -21,7 +21,7 @@ export type Part = { k: 'text'; inline: Inline[] } | Para | List | { k: 'graphic
 export interface ListItem { parts: Part[] }
 export interface List { k: 'list'; type: ListType; indent: number; items: ListItem[] }
 export interface Cell { colspan?: number; rowspan?: number; align?: Align; bold?: boolean; parts: Part[] }
-export interface Row { cells: Cell[] }
+export interface Row { cells: Cell[]; /** the least height the row prints at, e.g. "12mm" */ height?: string }
 export interface Table { k: 'table'; id?: string; title?: string; widths?: string; head: Row[]; body: Row[] }
 export interface Graphic { src: string; width?: string; height?: string; /** text printed under the picture (ISPL: the plate reference of an item) */ label?: string }
 export interface Figure { k: 'figure'; id?: string; title: string; graphics: Graphic[] }

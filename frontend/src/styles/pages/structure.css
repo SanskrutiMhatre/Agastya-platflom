@@ -156,3 +156,6 @@ textarea.input.v2-anc-xml { width: 100%; font-family: var(--font-mono); font-siz
 .v2-anc-field .input { width: 100%; }
 .v2-anc-field textarea.input { line-height: 1.45; }
 @media (max-width: 900px) { .v2-anc { grid-template-columns: 1fr; } }
+
+/* a demolition paragraph ticked as a sub-heading looks as it prints: the page title's face and size, blue, centred, capitals */
+textarea.input[data-subheading] { font-family: "Times New Roman", Times, serif; font-size: 18pt; font-weight: bold; text-align: center; text-transform: uppercase; color: var(--text-link); }

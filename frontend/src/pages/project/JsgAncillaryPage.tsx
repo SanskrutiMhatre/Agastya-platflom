@@ -31,7 +31,7 @@ const PAGES: PageDef[] = [
   { id: 'associated', label: 'Associated handbooks', kind: 'optional', hint: 'The handbooks that belong with this one. A document number left empty joins the one above it.' },
   { id: 'amendments', label: 'Amendments', kind: 'always', hint: 'The table of amendments; empty rows are printed up to the number you set.' },
   { id: 'warning', label: 'Warning', kind: 'always', hint: 'Numbered warnings, printed in a red box.' },
-  { id: 'demolition', label: 'Demolition of equipment', kind: 'always', hint: 'The demolition notice. A paragraph ticked as a sub-heading prints in blue and centred. Leave it empty to print the standard text.' },
+  { id: 'demolition', label: 'Demolition of equipment', kind: 'always', hint: 'The demolition notice. A paragraph ticked as a sub-heading prints like the page title (large, centred, in capitals); a line starting with "a)" prints as a list item. Leave it empty to print the standard text.' },
   { id: 'firstAid', label: 'First aid (electrical shock)', kind: 'always', hint: 'One line alone (for example "Not applicable for this system.") prints as a single page. Two or more lines are the steps of the first page, followed by the standard second page. Leave it empty for the standard two pages.' },
   { id: 'abbreviations', label: 'Abbreviations', kind: 'always', hint: 'The abbreviations used. To print empty numbered rows below them, set the number of rows.' },
   { id: 'preface', label: 'Preface', kind: 'optional', hint: 'Numbered paragraphs.' },
@@ -358,7 +358,7 @@ function ParasEditor({ paras, all, ro, touch, noun, numbered, empty, headings }:
       {paras.map((p, i) => (
         <div key={i} className="v2-row" style={{ alignItems: 'flex-start', gap: 8 }}>
           {numbered ? <span className="v2-hint" style={{ width: 22, paddingTop: 7, flex: 'none' }}>{i + 1}.</span> : null}
-          <textarea className="input" rows={Math.min(8, Math.max(2, Math.ceil(toText(p.inline).length / 80)))} style={{ flex: 1, height: 'auto' }} disabled={ro} value={toText(p.inline)} aria-label={`${noun} ${i + 1}`} onChange={(e) => { p.inline = fromText(e.target.value, p.inline); touch(); }} />
+          <textarea className="input" rows={Math.min(8, Math.max(2, Math.ceil(toText(p.inline).length / 80)))} style={{ flex: 1, height: 'auto' }} data-subheading={headings && p.align === 'center' ? '' : undefined} disabled={ro} value={toText(p.inline)} aria-label={`${noun} ${i + 1}`} onChange={(e) => { p.inline = fromText(e.target.value, p.inline); touch(); }} />
           {headings ? <label className="v2-hint" style={{ paddingTop: 7, flex: 'none' }}><input type="checkbox" checked={p.align === 'center'} disabled={ro} onChange={(e) => { if (e.target.checked) p.align = 'center'; else delete p.align; touch(); }} /> Sub-heading</label> : null}
           <Buttons i={i} n={paras.length} move={(from, to) => { const a = list.indexOf(paras[from]); const b = list.indexOf(paras[to]); if (a < 0 || b < 0) return; [list[a], list[b]] = [list[b], list[a]]; touch(); }} remove={(k) => { const at = list.indexOf(paras[k]); if (at >= 0) list.splice(at, 1); touch(); }} ro={ro} />
         </div>

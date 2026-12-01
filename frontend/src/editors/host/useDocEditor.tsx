@@ -24,6 +24,7 @@ import { useUi } from '../../store/ui';
 import { ConflictDialog, type ConflictCheck } from './ConflictDialog';
 import { DOC_IDS } from './testIds';
 import { usePdfJump } from '../../lib/pdfJump';
+import { channelFor, openPopout, type Mode, type ToEditor, type ToPopout } from '../../lib/previewBus';
 import type { EditorLayout } from './useEditorLayout';
 
 export interface DocFinding { severity: 'error' | 'warning'; message: string; rule?: string; location?: string }
@@ -173,17 +174,42 @@ export function useDocEditor<L extends DocLoaded>(ctx: ProjectCtx, adapter: DocA
   const dropBlob = () => { if (blobUrl.current) { URL.revokeObjectURL(blobUrl.current); blobUrl.current = null; } };
   useEffect(() => dropBlob, []);
 
+  // Pop-out windows (lib/previewBus.ts, as the S1000D editor's): while one is open for a mode, that mode's PDF goes to it instead of the pane.
+  const [popped, setPopped] = useState<Record<Mode, boolean>>({ quick: false, build: false });
+  const poppedRef = useRef(popped);
+  const chan = useRef<BroadcastChannel | null>(null);
+  const send = (m: ToPopout) => chan.current?.postMessage(m);
+  const runs = useRef<Record<Mode, () => void>>({ quick: () => undefined, build: () => undefined });
+  const previewSent = useRef(false);                 // a Quick preview went to its window: "Refresh on save" keeps it current
+  useEffect(() => {
+    const ch = channelFor(id);
+    chan.current = ch;
+    const set = (mode: Mode, on: boolean) => { poppedRef.current = { ...poppedRef.current, [mode]: on }; setPopped(poppedRef.current); };
+    ch.onmessage = (e: MessageEvent<ToEditor>) => {
+      const m = e.data;
+      if (m.t === 'hello') { set(m.mode, true); ch.postMessage({ t: 'editor-here' } satisfies ToPopout); }
+      else if (m.t === 'bye') { set(m.mode, false); if (m.mode === 'quick') previewSent.current = false; }
+      else if (m.t === 'run') runs.current[m.mode]();
+    };
+    return () => { ch.close(); chan.current = null; };
+  }, [id]);
+  const popOut = (mode: Mode) => { if (!openPopout(id, mode, adapter.kind)) setNote('The browser blocked the new window. Allow pop-ups for this site and try again.'); };
+  /** a refusal is explained here and, when a window waits for that PDF, there too */
+  const tellWindow = (mode: Mode, e: unknown, what: string) => { if (poppedRef.current[mode]) send({ t: 'problem', mode, message: `${what}: ${errText(e)}` }); };
+
   const generate = useCallback(async () => {
     if (!canBuild(can)) return;
     setBuilding(true); setNote(''); progress.clear();
+    if (poppedRef.current.build) send({ t: 'busy', mode: 'build', on: true });
     try {
-      if (!(await save())) return;
+      if (!(await save())) { if (poppedRef.current.build) send({ t: 'busy', mode: 'build', on: false }); return; }
       const out = await adapter.build(id);
-      dropBlob(); setSrc(`${adapter.pdfUrl(id)}?t=${Date.now()}`); setShown('build');
+      const url = `${adapter.pdfUrl(id)}?t=${Date.now()}`;
       setNote(adapter.builtNote(out));
-      layout.reveal();
+      if (poppedRef.current.build) send({ t: 'result', mode: 'build', src: url, label: 'Generated PDF', note: adapter.builtNote(out) });
+      else { dropBlob(); setSrc(url); setShown('build'); layout.reveal(); }
       if (adapter.reloadProject) ctx.reload();
-    } catch (e) { refused(e, 'The PDF was not built'); } finally { setBuilding(false); }
+    } catch (e) { refused(e, 'The PDF was not built'); tellWindow('build', e, 'The PDF was not built'); } finally { setBuilding(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, role, save, layout.reveal]);
 
@@ -196,24 +222,28 @@ export function useDocEditor<L extends DocLoaded>(ctx: ProjectCtx, adapter: DocA
   const preview = useCallback(async () => {
     if (!canBuild(can) || !adapter.preview) return;
     const mine = ++previewRun.current;
-    layout.reveal();
+    if (poppedRef.current.quick) send({ t: 'busy', mode: 'quick', on: true }); else layout.reveal();
     setPreviewing(true); setNote(''); progress.clear();
     try {
-      if (!(await save({ revision: false }))) return;          // live: the file is written for the preview, no revision
+      if (!(await save({ revision: false }))) { if (poppedRef.current.quick) send({ t: 'busy', mode: 'quick', on: false }); return; }          // live: the file is written for the preview, no revision
       const t0 = performance.now();
       const blob = await adapter.preview(id);
       if (mine !== previewRun.current) return;
-      dropBlob(); blobUrl.current = URL.createObjectURL(blob);
-      setSrc(blobUrl.current); setShown('preview');
-      setNote(`Quick preview rendered by the server in ${((performance.now() - t0) / 1000).toFixed(1)} s from the saved document: a draft, not the publication (Generate PDF builds that).`);
-    } catch (e) { if (mine === previewRun.current) refused(e, 'The quick preview was not rendered'); } finally { if (mine === previewRun.current) setPreviewing(false); }
+      const said = `Quick preview rendered by the server in ${((performance.now() - t0) / 1000).toFixed(1)} s from the saved document: a draft, not the publication (Generate PDF builds that).`;
+      previewSent.current = poppedRef.current.quick;
+      if (poppedRef.current.quick) send({ t: 'result', mode: 'quick', src: blob, label: 'Quick preview (draft)', note: said });
+      else { dropBlob(); blobUrl.current = URL.createObjectURL(blob); setSrc(blobUrl.current); setShown('preview'); }
+      setNote(said);
+    } catch (e) { if (mine === previewRun.current) { refused(e, 'The quick preview was not rendered'); tellWindow('quick', e, 'The quick preview was not rendered'); } } finally { if (mine === previewRun.current) setPreviewing(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, role, save, layout.reveal]);
   // after a save (Ctrl+S, the Save button, auto-save), while a Quick preview is on show
   useEffect(() => {
-    if (savedAt && autoPreview && shown === 'preview' && !previewing && !building) void preview();
+    if (savedAt && autoPreview && (shown === 'preview' || previewSent.current) && !previewing && !building) void preview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedAt]);
+
+  runs.current = { quick: () => void preview(), build: () => void generate() };
 
   // ---- a refused save: the author's version is kept (FE-007), and can be compared with theirs (PRD-004)
   const [confirmReload, setConfirmReload] = useState(false);
@@ -301,7 +331,7 @@ export function useDocEditor<L extends DocLoaded>(ctx: ProjectCtx, adapter: DocA
   return {
     id, writable, editorRef, hashRef, loaded, setLoaded, error, setError, dirty, setDirty, saving, failed, checking, building, savedAt, stale,
     src, setSrc, note, progress, draft, load, save, check, generate, applyFindings, findings, guard, banners,
-    preview, previewing, autoPreview, setAutoPreview, shown,
+    preview, previewing, autoPreview, setAutoPreview, shown, popped, popOut,
     liveRef, live, setLive,
     saveState: { saving, dirty, savedAt, failed, ...(live ? { live } : {}) },
   };

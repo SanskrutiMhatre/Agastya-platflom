@@ -9,6 +9,7 @@
 import { isClause, newClause, newFigure, newList, newNotice, newPara, newTable, META_FIELDS, plain, text,
   type Align, type Appendix, type Block, type Cell, type Chapter, type Clause, type Figure, type Graphic, type Inline, type JsgDoc, type List, type ListType, type Mark, type Notice, type Orientation, type Para, type Part, type Section, type Table } from './model';
 import { parseJsg, serializeJsg } from './xml';
+import { attachTableResize } from './tableResize';
 import { confirmDialog } from '../lib/dialogs';
 import { BASE_CSS, escH, injectCss, mk, openMenu, pickGraphic, tabbedBar, type BarTab, type GraphicInfo, type JsgCollab, type JsgEditorLike, type JsgEditorOptions, type JsgFinding, type JsgHost, type JsgLiveSurface, type JsgSlot, type MenuItem, type SectionBadge } from './shared';
 
@@ -743,7 +744,18 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     let r = 0;
     const rows = (rs: typeof t.head, tag: 'th' | 'td'): void => { for (const row of rs) { const tr = document.createElement('tr'); row.cells.forEach((c, ci) => { tr.appendChild(this.cellEl(c, tag, r, ci)); }); tb.appendChild(tr); r++; } };
     rows(t.head, 'th'); rows(t.body, 'td');
+    // column widths and row heights are adjusted on the table itself (drag a border; Alt+Shift+arrows in a cell)
+    attachTableResize(tb, t, { readOnly: () => !!this.readOnly, changed: () => this.afterResize(tb, t) });
     wrap.appendChild(tb); return wrap;
+  }
+  /** After a drag or a key: record the change as any other edit, and put the cursor back in the cell it was in. */
+  private afterResize(tb: HTMLElement, t: Table): void {
+    const td = (document.activeElement as HTMLElement | null)?.closest('td,th') as HTMLElement | null;
+    const at = td && tb.contains(td) ? { r: td.dataset.r, c: td.dataset.c } : null;
+    this.afterEdit(t);
+    if (!at) return;
+    const now = Array.from(this.sheet.querySelectorAll<HTMLElement>('table.jsg-table')).find((x) => (x as unknown as { _jsg?: Table })._jsg === t);
+    now?.querySelector<HTMLElement>(`[data-r="${at.r}"][data-c="${at.c}"] [contenteditable="true"]`)?.focus();
   }
   private cellEl(c: Cell, tag: 'th' | 'td', r: number, ci: number): HTMLElement {
     const td = document.createElement(tag); td.dataset.r = String(r); td.dataset.c = String(ci);

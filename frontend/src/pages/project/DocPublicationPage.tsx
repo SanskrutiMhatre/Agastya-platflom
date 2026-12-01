@@ -298,7 +298,7 @@ export function DocPublicationPage() {
   return (
     <div className="pub" data-testid="pub-layout">
       <h1 className="pub-sr">Publication</h1>
-      <PubTopbar downloadHref={hasBuild ? pdfHref : null} downloadTestId="download-pdf" canBuild={canBuild(can)} busy={busy !== null} onBuild={() => void build()} />
+      <PubTopbar downloadHref={hasBuild ? pdfHref : null} downloadTestId="download-pdf" canBuild={canBuild(can)} busy={busy !== null} onBuild={() => void build()} popout={{ id, kind: summary.project.format === 'jsg' ? 'jsg' : 'jss' }} />
       <PubStatus jobs={jobs} pdf={lastPdf} view={pdfView} busy={busy === 'build'} />
       <aside className="pane" aria-label="Publication structure">
         <div className="pane-head">

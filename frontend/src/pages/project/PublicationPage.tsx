@@ -288,7 +288,7 @@ export function PublicationPage() {
   return (
     <div className="pub pub-split" data-view={view} data-testid="pub-layout">
       <h1 className="pub-sr">Publication</h1>
-      <PubTopbar downloadHref={built ? contentApi.pdfUrl(id, true) : null} canBuild={writable} busy={busy !== null} onBuild={() => void build(false)} />
+      <PubTopbar downloadHref={built ? contentApi.pdfUrl(id, true) : null} canBuild={writable} busy={busy !== null} onBuild={() => void build(false)} popout={{ id }} />
       <PubStatus jobs={jobs} pdf={lastPdf} view={pdfView} busy={busy === 'build'} />
       <div className="tabs pub-views" role="tablist" aria-label="Publication view">
         <button type="button" className="tab" role="tab" aria-selected={view === 'arrange'} onClick={() => setView('arrange')} data-testid="pub-view-arrange">Arrange</button>

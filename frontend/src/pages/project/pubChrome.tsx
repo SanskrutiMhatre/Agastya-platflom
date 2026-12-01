@@ -9,6 +9,8 @@ import { Icon } from '../../components/Icon';
 import type { OutlinePage, PdfView } from '../../components/pdf/PdfJsViewer';
 import { ago } from '../../components/ui';
 import { StatusItems, TopbarActions } from '../../layouts/shellSlots';
+import { openPopout, type PopoutKind } from '../../lib/previewBus';
+import { useUi } from '../../store/ui';
 
 /** the jobs that made a PDF of the publication */
 const BUILD_KINDS = new Set(['publish', 'jsg', 'configured']);
@@ -73,9 +75,10 @@ export function BuildList({ jobs, pdf, pages, limit }: { jobs: JobView[] | null;
 }
 
 /** The page's actions in the top bar of the project shell (mockup: Download PDF, Build publication). */
-export function PubTopbar({ downloadHref, downloadTestId = 'download-pdf-top', canBuild, busy, onBuild }: { downloadHref: string | null; downloadTestId?: string; canBuild: boolean; busy: boolean; onBuild: () => void }) {
+export function PubTopbar({ downloadHref, downloadTestId = 'download-pdf-top', canBuild, busy, onBuild, popout }: { downloadHref: string | null; downloadTestId?: string; canBuild: boolean; busy: boolean; onBuild: () => void; /** the project whose PDF opens in a window of its own */ popout?: { id: string; kind?: PopoutKind } }) {
   return (
     <TopbarActions>
+      {popout ? <button type="button" className="btn pub-top" onClick={() => { if (!openPopout(popout.id, 'build', popout.kind)) useUi.getState().toast('The browser blocked the new window. Allow pop-ups for this site and try again.', 'error'); }} data-testid="pub-popout" title="Open the PDF in its own window"><Icon name="external" /><span className="pub-top-lbl">Pop out</span></button> : null}
       {downloadHref ? <a className="btn pub-top" href={downloadHref} data-testid={downloadTestId} title="Download PDF"><Icon name="download" /><span className="pub-top-lbl">Download PDF</span></a>
         : <button type="button" className="btn pub-top" disabled title="Build the publication first"><Icon name="download" /><span className="pub-top-lbl">Download PDF</span></button>}
       <button type="button" className="btn primary pub-top" onClick={onBuild} disabled={busy || !canBuild} data-testid="build-publication-top" title="Build publication"><Icon name="play" /><span className="pub-top-lbl">Build publication</span></button>

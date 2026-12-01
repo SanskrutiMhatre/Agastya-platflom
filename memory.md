@@ -69,6 +69,8 @@ the navbar for all three editors, JSS/JSG themed sheets, consistency of every pa
 symbol; S1000D Publication page = chapters | unassigned DMCs, PDF in its own view; Graphics management = project card grid.
 Land JSS types tm-pi-vol-2, ces, fis, bis are blank "Draft Outline" manuals (one empty chapter, registry flag `blank`); Naval CES is unchanged.
 JSG User Handbook layout follows the owner's new PDF sample since 2026-11-30 (JSG_ENGINE.md section 0); ISPL unchanged.
+JSG tables resize by dragging (row `height` added); JSS/JSG editors and Publication pages have PDF pop-out windows (2026-12-01).
+JSG PDFs: contents and lists of figures and tables are clickable links (2026-12-01).
 New JSG documents start with the sample books' ancillary wording; S1000D has an Ancillary pages page (front pages, contents columns, page numbering,
 ICN, DME = enterprise code before the DMC in the footer) and "Add a publication (PMC)" (2026-11-30; see the implementation log).
 

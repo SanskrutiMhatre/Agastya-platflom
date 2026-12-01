@@ -26,9 +26,12 @@ export interface DocPdfPaneProps {
   shown?: 'build' | 'preview' | null;
   /** Phase 3 (P3-4): the project, for the PDF review threads shown read-only on the generated PDF */
   projectId?: string;
+  /** which PDFs are open in windows of their own, and opening one */
+  popped?: { quick: boolean; build: boolean };
+  onPopOut?: (mode: 'quick' | 'build') => void;
 }
 
-export function DocPdfPane({ kind, src, downloadHref, downloadName, builtBy, what, note, building, progressLines, shown, projectId }: DocPdfPaneProps) {
+export function DocPdfPane({ kind, src, downloadHref, downloadName, builtBy, what, note, building, progressLines, shown, projectId, popped, onPopOut }: DocPdfPaneProps) {
   const draft = !!src && shown === 'preview';
   const review = usePaneAnnotations(projectId ?? '', projectId ? (kind === 'jsg' ? 'jsg-output.pdf' : 'jss-output.pdf') : null, !!src && !draft);
   const jump = useLiveJump();          // a PDF review comment's page (the generated PDF only, never a draft)
@@ -37,9 +40,14 @@ export function DocPdfPane({ kind, src, downloadHref, downloadName, builtBy, wha
       {src ? <span className={`badge ${draft ? 'warning' : 'accent'}`}>{draft ? 'Quick preview (draft)' : 'Generated PDF'}</span> : null}
       <span className="v2-hint">{src ? (draft ? `Rendered by ${builtBy} from the saved document; not ${what}` : `The PDF built by ${builtBy} from the saved document`) : `Press Quick preview for a draft, or Generate PDF to build ${what}`}</span>
       <span className="spacer" />
+      {onPopOut ? (['quick', 'build'] as const).map((mode) => {
+        const name = mode === 'quick' ? 'Quick preview' : 'Generate';
+        return <button key={mode} type="button" className={`btn btn-sm ${popped?.[mode] ? 'is-on' : ''}`} onClick={() => onPopOut(mode)} title={`Open ${name} in its own window`} aria-label={`Open ${name} in a separate window`} data-testid={`popout-${mode}`}><Icon name="external" size={12} />{mode === 'quick' ? 'Preview' : 'Generate'}</button>;
+      }) : null}
       {review.badge}
       {src ? <a className="btn btn-sm" href={draft ? src : downloadHref} download={draft ? downloadName.replace(/\.pdf$/i, ' (preview).pdf') : undefined} {...DOC_IDS[kind].download}>Download</a> : null}
     </div>
+    {popped?.quick || popped?.build ? <div className="v2-hint" style={{ padding: '4px 10px' }} data-testid="popped-note">{popped.quick && popped.build ? 'Quick preview and Generate are open in their own windows.' : popped.quick ? 'Quick preview is open in its own window.' : 'Generate is open in its own window.'}</div> : null}
     <div style={{ flex: 1, minHeight: 0, position: 'relative' }} data-testid="pdf-pane">
       <LazyPdfViewer autoFit src={src} downloadName={downloadName} pageOverlay={review.overlay} jumpTo={draft ? null : jump}
         placeholder={<div className="v2-center"><div className="v2-empty v2-empty-steps">

@@ -82,7 +82,11 @@
     <xs:attribute name="align" type="Align"/>
     <xs:attribute name="bold" type="xs:boolean"/>
   </xs:complexType>
-  <xs:complexType name="Row"><xs:sequence><xs:element name="cell" type="Cell" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Row">
+    <xs:sequence><xs:element name="cell" type="Cell" maxOccurs="unbounded"/></xs:sequence>
+    <!-- the least height the row prints at, e.g. "12mm"; absent = as high as its text -->
+    <xs:attribute name="height" type="xs:string"/>
+  </xs:complexType>
   <xs:complexType name="Table">
     <xs:sequence>
       <xs:element name="head" minOccurs="0"><xs:complexType><xs:sequence><xs:element name="row" type="Row" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element>

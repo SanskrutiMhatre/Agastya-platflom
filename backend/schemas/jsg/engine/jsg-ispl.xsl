@@ -147,10 +147,15 @@
   <xsl:template name="ispl-cell">
     <xsl:param name="text" select="''"/><xsl:param name="align">center</xsl:param><xsl:param name="bold" select="false()"/><xsl:param name="span" select="1"/>
     <xsl:param name="pad">3.7pt</xsl:param><xsl:param name="lh">15.8pt</xsl:param>
+    <!-- the id the cell's text jumps to when clicked (the contents); empty = plain text -->
+    <xsl:param name="link" select="''"/>
     <fo:table-cell border="0.5pt solid black" padding="{$pad} 5.4pt" display-align="center" number-columns-spanned="{$span}">
       <fo:block text-align="{$align}" line-height="{$lh}">
         <xsl:if test="$bold"><xsl:attribute name="font-weight">bold</xsl:attribute></xsl:if>
-        <xsl:choose><xsl:when test="string($text) != ''"><xsl:value-of select="$text"/></xsl:when><xsl:otherwise>&#160;</xsl:otherwise></xsl:choose>
+        <xsl:choose>
+          <xsl:when test="$link != ''"><fo:basic-link internal-destination="{$link}"><xsl:value-of select="$text"/></fo:basic-link></xsl:when>
+          <xsl:when test="string($text) != ''"><xsl:value-of select="$text"/></xsl:when><xsl:otherwise>&#160;</xsl:otherwise>
+        </xsl:choose>
       </fo:block>
     </fo:table-cell>
   </xsl:template>
@@ -257,20 +262,20 @@
         <fo:table-body>
           <xsl:for-each select="plates/plate">
             <fo:table-row>
-              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="text" select="position()"/></xsl:call-template>
-              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="align">left</xsl:with-param>
+              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="link" select="concat('pl-', generate-id())"/><xsl:with-param name="text" select="position()"/></xsl:call-template>
+              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="link" select="concat('pl-', generate-id())"/><xsl:with-param name="align">left</xsl:with-param>
                 <xsl:with-param name="text"><xsl:choose><xsl:when test="@caption != ''"><xsl:value-of select="translate(@caption, $lower, $upper)"/></xsl:when><xsl:otherwise><xsl:value-of select="translate(@title, $lower, $upper)"/></xsl:otherwise></xsl:choose></xsl:with-param></xsl:call-template>
-              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="text">PLATE &#8211; <xsl:value-of select="@ref"/></xsl:with-param></xsl:call-template>
-              <fo:table-cell border="0.5pt solid black" padding="1.65pt 5.4pt" display-align="center"><fo:block text-align="center" line-height="13.8pt"><fo:page-number-citation ref-id="pl-{generate-id()}"/>&#8211;<fo:page-number-citation ref-id="pe-{generate-id()}"/></fo:block></fo:table-cell>
+              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="link" select="concat('pl-', generate-id())"/><xsl:with-param name="text">PLATE &#8211; <xsl:value-of select="@ref"/></xsl:with-param></xsl:call-template>
+              <fo:table-cell border="0.5pt solid black" padding="1.65pt 5.4pt" display-align="center"><fo:block text-align="center" line-height="13.8pt"><fo:basic-link internal-destination="pl-{generate-id()}"><fo:page-number-citation ref-id="pl-{generate-id()}"/>&#8211;<fo:page-number-citation ref-id="pe-{generate-id()}"/></fo:basic-link></fo:block></fo:table-cell>
             </fo:table-row>
           </xsl:for-each>
           <xsl:if test="appendices/appendix">
             <fo:table-row><xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="text">APPENDICES</xsl:with-param><xsl:with-param name="align">left</xsl:with-param><xsl:with-param name="span" select="4"/></xsl:call-template></fo:table-row>
             <xsl:for-each select="appendices/appendix"><fo:table-row>
-              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="text">APPX &#8216;<xsl:value-of select="@label"/>&#8217;</xsl:with-param></xsl:call-template>
-              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="align">left</xsl:with-param><xsl:with-param name="text" select="translate(@title, $lower, $upper)"/></xsl:call-template>
-              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="text">-</xsl:with-param></xsl:call-template>
-              <fo:table-cell border="0.5pt solid black" padding="1.65pt 5.4pt" display-align="center"><fo:block text-align="center" line-height="13.8pt"><fo:page-number-citation ref-id="ax-{generate-id()}"/></fo:block></fo:table-cell>
+              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="link" select="concat('ax-', generate-id())"/><xsl:with-param name="text">APPX &#8216;<xsl:value-of select="@label"/>&#8217;</xsl:with-param></xsl:call-template>
+              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="link" select="concat('ax-', generate-id())"/><xsl:with-param name="align">left</xsl:with-param><xsl:with-param name="text" select="translate(@title, $lower, $upper)"/></xsl:call-template>
+              <xsl:call-template name="ispl-cell"><xsl:with-param name="pad">1.65pt</xsl:with-param><xsl:with-param name="lh">13.8pt</xsl:with-param><xsl:with-param name="link" select="concat('ax-', generate-id())"/><xsl:with-param name="text">-</xsl:with-param></xsl:call-template>
+              <fo:table-cell border="0.5pt solid black" padding="1.65pt 5.4pt" display-align="center"><fo:block text-align="center" line-height="13.8pt"><fo:basic-link internal-destination="ax-{generate-id()}"><fo:page-number-citation ref-id="ax-{generate-id()}"/></fo:basic-link></fo:block></fo:table-cell>
             </fo:table-row></xsl:for-each>
           </xsl:if>
           <xsl:if test="not(plates/plate) and not(appendices/appendix)"><xsl:call-template name="blank-rows"><xsl:with-param name="n" select="1"/><xsl:with-param name="cols" select="4"/></xsl:call-template></xsl:if>

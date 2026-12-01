@@ -160,3 +160,5 @@ Measured against `JSG_ISPL_Format.docx` (rendered with LibreOffice; the filled l
 - `front/@omit` accepts `certificate preface amendments abbreviations supplied contents`; every page that stays still starts on an odd page.
 - The plate list is followed by `<appendices>` (APPX 'A' ... at the right, blue title, a sentence, a table; each on an odd page with a blank verso, after an APPENDICES page). A view may hold `<note>` lines printed under its parts table.
 - The Word importer for this format is `src/services/jsg/docx-ispl.ts`; `node scripts/make-jsg-sample.js ispl` rebuilds `samples/jsg-ispl`.
+
+Since 2026-12-01 a table row may carry `height` (the least height, e.g. "12mm"), and the demolition sub-heading prints in capitals.
