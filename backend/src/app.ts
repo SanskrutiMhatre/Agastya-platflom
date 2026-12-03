@@ -5,7 +5,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { config, nowIso } from './config';
+import { config, nowIso, adminlessEdition } from './config';
 import { dbBusy, diskFull, fileBusy, answerFileBusy, onFileBusy } from './services/http';
 import { store, sessionsSvc, authz, audit, auditedTx, limiter, docIndex, projectDirFor, publicRoute, clientIp, securityPolicy, auditHealth, authProvider, defaultContext } from './context';
 import { signInThrottled } from './services/securityEvents';
@@ -53,6 +53,8 @@ import { requestMetrics } from './services/metrics';
 import { registerTeamServerRoutes } from './routes/teamServer';
 import { registerPdfReviewRoutes } from './routes/pdfReview';
 import { registerGitlabRoutes } from './routes/gitlab';
+import { registerIssueRoutes } from './routes/issues';
+import { registerDmManagerRoutes } from './routes/dmManager';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { registerAuthRoutes } = require('./core/auth/routes');
@@ -134,12 +136,15 @@ export function createApp(): express.Express {
     securityPolicy, auditHealth, authProvider, systemFigures: () => systemFigures(defaultContext()),
     auditedTx, onSignInThrottled: signInThrottled,       // WP-29: critical actions in one transaction with their audit row; event 4111
     deployment: config.deployment,                       // P3-6: standalone default accounts or the common server's setup screen
+    adminSetup: !adminlessEdition(config),               // an edition made for one role never offers to create an administrator
   });
   registerJssGuard(app);                 // before every S1000D-side writer: a JSS document project's publication.xml is never replaced by them
   registerWorkspaceRoutes(app);
   registerProjectContentRoutes(app);
   registerJobRoutes(app);
   registerTeamRoutes(app);
+  registerIssueRoutes(app);
+  registerDmManagerRoutes(app);
   registerAdminRoutes(app);
   registerCirRoutes(app);
   registerS1000dRoutes(app);

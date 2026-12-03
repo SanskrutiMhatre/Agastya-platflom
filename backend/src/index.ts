@@ -7,7 +7,7 @@ import type http from 'http';
 import path from 'path';
 import { sweepTempFiles } from './storage/atomicWrite';
 import { startIdleCheckpoint } from './storage/sqlite';
-import { config, nowIso } from './config';
+import { config, nowIso, adminlessEdition } from './config';
 import { createApp } from './app';
 import { store, audit, workspaceDir, registryDb, defaultContext } from './context';
 import { startScheduler, stopScheduler } from './services/dataProtection';
@@ -49,7 +49,7 @@ export async function start(port: number = config.port): Promise<number> {
   try { const n = sweepTempFiles(path.join(workspaceDir, 'projects')); if (n) console.warn(`[start] removed ${n} temporary file(s) left by interrupted saves`); } catch { /* best effort */ }   // WP-11: a save cut off between write and rename
   await reconcileRegistry();
   // P3-6: a standalone installation's default accounts (fresh data folder only), then the INITIAL_ADMIN_* bootstrap (services/firstRun.ts)
-  await initialiseAccounts({ store, audit, deployment: config.deployment, initialAdmin: config.initialAdmin });
+  await initialiseAccounts({ store, audit, deployment: config.deployment, only: config.defaultAccounts, initialAdmin: config.initialAdmin });
 
   const app = createApp();
   // WP-14: builds run in job workers, each with its own bounded JVM; the server keeps a warm one only when jobs run inline
@@ -72,7 +72,8 @@ export async function start(port: number = config.port): Promise<number> {
   console.log(`  Workspace: ${workspaceDir}`);
   console.log(`  Renderer:  ${r.warm ? 'warm FOP ready' : 'cold (per-request FOP)'}  java=${r.java}`);
   console.log(`  Accounts:  ${config.deployment} deployment`);
-  console.log(`  Setup:     ${store.anyAdminExists() ? 'administrator exists' : 'first run - open the app to create the administrator'}  (${nowIso()})`);
+  const without = adminlessEdition(config) ? `no administrator in this edition (accounts: ${config.defaultAccounts!.join(', ')})` : 'first run - open the app to create the administrator';
+  console.log(`  Setup:     ${store.anyAdminExists() ? 'administrator exists' : without}  (${nowIso()})`);
   return l.port;
 }
 

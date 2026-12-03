@@ -284,7 +284,7 @@ export async function validateJsg(xml: string): Promise<JsgReport> {
   for (const n of walk(root)) if (n.attrs.id) ids.add(n.attrs.id);
   for (const n of walk(root)) {
     if (n.name === 'xref' && n.attrs.to && !ids.has(n.attrs.to)) add('error', 'JSG-XREF', `A cross-reference points at "${n.attrs.to}", which is not in this document.`, n);
-    if (n.name === 'graphic' && n.attrs.src && /^(https?:|file:|[a-z]:[\\/]|\/)/i.test(n.attrs.src)) add('error', 'JSG-GRAPHIC-PATH', `The picture "${n.attrs.src}" must be a file of this project (a relative path such as Media/name.png).`, n);
+    if ((n.name === 'graphic' || n.name === 'symbol') && n.attrs.src && /^(https?:|file:|[a-z]:[\\/]|\/)/i.test(n.attrs.src)) add('error', 'JSG-GRAPHIC-PATH', `The picture "${n.attrs.src}" must be a file of this project (a relative path such as Media/name.png).`, n);
   }
 
   // a captioned figure with no picture is the stencil's placeholder: printed as its caption alone, so say so (a warning, never a block)

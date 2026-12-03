@@ -216,7 +216,7 @@ test('JSG sample and ancillary pages: create the sample from the button, tick pa
   await expect(page.getByTestId('jsg-anc-save')).toBeEnabled();
   await page.locator('[data-page="warning"] .v2-anc-name').click();
   const first = page.getByTestId('jsg-anc-lines').getByRole('textbox').first();
-  await expect(first).toHaveValue(/SWITCH OFF/i); await first.fill('E2E warning: keep clear of the launcher.');
+  await expect(first).toContainText(/SWITCH OFF/i); await first.fill('E2E warning: keep clear of the launcher.');
   await page.getByTestId('jsg-anc-save').click();
   await expect(page.getByTestId('jsg-anc-save')).toBeDisabled({ timeout: 15_000 });                    // saved: nothing left to save
   const xml = (await (await api.get(`${U}/jsg`)).json()).xml as string;

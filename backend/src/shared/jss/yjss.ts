@@ -11,7 +11,7 @@
 //   list{type?} > item > part...      part = run > inline | para | list   (a run is an item's or a cell's text between its paragraphs and lists)
 //   table{id?,widths?} > title(text), thead > row..., tbody > row...    row > cell{colspan?,rowspan?,align?} > part...
 //   figure{id?} > title(text), graphics > graphic{src,width?,height?}..., legend > keyitem{num}(text)...
-//   note | warning | caution > (para | list)...                          inline = text | b | i | u | sup | sub (> inline) | br | xref{to?,href?} (> inline)
+//   note | warning | caution > (para | list)...                          inline = text | b | i | u | sup | sub (> inline) | br | symbol{src,height?} | xref{to?,href?} (> inline)
 //
 // So concurrent typing in one paragraph, title or cell merges character by character (Y.XmlText), and structural edits (sections, blocks,
 // list items, rows, cells, key items) are insertions and deletions of whole elements, which Yjs merges deterministically. The file is never
@@ -59,6 +59,7 @@ const NOTICES = new Set(['note', 'warning', 'caution']);
 export const inlineV = (runs: Inline[]): VNode[] => runs.map((r): VNode => {
   if (r.t === 'text') return tx(r.text);
   if (r.t === 'br') return el('br', {});
+  if (r.t === 'symbol') return el('symbol', { src: r.src, height: r.height });
   if (r.t === 'mark') return el(r.mark, {}, inlineV(r.children));
   return el('xref', { to: r.to, href: r.href }, inlineV(r.children));
 }).filter((n) => n.nodeType !== 3 || n.nodeValue !== '');
@@ -128,6 +129,7 @@ export function readInline(y: Y.XmlElement): Inline[] {
     const n = c.nodeName;
     if (MARKS.has(n)) out.push({ t: 'mark', mark: n as Mark, children: readInline(c) });
     else if (n === 'br') out.push({ t: 'br' });
+    else if (n === 'symbol') out.push({ t: 'symbol', src: attr(c, 'src') ?? '', height: attr(c, 'height') });
     else if (n === 'xref') out.push({ t: 'xref', to: attr(c, 'to'), href: attr(c, 'href'), children: readInline(c) });
   }
   return out;

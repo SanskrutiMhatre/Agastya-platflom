@@ -25,6 +25,7 @@ export function projectRailItems(id: string, summary: RailSummary, opts: { gitla
     { to: `/projects/${id}/home`, label: 'Home', icon: 'home' },
     { to: `/projects/${id}/editor`, label: 'Editor', icon: 'editor' },
     { to: `/projects/${id}/explore`, label: 'Explore', icon: 'explore' },
+    ...(s1000d ? [{ to: `/projects/${id}/data-modules`, label: 'DM Manager', icon: 'database' as const }] : []),
     { to: `/projects/${id}/publication`, label: 'Publication', icon: 'book' },
     { to: `/projects/${id}/graphics`, label: 'Graphics', icon: 'image' },
     ...(jssDoc || jsg || s1000d ? [{ to: `/projects/${id}/ancillary`, label: 'Ancillary pages', icon: 'file' as const }] : []),

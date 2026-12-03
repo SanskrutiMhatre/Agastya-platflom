@@ -2934,3 +2934,113 @@ ticked sub-heading in the same style.
 
 **Tests.** `tableResize.test.ts`, `jsg-engine` (row height, capitals), `e2e/jsg-table-popout.spec.ts`; 126 related browser tests and the PDF baselines pass.
 The full gate was not rerun.
+
+## Owner request: a Windows test build for authors (2026-12-01)
+
+**Author edition.** A package may carry `app/backend/edition.json` (`{"deployment":"standalone","accounts":["author"]}`); `config.withEdition` reads it
+(or `AGASTYA_DEFAULT_ACCOUNTS`). Only the named default accounts are made; without `admin` the first-run setup is neither offered nor accepted
+(403 `NO_ADMIN_SETUP`). No such file ships in the ordinary package. Test: `test/edition-author.test.js`.
+
+**Package.** Assembled on Linux (the packager is Windows-only) as a portable folder, `release/author-test/` (git-ignored): the launcher programs, Node
+22.23.2 and node_modules of the 2.0.1 USB kit of 2026-11-27, with the current backend, engine, web client and four pure-JavaScript packages added since.
+The launcher was NOT rebuilt from the current `packaging/host` sources, there is no Setup.exe, nothing is signed, and **it has not been run on Windows**.
+Checked on Linux with Node 22.23.4: first start, author sign-in, S1000D, JSS and both JSG builds. `packaging/third-party` notices: the four added
+packages are appended to the shipped notices; there is no SBOM or file manifest.
+
+## Owner request: issue reporting, SOP page, About page (2026-12-01)
+
+* **Issue reporting** (migration 031, `routes/issues.ts`, page `/issues`): Authors and Project Managers raise issues (bug, question or request;
+  four priorities); only the administrator responds and changes status (open, in progress, resolved, closed) or priority. Everyone signed in
+  sees every issue (owner decision later the same day; at first reporters saw only their own); reporters cannot comment or reopen (they raise a new issue). Writes are audited; the administrator and the reporter are notified.
+  Tests: `backend/test/issues.test.js`, `frontend/e2e/issues-help.spec.ts`; authz snapshot, allow-list and the migration list updated.
+* **SOP** (`/sop`): shows `frontend/public/sop/Agastya-Platform-SOP.pdf`. Source `docs/sop/Agastya-Platform-SOP.html`; rebuild with
+  `python3 docs/sop/build.py` (LibreOffice, Chrome), then rebuild the frontend. It now covers every offline deployment mode, names
+  "Prepared By: Sanskruti Mhatre" and no longer lists the default passwords. The PDF is served without sign-in, like the other static files.
+* **About** (`/about`): the application and Team Prathamesh. The three pages are in a new "Help" group of the main navigation.
+* **Not done:** the author test build of 2026-12-01 was not rebuilt; its author-only edition has no administrator to answer issues.
+* **Checks:** types, lint, parity, cleanup, theme lint, vitest (958 passed, 2 skipped), related backend tests; full gate not run.
+  `00-platform` "the owner gives her view access" fails on commit 6d89acc without these changes too; the other 41 tests pass when it is excluded.
+
+## Owner request: loader and animations; new logo options (2026-12-01)
+
+* `Loading` (components/ui.tsx) is now the product mark in a turning ring, shown after 150 ms. `styles/motion.css` adds short entrances for
+  pages, cards, dialogs, menus and toasts, and a lift on clickable cards; the global reduced-motion rule switches them off. No colour
+  transitions on controls (the theme-state test reads hover colours at once).
+* Four logo options in `docs/logo/` (4 pot, 5 layers, 6 ribbon A, 7 drafting compass); the owner rejected the first three. None applied yet.
+* Logo applied the same day: the owner chose the drafting compass, redrawn in the theme colours. `components/BrandMark.tsx` (follows the accent) is
+  in the top bars, sign-in, loader, pop-out and About; the favicon, `packaging/assets/agastya.svg/.ico/.png` and `docs/logo/` use the default blue.
+  The other options were removed. The Windows icon takes effect at the next Windows package build; the SOP screenshots still show the old mark.
+
+## Owner request: ten S1000D enhancements (2026-12-03)
+
+1. Language and country are lists (ISO 639-1 / 3166-1, the Administrator's entries first) in the new-project wizard, S1000D identity,
+   new data module and publications. Responsible partner / originator are lists of the Administrator's companies; with none registered
+   the text boxes remain (no CAGE codes are invented).
+2. Additional SNS structures per project (create, copy, CSV import, edit, delete); a new module picks one; a module's structure is decided
+   from its code or chosen in the manager. A new module is accepted when its code fits any structure.
+3. Data Module Manager (`/projects/:id/data-modules`): hierarchy, list, search, bulk labels and structure, links to editor and ICN.
+4. Create ICN (manager and Graphics page): model, structure, system, subsystem, assembly, enterprise; number generated, picture stored.
+5. The information name follows the information code until the author types their own.
+6. Procedure template (S1000D settings): the project's content of new procedural modules; valid against proced.xsd of 4.2, 5.0, 6 and 7.
+   An item without a part number is written with part number TBD (the schema requires an identification).
+7. Deleting a figure's only graphic deletes the figure (it was refused); a delete button on each picture.
+8. Reproduction scale: honoured in the editor for graphics and symbols; setting a scale removes an earlier width/height, dragging removes
+   the scale; symbols scale in the browser PDF and, by a recorded vendor exception, in the server PDF.
+9. Publications (`/projects/:id/publications`): further publication modules in `publications/`, created (empty, from a label, copy,
+   import), arranged, built (draft, NOT RELEASED), exported, deleted, made main. Review and release work on the main one only.
+10. Labels on data modules, many per module; publications from a label. Reuse is by reference.
+
+* Storage: `s1000d-manager.json`, `proced-template.json`, `publications/` in the project folder; no database change.
+* Also fixed: pictures showed "Image not linked" when a module was first opened (linked after the page was drawn).
+* Tests: `backend/test/dm-manager.test.js`, `frontend/e2e/s1000d-manager.spec.ts`, two vitest files; authz snapshot and WP-11 exemptions updated.
+
+## Owner request: symbols in tables, in all formats (2026-12-03)
+
+Read as: in S1000D, JSS and JSG, an author can put a symbol (a character, or a picture) into a table cell, and it prints.
+
+* **JSS and JSG:** a new inline element `<symbol src height?>` in both schemas (additive: existing documents are unchanged and stay valid), in the shared
+  models, serializers, JSS live form, JSS<->package and JSS<->JSG readers and writers, and both PDF stylesheets (the JSS one is a recorded vendor exception).
+  Editors: a **Symbol...** button (Write tab; the table's tools; JSG Table tab; ISPL bar) opens one picker (`lib/symbols.ts`): characters, or a project picture
+  (or an upload) at a chosen height. Live editing: a symbol counts as one character for JSG carets.
+* **Checks:** a missing or non-project symbol file is an error (JSS); an absolute path is an error (JSG). The Graphics page now counts symbols as use, and also
+  lists use by a JSG document at all (it did not before).
+* **S1000D:** special characters existed (ribbon only). Added **Picture symbol...** (`<symbol infoEntityIdent reproductionHeight>` with its entity, from the
+  project's ICN pictures) and a symbol menu on the visible toolbar, the Table ribbon tab and the table's right-click menu.
+* **Limits:** a plain grid cell (ISPL parts and appendix tables), a heading or a caption holds characters only. JSG ancillary-page text lines are plain text:
+  editing such a line drops a symbol written into it by hand (as it already drops bold).
+* **Tests:** `backend/test/inline-symbol.test.js` (2), `frontend/src/lib/symbols.test.ts` (4), `frontend/e2e/inline-symbol.spec.ts` (3).
+
+## Owner request: Quick preview renders only the current data module, JSS and JSG (2026-12-03)
+
+* Quick preview now renders the module the author is in: a JSS section, a JSG section, appendix or plate; at a chapter heading or introduction, the chapter. The
+  place is where they last clicked or typed, or the top of the view after scrolling. **Generate PDF** still builds the whole publication, and
+  `POST .../preview` without a `part` still renders the whole document.
+* How: the whole document goes through the same stylesheets, so section, table and figure numbers are the publication's; the XSL-FO is then cut to that part
+  (`services/previewPart.ts`). The composed JSS book / a generated copy of the JSG document is marked, never the author's file. JSG stylesheets print the mark
+  as the element's id (`node-id`). Page numbers in the preview start afresh.
+* S1000D already previews one data module.
+* Reported "symbol not in the generated document": the running server had been started before the symbol work was built; its older live write-back dropped the new
+  element. A restart is the fix; no code change.
+* Tests: `backend/test/preview-part.test.js` (4), `frontend/e2e/preview-part.spec.ts` (2).
+
+## Owner request: pick or upload pictures with generated ICNs; word-processor view of the ancillary pages (2026-12-03)
+
+* **S1000D Studio, figure / graphic / picture symbol dialogs** (`studio/ui/graphicChooser.ts`): choose from the project's pictures (searchable) or upload from the
+  computer. A picture without an ICN gets one generated from the open module's code and the originator (existing `icn/next` and `icn` routes) and is stored in
+  the project on Insert; a typed `ICN-` name is stored under that name. Formats the ICN route does not take (CGM, TIFF, PDF) are only linked, with a warning.
+* **Ancillary pages, JSS and JSG** (`word/`): a **Page** view, now the default: a ribbon (undo/redo, bold, italic, underline, super/subscript, alignment, new /
+  move / delete block, symbol, zoom) over a white page typed on directly; tables, lists, pictures. The earlier views stay: JSS **Text fields** and **XML**, JSG
+  **Form**. Only the elements the author touches are rewritten. The S1000D ancillary page holds settings only and is unchanged.
+* The page view is not a pixel copy of the PDF: headings, borders and spacing that the stylesheets add are not all drawn.
+* Tests: `frontend/e2e/word-and-icn.spec.ts` (3); jss-editor and jsg-editor specs adjusted for the new default view.
+
+## Owner report: picture symbol "not visible in the generated PDF"; ICN written or generated (2026-12-03)
+
+* **Cause of the missing picture:** the running server had still not been restarted after the symbol work, and its older live write-back drops `<symbol>`.
+  Reproduced on the current code with the owner's own picture: it prints in the full PDF and the Quick preview.
+* **So that this cannot pass unnoticed:** `API_VERSION` / `CLIENT_API_VERSION` raised to 2. A page in front of a level-1 server now shows the version dialog,
+  which says to stop and start the server. (wp26 and handshake tests updated to level 2.)
+* **Defect found while verifying:** a large symbol crossed the border of its cell. A symbol alone in its cell or paragraph, or taller than 10 mm, now takes a
+  line of its own and is fitted to the width (JSS vendor exception text extended; JSG stylesheet). In a narrow column the row still reserves the chosen height.
+* **ICN:** the Studio's picture chooser and the **Create ICN** dialog offer "Generate the ICN automatically" or "Write the ICN myself"; a written one must start
+  with `ICN-`, and Create ICN refuses a number already used.

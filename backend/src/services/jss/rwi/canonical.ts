@@ -11,6 +11,7 @@ export type Inline =
   | { t: 'text'; text: string }
   | { t: 'mark'; mark: Mark; children: Inline[] }
   | { t: 'br' }
+  | { t: 'symbol'; src: string; height?: string }
   | { t: 'xref'; to?: string; href?: string; children: Inline[] };
 
 export type ListType = 'alpha' | 'roman' | 'number' | 'bullet' | 'dash';
@@ -38,7 +39,7 @@ export const META_ORDER = ['bookName', 'systemName', 'security', 'publicationNo'
 
 export const isSection = (n: Block | Section): n is Section => n.k === 'section';
 export const text = (s: string): Inline[] => (s ? [{ t: 'text', text: s }] : []);
-export const plain = (inl: Inline[]): string => inl.map((i) => (i.t === 'text' ? i.text : i.t === 'br' ? ' ' : plain(i.children))).join('');
+export const plain = (inl: Inline[]): string => inl.map((i) => (i.t === 'text' ? i.text : i.t === 'br' ? ' ' : i.t === 'symbol' ? '' : plain(i.children))).join('');
 
 // ── writing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -49,6 +50,7 @@ export function inlineXml(inl: Inline[]): string {
   return inl.map((i) => {
     if (i.t === 'text') return esc(i.text);
     if (i.t === 'br') return '<br/>';
+    if (i.t === 'symbol') return `<symbol${at('src', i.src)}${at('height', i.height)}/>`;
     if (i.t === 'xref') return `<xref${at('to', i.to)}${at('href', i.href)}>${inlineXml(i.children)}</xref>`;
     return `<${i.mark}>${inlineXml(i.children)}</${i.mark}>`;
   }).join('');
@@ -122,6 +124,7 @@ function inlineOf(e: Element, stopAt: Set<string> = new Set()): Inline[] {
     if (stopAt.has(name)) continue;
     if (MARKS.has(name)) out.push({ t: 'mark', mark: name as Mark, children: inlineOf(c) });
     else if (name === 'br') out.push({ t: 'br' });
+    else if (name === 'symbol') out.push({ t: 'symbol', src: attr(c, 'src') ?? '', ...(attr(c, 'height') !== undefined ? { height: attr(c, 'height') } : {}) });
     else if (name === 'xref') out.push({ t: 'xref', ...(attr(c, 'to') !== undefined ? { to: attr(c, 'to') } : {}), ...(attr(c, 'href') !== undefined ? { href: attr(c, 'href') } : {}), children: inlineOf(c) });
   }
   return out;
@@ -138,6 +141,7 @@ function partsOf(e: Element): Part[] {
     else if (c.tagName === 'list') { flush(); parts.push(listOf(c)); }
     else if (MARKS.has(c.tagName)) run.push({ t: 'mark', mark: c.tagName as Mark, children: inlineOf(c) });
     else if (c.tagName === 'br') run.push({ t: 'br' });
+    else if (c.tagName === 'symbol') run.push({ t: 'symbol', src: attr(c, 'src') ?? '', ...(attr(c, 'height') !== undefined ? { height: attr(c, 'height') } : {}) });
     else if (c.tagName === 'xref') run.push({ t: 'xref', ...(attr(c, 'to') !== undefined ? { to: attr(c, 'to') } : {}), ...(attr(c, 'href') !== undefined ? { href: attr(c, 'href') } : {}), children: inlineOf(c) });
   }
   flush();

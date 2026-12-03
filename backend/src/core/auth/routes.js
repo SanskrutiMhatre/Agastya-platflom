@@ -59,6 +59,8 @@ function registerAuthRoutes(deps) {
     securityPolicy = null,
     // P3-6: 'standalone' (default accounts, docs/phase3/standalone.md) or 'server' (the setup screen); config.deployment
     deployment = 'server',
+    // false: a standalone edition with no administrator account; the first-run setup neither shows nor works
+    adminSetup = true,
   } = deps;
   /*
     WP-29 (ENT-003, G-REL-8): critical actions - sign-in, platform role and account state, project membership, release decisions - write
@@ -124,7 +126,7 @@ function registerAuthRoutes(deps) {
     same person either way.
   */
   app.get('/api/auth/setup', publicRoute('Reports whether the app still has no administrator; the sign-in screen needs this before anyone can authenticate. Standalone (P3-6): also the fixed, published default credentials still in use, to this computer only, until acknowledged.'), (req, res) => {
-    const out = { setupRequired: !store.anyAdminExists(), deployment };
+    const out = { setupRequired: adminSetup && !store.anyAdminExists(), deployment };
     /*
       P3-6: the first-launch screen of a standalone installation shows the default credentials (fixed by the owner, printed by the installer
       and in the documentation) until someone acknowledges it. Only on this computer (loopback peer), only the accounts that still have
@@ -155,6 +157,7 @@ function registerAuthRoutes(deps) {
 
       // Cheap pre-check for a clear error. It is NOT the guard — that is the
       // re-check inside the transaction below, which is the one that matters.
+      if (!adminSetup) return res.status(403).json({ error: 'This edition has no administrator account.', code: 'NO_ADMIN_SETUP' });
       if (store.anyAdminExists()) {
         return res.status(409).json({ error: 'This application has already been set up.', code: 'ALREADY_SETUP' });
       }

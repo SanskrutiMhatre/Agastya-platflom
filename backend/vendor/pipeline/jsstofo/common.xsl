@@ -104,6 +104,26 @@
         <fo:block/>
     </xsl:template>
 
+    <!-- Agastya (see docs/JSS_VENDOR_EXCEPTIONS.md): an authored symbol, a small picture in the line of text, also in table
+         cells. Only <symbol src="..."> matches; S1000D's <symbol infoEntityIdent="..."> is not this element. -->
+    <xsl:template match="symbol[@src]">
+        <xsl:variable name="h"><xsl:choose><xsl:when test="@height"><xsl:value-of select="@height"/></xsl:when><xsl:otherwise>5mm</xsl:otherwise></xsl:choose></xsl:variable>
+        <!-- a picture of some size (taller than 10mm) is not a character of the line: it takes a line of its own, like a symbol that stands alone -->
+        <xsl:variable name="large" select="(contains($h, 'mm') and number(substring-before($h, 'mm')) &gt; 10) or (contains($h, 'cm') and number(substring-before($h, 'cm')) &gt; 1)
+            or (contains($h, 'in') and number(substring-before($h, 'in')) &gt; 0.4) or (contains($h, 'pt') and number(substring-before($h, 'pt')) &gt; 28)"/>
+        <xsl:choose>
+            <!-- as large as the height allows, and never wider than the room it stands in (a cell) -->
+            <xsl:when test="$large or (count(../*) = 1 and not(../text()[normalize-space()]))">
+                <fo:block>
+                    <fo:external-graphic src="url('{@src}')" width="100%" height="{$h}" content-height="scale-to-fit" content-width="scale-to-fit" scaling="uniform"/>
+                </fo:block>
+            </xsl:when>
+            <xsl:otherwise>
+                <fo:external-graphic src="url('{@src}')" content-height="{$h}" content-width="scale-to-fit" scaling="uniform" alignment-baseline="middle"/>
+            </xsl:otherwise>
+        </xsl:choose>
+    </xsl:template>
+
     <!-- ==================================================================== -->
     <!--                          CROSS REFERENCES                             -->
     <!-- ==================================================================== -->

@@ -135,6 +135,12 @@
     </fo:static-content>
   </xsl:template>
 
+  <!-- the id an element prints: its generated one, or the mark of a Quick preview of one part (services/previewPart.ts puts `qp` on a generated copy) -->
+  <xsl:template name="node-id">
+    <xsl:param name="node" select="."/>
+    <xsl:choose><xsl:when test="$node/@qp"><xsl:value-of select="$node/@qp"/></xsl:when><xsl:otherwise><xsl:value-of select="generate-id($node)"/></xsl:otherwise></xsl:choose>
+  </xsl:template>
+
   <!-- ===== inline text ===== -->
   <xsl:template match="b" mode="inline"><fo:inline font-weight="bold"><xsl:apply-templates mode="inline"/></fo:inline></xsl:template>
   <xsl:template match="i" mode="inline"><fo:inline font-style="italic"><xsl:apply-templates mode="inline"/></fo:inline></xsl:template>
@@ -142,6 +148,24 @@
   <xsl:template match="sup" mode="inline"><fo:inline baseline-shift="super" font-size="75%"><xsl:apply-templates mode="inline"/></fo:inline></xsl:template>
   <xsl:template match="sub" mode="inline"><fo:inline baseline-shift="sub" font-size="75%"><xsl:apply-templates mode="inline"/></fo:inline></xsl:template>
   <xsl:template match="br" mode="inline"><fo:block/></xsl:template>
+  <!-- a symbol in the line of text (also in table cells): its own proportions, at the given height -->
+  <xsl:template match="symbol" mode="inline">
+    <xsl:variable name="h"><xsl:choose><xsl:when test="@height"><xsl:value-of select="@height"/></xsl:when><xsl:otherwise>5mm</xsl:otherwise></xsl:choose></xsl:variable>
+    <!-- a picture of some size (taller than 10mm) is not a character of the line: it takes a line of its own, like a symbol that stands alone -->
+    <xsl:variable name="large" select="(contains($h, 'mm') and number(substring-before($h, 'mm')) &gt; 10) or (contains($h, 'cm') and number(substring-before($h, 'cm')) &gt; 1)
+        or (contains($h, 'in') and number(substring-before($h, 'in')) &gt; 0.4) or (contains($h, 'pt') and number(substring-before($h, 'pt')) &gt; 28)"/>
+    <xsl:choose>
+        <!-- as large as the height allows, and never wider than the room it stands in (a cell) -->
+        <xsl:when test="$large or (count(../*) = 1 and not(../text()[normalize-space()]))">
+            <fo:block>
+                <fo:external-graphic src="url('{@src}')" width="100%" height="{$h}" content-height="scale-to-fit" content-width="scale-to-fit" scaling="uniform"/>
+            </fo:block>
+        </xsl:when>
+        <xsl:otherwise>
+            <fo:external-graphic src="url('{@src}')" content-height="{$h}" content-width="scale-to-fit" scaling="uniform" alignment-baseline="middle"/>
+        </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
   <xsl:template match="xref" mode="inline">
     <fo:basic-link internal-destination="{@to}"><xsl:apply-templates mode="inline"/></fo:basic-link>
   </xsl:template>

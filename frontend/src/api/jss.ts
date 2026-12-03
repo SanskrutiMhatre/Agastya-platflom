@@ -1,5 +1,6 @@
 // Calls for JSS authoring (backend/src/routes/jss.ts). The document is one XML file per project; the server validates it against jss-1.0.xsd and the stencil's rules.
 
+import type { PreviewPart } from '../lib/previewPart';
 import { get, post, put, request } from './client';
 
 export interface JssFinding { severity: 'error' | 'warning'; rule: string; message: string; line: number; location: string }
@@ -31,7 +32,7 @@ export const jssApi = {
   save: (id: string, xml: string, baseHash?: string) => put<{ hash: string; report: JssReport; merged?: boolean; xml?: string }>(P(id), { xml, baseHash }),
   validate: (id: string, xml?: string) => post<JssReport>(`${P(id)}/validate`, xml === undefined ? {} : { xml }),
   /** The editor's Quick preview: the saved document rendered by the server as a draft PDF (not the publication; nothing is published). */
-  preview: async (id: string): Promise<Blob> => (await request<Response>('POST', `${P(id)}/preview`, {}, { raw: true })).blob(),
+  preview: async (id: string, part?: PreviewPart): Promise<Blob> => (await request<Response>('POST', `${P(id)}/preview`, part ? { part } : {}, { raw: true })).blob(),
 };
 
 /** What an import or an export found, in plain language (the server writes the messages). */

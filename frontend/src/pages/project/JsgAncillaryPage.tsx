@@ -12,7 +12,9 @@ import { ApiError } from '../../api/client';
 import { jsgApi } from '../../api/jsg';
 import { Icon } from '../../components/Icon';
 import { PageHeader } from '../../components/PageHeader';
-import { Callout, Loading, Pill, Spinner, errText } from '../../components/ui';
+import { Callout, Loading, Pill, Seg, Spinner, errText } from '../../components/ui';
+import { pictureHost } from '../../word/pictures';
+import { mountJsgPage } from '../../word/jsgPage';
 import { canBuild, canWrite, useProject } from '../../layouts/ProjectShell';
 import { newPara, text, type Front, type Inline, type JsgDoc, type Para } from '../../jsg/model';
 import { coverCard } from '../../jsg/shared';
@@ -59,7 +61,7 @@ const CERT_DEFAULT_ISPL = 'Certified that this document no. {docNo} contains {to
 const HAS_KEY: Record<string, keyof Front['has'] | null> = { certificate: 'certificate', associated: 'associated', amendments: null, warning: null, demolition: null, firstAid: null, abbreviations: null, preface: 'preface', dos: 'dos', donts: 'donts', important: 'important', photos: 'photos', contents: null, listOfFigures: null, listOfTables: null, cover: null, supplied: 'supplied' };
 
 /** The text of some inline runs, with a line break as a new line. Marks are dropped (the text is kept; bold and italic come back only when the text is not edited). */
-const toText = (runs: Inline[]): string => runs.map((r) => (r.t === 'text' ? r.text : r.t === 'br' ? '\n' : r.t === 'xref' ? toText(r.children) : toText(r.children))).join('');
+const toText = (runs: Inline[]): string => runs.map((r) => (r.t === 'text' ? r.text : r.t === 'br' ? '\n' : r.t === 'symbol' ? '' : r.t === 'xref' ? toText(r.children) : toText(r.children))).join('');
 /** The runs for edited text: unchanged text keeps its original runs (and so its bold and italic). */
 const fromText = (s: string, original?: Inline[]): Inline[] => {
   if (original && toText(original) === s) return original;
@@ -82,6 +84,7 @@ export function JsgAncillaryPage() {
   const [saving, setSaving] = useState(false);
   const [building, setBuilding] = useState(false);
   const [sel, setSel] = useState('cover');
+  const [view, setView] = useState<'page' | 'form'>('page');
   const [pictures, setPictures] = useState<Array<{ src: string; name: string; url: string }>>([]);
 
   const load = useCallback(async () => {
@@ -190,15 +193,30 @@ export function JsgAncillaryPage() {
         </section>
 
         <section className="card v2-anc-edit" aria-labelledby="jsga-edit-h">
-          <div className="card-head"><h3 id="jsga-edit-h"><Icon name="file" />{page.label}{!printed(page) ? <Pill tone="warning">not printed</Pill> : null}</h3></div>
+          <div className="card-head"><h3 id="jsga-edit-h"><Icon name="file" />{page.label}{!printed(page) ? <Pill tone="warning">not printed</Pill> : null}</h3>
+            <Seg label="How to edit" value={view} onChange={setView} options={[{ value: 'page', label: 'Page', title: 'Type on the page, as in a word processor' }, { value: 'form', label: 'Form' }]} /></div>
           <div className="card-body pp-form" data-testid="jsg-anc-editor">
             <p className="pp-note">{page.hint}</p>
-            <PageEditor ispl={docType === 'ispl'} page={page} doc={doc} front={front} writable={writable} touch={touch} pictures={pictures} tick={tick} />
+            {view === 'page'
+              ? <PageView key={`${page.id}:${HAS_KEY[page.id] ? front.has[HAS_KEY[page.id] as keyof Front['has']] : ''}:${writable}:${hash}`} projectId={id} doc={doc} pageId={page.id} ispl={docType === 'ispl'} readOnly={!writable} touch={touch} />
+              : <PageEditor ispl={docType === 'ispl'} page={page} doc={doc} front={front} writable={writable} touch={touch} pictures={pictures} tick={tick} />}
           </div>
         </section>
       </div>
     </div>
   );
+}
+
+/** The word-processor view of one page; it edits the document's model in place, like the form. */
+function PageView({ projectId, doc, pageId, ispl, readOnly, touch }: { projectId: string; doc: JsgDoc; pageId: string; ispl: boolean; readOnly: boolean; touch: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!host.current) return undefined;
+    const pictures = pictureHost(projectId);
+    const view = mountJsgPage(host.current, { doc, pageId, ispl, readOnly, touch, symbols: pictures, imageUrl: pictures.url });
+    return () => view.destroy();
+  }, [projectId, doc, pageId, ispl, readOnly, touch]);
+  return <div ref={host} data-testid="jsg-anc-page" />;
 }
 
 // ── the editors ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────

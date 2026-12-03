@@ -1,7 +1,7 @@
 // Builds packaging/assets/agastya.ico (and agastya-256.png) from agastya.svg using a locally installed Chrome/Chromium.
 // Only needed when the artwork changes; the generated .ico is committed so a release build does not need a browser.
 //   node packaging/assets/make-icon.mjs            (set CHROMIUM_PATH if Chrome is not found automatically)
-// The artwork is a neutral placeholder. Replace agastya.svg with the organisation's mark and run this again.
+// The artwork is the Agastya compass mark (also frontend/src/components/BrandMark.tsx and the favicon in frontend/index.html).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';

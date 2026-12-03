@@ -24,6 +24,12 @@ import { completePmStatus } from './pmHeader';
 import { FileMemo } from './fileMemo';
 
 const pmc = vendor('engine/pmc');
+/** The vendored publication reader and writer, typed, for the other publications of a project (services/publications.ts). */
+export const pmWriter: {
+  parsePm(xml: string): { meta?: unknown; entries: PmEntry[] };
+  serialisePm(model: { meta?: unknown; entries: PmEntry[] }): string;
+  countEntries(entries: PmEntry[]): { total: number; dms: number };
+} = pmc;
 const { dmCodeString, pmCodeString } = vendor('engine/resolveDmRefs');
 
 export interface PmEntry {

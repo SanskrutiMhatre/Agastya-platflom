@@ -351,7 +351,7 @@ end;
 // S-1-5-18 SYSTEM, S-1-5-32-544 Administrators, S-1-5-19 LOCAL SERVICE, S-1-5-32-545 Users, S-1-5-11 Authenticated Users.
 procedure LockDownFolder(const Dir: String);
 var
-  Icacls, Who: String;
+  Icacls, Who: String;  
 begin
   ForceDirectories(Dir);
   Icacls := ExpandConstant('{sys}\icacls.exe');

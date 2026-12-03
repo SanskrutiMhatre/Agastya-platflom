@@ -1062,6 +1062,8 @@ export function rename(el: Element, newName: string, g: Grammar | null): Element
 
 export function deleteElement(el: Element, g: Grammar | null): ModelSelection {
   const parent = el.parentNode as Element;
+  // A figure cannot exist without a graphic, so deleting its only one deletes the figure (title and all); one undo brings both back.
+  if (el.nodeName === 'graphic' && parent.nodeName === 'figure' && !elementChildren(parent).some((c) => c !== el && c.nodeName === 'graphic')) return deleteElement(parent, g);
   const prev = el.previousElementSibling;
   const next = el.nextElementSibling;
   const ref = el.nextSibling;

@@ -25,8 +25,9 @@ import { SqliteJobRepository, type JobRepository, type JobRow, type JobLogRow, t
 import { SqliteCollabRepository, type CollabRepository, type CollabDocRow, type CollabUpdateRow, type CollabUpdateIn } from './collabRepository';
 import { SqlitePdfAnnotationRepository, type PdfAnnotationRepository } from './pdfAnnotationRepository';
 import { SqliteGitlabRepository, type GitlabRepository } from './gitlabRepository';
+import { SqliteIssueRepository, type IssueRepository } from './issueRepository';
 
-export type { ProjectRegistry, SnsRepository, ProjectConfigRepository, ReferenceRepository, ActivityRepository, CirLinkRepository, ExtensionRepository, LifecycleRepository, RetentionRepository, AuditRepository, AccessRepository, UnitOfWork, LeaseRepository, LeaseRow, JobRepository, JobRow, JobLogRow, JobState, PdfAnnotationRepository, GitlabRepository, CollabRepository, CollabDocRow, CollabUpdateRow, CollabUpdateIn };
+export type { ProjectRegistry, SnsRepository, ProjectConfigRepository, ReferenceRepository, ActivityRepository, CirLinkRepository, ExtensionRepository, LifecycleRepository, RetentionRepository, AuditRepository, AccessRepository, UnitOfWork, LeaseRepository, LeaseRow, JobRepository, JobRow, JobLogRow, JobState, PdfAnnotationRepository, GitlabRepository, CollabRepository, CollabDocRow, CollabUpdateRow, CollabUpdateIn, IssueRepository };
 
 export interface Repositories extends UnitOfWork {
   /** The engine behind these repositories ('sqlite'); a contract test and the migration runner use it to pick a dialect. */
@@ -59,6 +60,8 @@ export interface Repositories extends UnitOfWork {
   gitlab: GitlabRepository;
   /** Phase 3 (P3-1): live co-editing rooms and their Yjs update logs. */
   collab: CollabRepository;
+  /** Issue reports and the administrator's responses (migration 031). */
+  issues: IssueRepository;
 }
 
 export function createSqliteRepositories(db: SqlDatabase): Repositories {
@@ -85,5 +88,6 @@ export function createSqliteRepositories(db: SqlDatabase): Repositories {
     pdfAnnotations: new SqlitePdfAnnotationRepository(db),
     gitlab: new SqliteGitlabRepository(db),
     collab: new SqliteCollabRepository(db),
+    issues: new SqliteIssueRepository(db),
   };
 }

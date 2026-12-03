@@ -30,6 +30,7 @@ import * as jobs from '../services/jobs';
 import { importDocx } from '../services/jsg/docx';
 import { importIsplDocx } from '../services/jsg/docx-ispl';
 import { diskUpload, discard, tooLarge } from '../services/uploads';
+import { readPreviewPart } from '../services/previewPart';
 
 export function registerJsgRoutes(app: Express): void {
   app.get('/api/jsg/types', requireAuth(), wrap((_req, res) => {
@@ -86,7 +87,8 @@ export function registerJsgRoutes(app: Express): void {
   // Nothing is published: never released, no build state, no reload of the PDF views, not in the publication history.
   app.post(`${base}/preview`, requireProject('reviewer', { from: 'param', cap: 'publish.preview' }), wrap(async (req, res) => {
     needJsg(req);
-    const out = await jobs.run<JsgBuild & { jobId?: string }>({ kind: 'jsg-preview', projectId: req.project.id, params: {}, actor: actorOf(req) });
+    const part = readPreviewPart(req.body?.part);          // one module, the one the author is in; none: the whole document
+    const out = await jobs.run<JsgBuild & { jobId?: string }>({ kind: 'jsg-preview', projectId: req.project.id, params: part ? { part } : {}, actor: actorOf(req) });
     res.set('X-Build-Ms', String(out.totalMs ?? '')).set('X-Job-Id', String(out.jobId ?? ''));
     res.type('application/pdf').sendFile(out.pdf);
   }));

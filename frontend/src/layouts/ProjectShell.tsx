@@ -5,6 +5,7 @@
 // (<StatusItems>). Opening a project lands in the Editor, because that is where work happens (the owner's rule); the editors draw their own
 // header and status bar (editors/host), so on the editor page the shell shows only the activity bar, in the compact density.
 
+import { BrandMark } from '../components/BrandMark';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -110,7 +111,7 @@ function ProjectShellFor({ id }: { id: string }) {
         <SkipLink />
         {inEditor ? null : (
           <header className="topbar" data-testid="project-bar">
-            <Link to="/overview" className="brand" aria-label={`${appName} home`} title={`${appName} home`}><span className="brand-mark"><Icon name="book" size={20} /></span></Link>
+            <Link to="/overview" className="brand" aria-label={`${appName} home`} title={`${appName} home`}><span className="brand-mark"><BrandMark size={20} /></span></Link>
             <nav className="crumbs" aria-label="Breadcrumb">
               {atHome ? <>
                 <Link to={isCir ? '/cir' : '/projects'}>{isCir ? 'Repository' : 'Projects'}</Link>
@@ -164,4 +165,5 @@ const PIN_KEY = 'agastya.rail.pinned';
 const switcherPages = [
   { to: '/overview', label: 'Overview' }, { to: '/workspace', label: 'Workspace' }, { to: '/projects', label: 'Projects' }, { to: '/graphics', label: 'Graphics' },
   { to: '/cir', label: 'CIR' }, { to: '/notifications', label: 'Notifications' }, { to: '/settings', label: 'Settings' },
+  { to: '/issues', label: 'Issues' }, { to: '/sop', label: 'SOP' }, { to: '/about', label: 'About' },
 ];

@@ -322,6 +322,7 @@
       <xsl:call-template name="ispl-head-foot"><xsl:with-param name="landscape" select="true()"/><xsl:with-param name="blank" select="true()"/></xsl:call-template>
       <fo:flow flow-name="xsl-region-body">
         <fo:block id="pl-{generate-id()}" font-size="1pt" line-height="1pt">&#160;</fo:block>
+        <xsl:if test="@qp"><fo:block id="{@qp}"/></xsl:if>
         <xsl:if test="@divider = 'true'">
           <fo:block text-align="center" font-weight="bold" font-size="36pt" color="{$color.heading}" line-height="46.6pt" space-before="30mm" break-after="page">
             PLATE &#8211; <xsl:value-of select="@ref"/><fo:block/><xsl:value-of select="translate(@title, $lower, $upper)"/>
@@ -481,8 +482,10 @@
     <fo:page-sequence master-reference="il-seq" format="1" initial-page-number="auto" font-family="{$font.body}" font-size="12pt">
       <xsl:call-template name="ispl-head-foot"><xsl:with-param name="landscape" select="true()"/><xsl:with-param name="blank" select="true()"/></xsl:call-template>
       <fo:flow flow-name="xsl-region-body">
+        <xsl:if test="appendices/@qp"><fo:block id="{appendices/@qp}"/></xsl:if>
         <fo:block break-before="odd-page" text-align="center" font-weight="bold" font-size="28pt" color="{$color.heading}" line-height="36pt" space-before="55mm">APPENDICES</fo:block>
         <xsl:for-each select="appendices/appendix">
+          <xsl:if test="@qp"><fo:block id="{@qp}" break-before="odd-page"/></xsl:if>
           <fo:block id="ax-{generate-id()}" break-before="odd-page" text-align="right" font-weight="bold" font-size="14pt" color="{$color.heading}">APPX &#8216;<xsl:value-of select="@label"/>&#8217;</fo:block>
           <fo:block text-align="center" font-weight="bold" font-size="14pt" color="{$color.heading}" space-after="10pt" keep-with-next.within-page="always"><xsl:value-of select="translate(@title, $lower, $upper)"/></fo:block>
           <xsl:for-each select="*">

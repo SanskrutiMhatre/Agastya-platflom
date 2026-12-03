@@ -7,6 +7,7 @@
 // chapter, or tick it to add it to the selected chapter; drag a module back to unassign it), with up/down buttons for keyboard users; the
 // PDF preview view shows the built PDF on a themed canvas. The build settings with the list of builds stay on the right in both.
 
+import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import '../../styles/pages/structure.css';   // WP-35: this page's styles load with its chunk
 import { useNavigate } from 'react-router-dom';
@@ -291,6 +292,7 @@ export function PublicationPage() {
       <PubTopbar downloadHref={built ? contentApi.pdfUrl(id, true) : null} canBuild={writable} busy={busy !== null} onBuild={() => void build(false)} popout={{ id }} />
       <PubStatus jobs={jobs} pdf={lastPdf} view={pdfView} busy={busy === 'build'} />
       <div className="tabs pub-views" role="tablist" aria-label="Publication view">
+        <Link to={`/projects/${id}/publications`} className="btn sm pub-all" data-testid="all-publications" title="Create and manage the publication modules of this project"><Icon name="plus" size={14} />Publications</Link>
         <button type="button" className="tab" role="tab" aria-selected={view === 'arrange'} onClick={() => setView('arrange')} data-testid="pub-view-arrange">Arrange</button>
         <button type="button" className="tab" role="tab" aria-selected={view === 'pdf'} onClick={() => setView('pdf')} data-testid="pub-view-pdf">PDF preview</button>
       </div>

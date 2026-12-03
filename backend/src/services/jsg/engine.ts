@@ -26,6 +26,7 @@ import { injectPdfInfo, firstText, type PdfInfo } from '../pdfInfo';
 import { assertJsgPublishable, jsgTypeOfProject, JSG_ENGINE_DIR, SOURCE_NAME, readSource } from './service';
 import { tempNameFor, commitFile, discardTemp } from '../../storage/atomicWrite';
 import { buildKeys, pdfSignature } from '../buildCache';
+import { markJsgDoc, cutFoFile, type PreviewPart, type Marks } from '../previewPart';
 
 const paths = vendor('engine/paths');
 const fontConf = vendor('engine/fontconf');
@@ -129,8 +130,9 @@ const QUICK_PREVIEW_FO = '_quick-preview.fo';
  * draft: into _quick-preview.pdf, never claiming a release (the NOT RELEASED marks), with no build state and no reload of the PDF views, so the
  * document's PDF, its download and the release flow are untouched. It waits in the same queue as a build (the two share the watermark file).
  */
-export function buildJsgPdf(projectId: string, opts: { preview?: boolean } = {}): Promise<JsgBuild> {
+export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?: PreviewPart } = {}): Promise<JsgBuild> {
   const preview = !!opts.preview;
+  const part = preview ? opts.part : undefined;                 // only a Quick preview is cut to one part
   const PDF_OUT = preview ? QUICK_PREVIEW_PDF : PDF_NAME; const FO_OUT = preview ? QUICK_PREVIEW_FO : FO_NAME;
   return serial(`${projectId}:jsg`, async () => {
     const log = (message: string, extra: Record<string, unknown> = {}): void => { console.log(`[jsg:${projectId}] ${message}`); broadcast(projectId, { type: 'progress', message, ...extra, ...(preview ? { preview: true } : {}) } as any); };
@@ -138,7 +140,7 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean } = {})
     // Phase 7 (PERF-012, services/buildCache.ts): nothing this build reads changed since the last one of the same kind, and its PDF is still
     // the file it wrote: that PDF is the answer (two FOP passes for a handbook whose certificate cites the page count otherwise)
     const statePath = path.join(projectDirFor(projectId), preview ? QUICK_PREVIEW_STATE : BUILD_STATE);
-    const keys = buildKeys(projectId, preview ? 'jsg-preview' : 'jsg'); const key = keys?.key ?? null;
+    const keys = buildKeys(projectId, preview ? 'jsg-preview' : 'jsg', part ? { part } : {}); const key = keys?.key ?? null;
     const kept = readState(statePath);
     const outAbs = path.join(projectDirFor(projectId), PDF_OUT);
     if (key && kept?.inputKey === key && kept.pdfSig && kept.pdfSig === pdfSignature(outAbs)) {
@@ -181,14 +183,23 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean } = {})
     // killed mid-build never leaves a torn jsg-output.pdf
     const pdfTmp = tempNameFor(path.join(dir, PDF_OUT)); const pdfTmpName = path.basename(pdfTmp);
 
+    // Quick preview of one module: a marked copy of the saved document is rendered, and the FO is cut to the marks
+    let input = SOURCE_NAME; let marks: Marks | undefined;
+    if (part) {
+      const marked = markJsgDoc(sourceXml, part);
+      input = '_quick-preview-doc.xml'; marks = marked.marks;
+      fs.writeFileSync(path.join(dir, input), marked.xml, 'utf8');
+    }
+
     try {
       const render = async (total?: number): Promise<void> => {
         log('Rendering XSL-FO (JSG engine)...');
         const params = ['--stringparam', 'classification', classification, '--stringparam', 'assets.url', assetsUrl, ...(total ? ['--stringparam', 'pages.total', String(total)] : [])];
-        const x = await run(paths.XSLTPROC, ['--nonet', ...params, '-o', FO_OUT, stylesheet, SOURCE_NAME], dir);
+        const x = await run(paths.XSLTPROC, ['--nonet', ...params, '-o', FO_OUT, stylesheet, input], dir);
         for (const l of x.stderr.split(/\r?\n/)) if (l.trim()) warnings.push(l.trim());
         gate.verifyUnchanged();                       // what is rendered is what was validated
         const foAbs = path.join(dir, FO_OUT);
+        if (marks) cutFoFile(foAbs, marks);
         { const m = foGuard.formatConfine(foGuard.confineFo(foAbs, { baseDir: dir, roots: [JSG_ENGINE_DIR, path.join(workspaceDir, 'templates')] })); if (m) { log(`Security: ${m}`); warnings.push(m); } }   // WP-02 / SEC-003
         if (wm) markFo(foAbs, wm.uri, wm.repeat);
         try { injectPdfInfo(foAbs, info); } catch (e) { log(`PDF document properties not written: ${(e as Error).message}`); }
@@ -209,7 +220,7 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean } = {})
       };
       await render();
       // the certificate may say how many pages the book has ({total}): the first render counts them, the second prints the number. (Every other page number is a citation FOP resolves itself.)
-      if (/\{total\}/.test(sourceXml)) {
+      if (!marks && /\{total\}/.test(sourceXml)) {
         const counted = pdfPageCount(pdfTmp);
         if (counted) { log(`The certificate cites the page count: ${counted} pages. Rendering again...`); await render(counted); }
       }

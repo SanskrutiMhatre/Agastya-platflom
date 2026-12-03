@@ -37,7 +37,7 @@ const ADAPTER: DocAdapter<JssDocument> = {
   save: (id, xml, hash) => jssApi.save(id, xml, hash),
   validate: (id, xml) => jssApi.validate(id, xml),
   build: (id) => contentApi.build(id),
-  preview: (id) => jssApi.preview(id),
+  preview: (id, part) => jssApi.preview(id, part),
   pdfUrl: (id, download) => contentApi.pdfUrl(id, download),
   builtNote: (out) => `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s${out.releaseLabel ? ` · ${out.releaseLabel}` : ' · stamped NOT RELEASED'}`,
   findingsWhere: 'listed below the page',
@@ -173,7 +173,7 @@ export function JssEditorPage() {
       topActions={<>
         <button className="btn" onClick={() => void host.check()} disabled={!loaded || checking} data-testid="jss-check" title="Check the document for problems without saving or building">{checking ? <Spinner /> : <Icon name="shield" size={16} className="ico" />}Check</button>
         <QuickPreview onRun={() => void host.preview()} busy={previewing} disabled={!canBuild(can) || building || !loaded} testId="jss-quick-preview" autoTestId="jss-preview-auto" auto={host.autoPreview} setAuto={host.setAutoPreview}
-          title={!canBuild(can) ? 'Reviewers, editors and owners can preview the PDF' : 'Save, then render this document as a draft PDF beside the editor (not the publication: nothing is released or recorded)'} />
+          title={!canBuild(can) ? 'Reviewers, editors and owners can preview the PDF' : 'Save, then render only the section you are in as a draft PDF beside the editor (Generate PDF builds the whole publication)'} />
         <button className="btn primary" onClick={() => void host.generate()} disabled={!canBuild(can) || building || previewing || !loaded} data-testid="jss-generate" title={!canBuild(can) ? 'Reviewers, editors and owners can build the PDF' : 'Save, then build the whole publication as a PDF'}>{building ? <Spinner /> : <Icon name="play" size={16} className="ico" />}{building ? 'Building…' : 'Generate PDF'}</button>
       </>}
       actions={<>

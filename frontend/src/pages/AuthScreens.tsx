@@ -3,6 +3,7 @@
 // forced-password-change gate. The server enforces the gates; these screens are
 // simply the only way out of them.
 
+import { BrandMark } from '../components/BrandMark';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { authApi, type DefaultCredential } from '../api';
 import { saveTextAs } from '../lib/saveTextAs';
@@ -18,7 +19,7 @@ function Frame({ title, sub, children, testId, wide }: { title: string; sub?: st
     <main className="v2-auth">
       <div className={`card raised v2-auth-card${wide ? ' v2-auth-card-wide' : ''}`} data-testid={testId}>
         <div className="row v2-auth-brand">
-          <span className="brand-mark"><Icon name="book" size={18} /></span><strong>Agastya Platform</strong>
+          <span className="brand-mark"><BrandMark size={20} /></span><strong>Agastya Platform</strong>
         </div>
         <h1>{title}</h1>
         {sub ? <p className="v2-sub">{sub}</p> : <div className="v2-auth-gap" />}

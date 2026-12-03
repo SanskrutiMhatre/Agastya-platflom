@@ -99,6 +99,7 @@ export function buildCommands(): Command[] {
   add({ id: 'insert.acronym', label: 'Acronym…', icon: 'acronym', group: 'Insert', run: (a, ed) => a.dialogs.acronym(ed!), enabled: (a, ed) => editable(a, ed) && ed.canInsert('acronym') });
   add({ id: 'insert.verbatim', label: 'Verbatim text', icon: 'verbatim', group: 'Insert', run: (_, ed) => ed!.insertElementNamed('verbatimText'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('verbatimText') });
   add({ id: 'insert.footnote', label: 'Footnote', icon: 'footnote', group: 'Insert', run: (_, ed) => ed!.insertElementNamed('footnote'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('footnote') });
+  add({ id: 'insert.symbol', label: 'Picture symbol…', icon: 'figure', group: 'Insert', run: (a, ed) => a.dialogs.symbolPicture(ed!), enabled: (a, ed) => editable(a, ed) && ed.canInsert('symbol') });
   add({ id: 'insert.specialChar', label: 'Special character…', icon: 'symbol', group: 'Insert', run: (a, ed) => a.dialogs.specialChar(ed!), enabled: editable });
 
   // ---------------------------------------------------------------- Table
@@ -213,7 +214,7 @@ export const RIBBON: RibbonTab[] = [
       { label: 'Safety', items: ['insert.warning', 'insert.caution', 'insert.note'], large: ['insert.warning', 'insert.caution', 'insert.note'] },
       { label: 'Objects', items: ['insert.table', 'insert.figure', 'insert.randomList', 'insert.sequentialList', 'insert.definitionList'], large: ['insert.table', 'insert.figure'] },
       { label: 'References', items: ['insert.internalRef', 'insert.dmRef', 'insert.externalPubRef'], large: ['insert.internalRef', 'insert.dmRef'] },
-      { label: 'Inline', items: ['insert.acronym', 'insert.specialChar'] },
+      { label: 'Inline', items: ['insert.acronym', 'insert.specialChar', 'insert.symbol'] },
     ],
   },
   {
@@ -224,6 +225,7 @@ export const RIBBON: RibbonTab[] = [
       { label: 'Rows & columns', items: ['table.rowAbove', 'table.rowBelow', 'table.colLeft', 'table.colRight', 'table.deleteRow', 'table.deleteCol'] },
       { label: 'Merge', items: ['table.mergeRight', 'table.mergeDown', 'table.split'] },
       { label: 'Cell alignment', items: ['table.alignLeft', 'table.alignCenter', 'table.alignRight', 'table.alignJustify', 'table.valignTop', 'table.valignMiddle', 'table.valignBottom'] },
+      { label: 'Symbols', items: ['insert.specialChar', 'insert.symbol'] },
       { label: 'Table', items: ['table.header', 'table.properties', 'table.delete'] },
     ],
   },

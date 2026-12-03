@@ -2,6 +2,7 @@
 // editor to run again when its button is pressed. Generate does not need the editor's text, so
 // when no editor answers it builds the publication itself.
 
+import { BrandMark } from '../components/BrandMark';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { contentApi } from '../api';
@@ -63,7 +64,7 @@ export function PreviewWindow() {
     <div className="v2-popout">
       <header className="v2-popout-bar">
         {/* global UI pass: the top bars' brand mark, the mockup alerts (icon first) without inline styles */}
-        <span className="brand-mark v2-popout-mark" aria-hidden="true"><Icon name="book" size={16} /></span><strong>{title}</strong>
+        <span className="brand-mark v2-popout-mark" aria-hidden="true"><BrandMark size={16} /></span><strong>{title}</strong>
         <button className="btn sm primary" onClick={() => void run()} disabled={busy} data-testid="popout-run">
           {busy ? <Spinner /> : <Icon name={mode === 'quick' ? 'play' : 'rocket'} size={12} />}{mode === 'quick' ? 'Refresh preview' : 'Generate'}
         </button>

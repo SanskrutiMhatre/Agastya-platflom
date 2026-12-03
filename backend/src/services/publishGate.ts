@@ -35,7 +35,7 @@ export type { GateScope, GatePass, GateOptions } from './publishChecks';
 /** The data modules (project-relative paths) a scope covers. */
 export function gateTargets(projectId: string, scope: GateScope): string[] {
   const csdb = csdbRel(readProjectJson(projectId)).replace(/\/+$/, '');
-  if (scope !== 'publication') return [`${csdb}/${scope.file}`];
+  if (scope !== 'publication') return 'files' in scope ? scope.files : [`${csdb}/${scope.file}`];
   const prefix = `${csdb}/`.toLowerCase();
   return publicationSources(projectId).filter((rel) => rel.toLowerCase().startsWith(prefix));
 }

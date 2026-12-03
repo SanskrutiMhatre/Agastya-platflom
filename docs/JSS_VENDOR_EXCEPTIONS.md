@@ -340,3 +340,21 @@ partner company's enterprise code; generated front pages use the publication mod
 **Regression tests.** `backend/test/s1000d-ancillary.test.js`.
 
 **To undo.** Remove the lines marked "DME" and "Ancillary pages" in `config.js` and the new parameters, conditions and template in the three stylesheets.
+
+## Exception: "S1000D symbol reproduction scale" (2026-12-03, owner's request)
+
+`pipeline/s1000dtofo/figures.xsl`: a `<symbol>` with `@reproductionScale` was always printed at `$symbol.size`. It is now `$symbol.size` times the
+scale / 100. Output is unchanged for a scale of 100, a non-number, or no scale.
+
+## Exception: authored symbols in text, `symbol[@src]` (2026-12-03)
+
+**Reason.** The owner asked that symbols can be put into tables in all formats. A JSS document can now hold `<symbol src="Media/..." height="5mm"/>` in any
+text, table cells included (jss-1.0.xsd, our own file), and the JSS stylesheets had no template for it.
+
+**Affected file (one).** `backend/vendor/pipeline/jsstofo/common.xsl`: one added template, `match="symbol[@src]"`, which prints the picture in the line at the
+given height (5mm by default). A symbol that is alone in its cell or paragraph, or taller than 10 mm, takes a line of its own and is kept within the width of it (a large picture used to cross the cell border).
+
+**Isolation.** The match needs an `src` attribute. S1000D's `<symbol infoEntityIdent="...">` has none, the S1000D engine does not include `common.xsl`, and the
+S1000D-through-JSS mapping turns its symbols into `<graphic>` before this stage. No existing document can hold the new element, so existing output does not change.
+
+**Regression tests.** `backend/test/inline-symbol.test.js`, `frontend/e2e/inline-symbol.spec.ts`.

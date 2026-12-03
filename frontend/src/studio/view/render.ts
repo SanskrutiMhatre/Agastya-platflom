@@ -347,6 +347,12 @@ export class Renderer {
           img.src = url;
           img.alt = icn;
           img.className = 'x-symbol-img';
+          // reproduction size: an explicit width/height, else the scale applied to the 10 mm symbol size the PDF uses
+          const sw = lengthToPx(el.getAttribute('reproductionWidth'));
+          const sh = lengthToPx(el.getAttribute('reproductionHeight'));
+          const ss = parseFloat(el.getAttribute('reproductionScale') ?? '');
+          if (sw || sh) { img.style.maxHeight = 'none'; img.style.width = sw ? `${sw}px` : 'auto'; img.style.height = sh ? `${sh}px` : 'auto'; }
+          else if (ss > 0) { img.style.maxHeight = 'none'; img.style.width = 'auto'; img.style.height = `${(10 * 96 / 25.4) * (ss / 100)}px`; }
           d.appendChild(img);
           return this.finishAtomic(el, d, label);
         }
@@ -392,6 +398,18 @@ export class Renderer {
         const wrap = document.createElement('div');
         wrap.className = 'x-graphic-wrap';
         wrap.appendChild(img);
+        const scale = parseFloat(el.getAttribute('reproductionScale') ?? '');
+        if (!rw && !rh && scale > 0) {
+          const apply = () => { if (img.naturalWidth) img.style.width = `min(100%, ${(img.naturalWidth * scale) / 100}px)`; };
+          img.addEventListener('load', apply);
+          apply();
+        }
+        const del = this.gen('span', 'x-graphic-del', '✕');
+        del.dataset.deleteGraphic = '1';
+        del.title = 'Delete this graphic';
+        del.setAttribute('role', 'button');
+        del.setAttribute('aria-label', 'Delete this graphic');
+        wrap.appendChild(del);
         for (const pos of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
           const handle = this.gen('span', `x-resize-handle x-resize-${pos}`);
           handle.dataset.resizeHandle = pos;

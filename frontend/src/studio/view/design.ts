@@ -504,6 +504,13 @@ export class DesignView {
       this.startColumnResize(e, t as HTMLElement);
       return;
     }
+    if ((t as HTMLElement).dataset?.deleteGraphic && e.button === 0) {
+      e.preventDefault();
+      const block = t.closest('.x-atomic-block');
+      const graphic = block ? (this.renderer.xmlOf.get(block) as Element | undefined) : undefined;
+      if (graphic) this.host.deleteElement(graphic);
+      return;
+    }
     if (t.classList.contains('x-resize-handle') && e.button === 0) {
       e.preventDefault();
       this.startImageResize(e, t as HTMLElement);

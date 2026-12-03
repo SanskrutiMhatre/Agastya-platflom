@@ -459,7 +459,13 @@
                   simpler and more predictable than scaling each one.)
                 -->
                 <xsl:when test="@reproductionScale">
-                    <xsl:attribute name="content-height"><xsl:value-of select="$symbol.size"/></xsl:attribute>
+                    <!-- the chosen scale, applied to the symbol size: 100 is $symbol.size, 50 half of it, 200 twice -->
+                    <xsl:attribute name="content-height">
+                        <xsl:choose>
+                            <xsl:when test="number(@reproductionScale) &gt; 0"><xsl:value-of select="concat($symbol.size, ' * ', number(@reproductionScale) div 100)"/></xsl:when>
+                            <xsl:otherwise><xsl:value-of select="$symbol.size"/></xsl:otherwise>
+                        </xsl:choose>
+                    </xsl:attribute>
                     <xsl:attribute name="content-width">scale-down-to-fit</xsl:attribute>
                 </xsl:when>
                 <!-- No attributes: small inline icon -->

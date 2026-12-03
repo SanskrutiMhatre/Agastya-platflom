@@ -16,6 +16,7 @@ import { buildHtmlPublication } from '../htmlPublish';
 import { buildJsgPdf } from '../jsg/engine';
 import { validationFingerprint } from './fingerprint';
 import type { JobKind } from './protocol';
+import { readPreviewPart } from '../previewPart';
 
 export interface KindOutcome { result: unknown; inputHash?: string | null }
 
@@ -53,9 +54,10 @@ export async function runKind(kind: JobKind, projectId: string | null, p: Record
     }
     case 'preview': return { result: await publisher.buildPreview(pid(), String(p.file)) };
     // the JSS and JSG editors' Quick preview: the whole document as a draft beside its PDF (no release, no build state)
-    case 'doc-preview': return { result: await publisher.buildDocumentPreview(pid()) };
-    case 'jsg-preview': return { result: await buildJsgPdf(pid(), { preview: true }) };
+    case 'doc-preview': return { result: await publisher.buildDocumentPreview(pid(), readPreviewPart(p.part)) };
+    case 'jsg-preview': return { result: await buildJsgPdf(pid(), { preview: true, part: readPreviewPart(p.part) }) };
     case 'configured': return { result: await publisher.buildConfiguredPublication(pid(), { productId: str(p.productId), values: Array.isArray(p.values) ? p.values : undefined }) };
+    case 'publication-set': return { result: await publisher.buildOtherPublication(pid(), String(p.publication ?? '')) };
     case 'html': return { result: await buildHtmlPublication(pid(), (p.input ?? undefined) as Parameters<typeof buildHtmlPublication>[1], { allowRuleBreaks: p.allowRuleBreaks === true }) };
     case 'jsg': return { result: await buildJsgPdf(pid()) };
     default: break;

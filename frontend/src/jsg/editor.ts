@@ -10,6 +10,9 @@ import { isClause, newClause, newFigure, newList, newNotice, newPara, newTable, 
   type Align, type Appendix, type Block, type Cell, type Chapter, type Clause, type Figure, type Graphic, type Inline, type JsgDoc, type List, type ListType, type Mark, type Notice, type Orientation, type Para, type Part, type Section, type Table } from './model';
 import { parseJsg, serializeJsg } from './xml';
 import { attachTableResize } from './tableResize';
+import { sheetPart } from './previewMarkers';
+import type { PartTarget } from '../lib/previewPart';
+import { captureCaret, insertAtCaret, pickSymbol, symbolElement, symbolRun } from '../lib/symbols';
 import { confirmDialog } from '../lib/dialogs';
 import { BASE_CSS, escH, injectCss, mk, openMenu, pickGraphic, tabbedBar, type BarTab, type GraphicInfo, type JsgCollab, type JsgEditorLike, type JsgEditorOptions, type JsgFinding, type JsgHost, type JsgLiveSurface, type JsgSlot, type MenuItem, type SectionBadge } from './shared';
 
@@ -29,12 +32,13 @@ const SLICE_MS = 30;
 const ALIGNS: Array<[Align | undefined, string]> = [[undefined, 'Justified (default)'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']];
 const MARK_TAGS: Record<string, Mark> = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', SUP: 'sup', SUB: 'sub' };
 
-export function inlineHtml(inl: Inline[]): string {
+export function inlineHtml(inl: Inline[], imageUrl: (src: string) => string = (s) => s): string {
   return inl.map((i) => {
     if (i.t === 'text') return escH(i.text).replace(/\n/g, '<br>');
     if (i.t === 'br') return '<br>';
-    if (i.t === 'xref') return `<span class="jsg-xref" data-to="${escH(i.to)}">${inlineHtml(i.children)}</span>`;
-    return `<${i.mark}>${inlineHtml(i.children)}</${i.mark}>`;
+    if (i.t === 'symbol') return symbolElement(document, i.src, i.height, imageUrl(i.src)).outerHTML;
+    if (i.t === 'xref') return `<span class="jsg-xref" data-to="${escH(i.to)}">${inlineHtml(i.children, imageUrl)}</span>`;
+    return `<${i.mark}>${inlineHtml(i.children, imageUrl)}</${i.mark}>`;
   }).join('');
 }
 
@@ -47,6 +51,7 @@ export function readInline(el: Node): Inline[] {
     if (n.nodeType !== 1) continue;
     const e = n as HTMLElement;
     if (e.tagName === 'BR') { push({ t: 'br' }); continue; }
+    const symbol = symbolRun(e); if (symbol) { push(symbol); continue; }
     if (MARK_TAGS[e.tagName]) { const c = readInline(e); if (c.length) out.push({ t: 'mark', mark: MARK_TAGS[e.tagName], children: c }); continue; }
     if (e.classList.contains('jsg-xref')) { out.push({ t: 'xref', to: e.dataset.to ?? '', children: readInline(e) }); continue; }
     if (e.tagName === 'DIV' || e.tagName === 'P') { if (out.length) push({ t: 'br' }); for (const c of readInline(e)) push(c); continue; }
@@ -385,6 +390,7 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
           { id: 'bold', label: 'B', title: 'Bold (Ctrl+B)', run: () => this.mark('bold') }, { id: 'italic', label: 'I', title: 'Italic (Ctrl+I)', run: () => this.mark('italic') },
           { id: 'underline', label: 'U', title: 'Underline (Ctrl+U)', run: () => this.mark('underline') },
           { id: 'sup', label: 'x²', title: 'Superscript', run: () => this.mark('superscript') }, { id: 'sub', label: 'x₂', title: 'Subscript', run: () => this.mark('subscript') },
+          { id: 'symbol', label: 'Symbol…', title: 'Put a character or a picture symbol where you are typing', run: () => void this.insertSymbol() },
         ] },
         { label: 'Paragraph', buttons: [
           { id: 'align', label: 'Align ▾', title: 'Align the selected paragraph', run: (b) => openMenu(b, ALIGNS.map(([a, label]) => ({ label, run: () => this.setAlign(a) }))) },
@@ -409,6 +415,9 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
         { label: 'Rows and columns', buttons: [
           { id: 'row+', label: 'Row +', title: 'Add a table row below the cursor', run: () => this.tableOp('row+') }, { id: 'row-', label: 'Row −', title: 'Delete the table row', run: () => this.tableOp('row-') },
           { id: 'col+', label: 'Col +', title: 'Add a table column right of the cursor', run: () => this.tableOp('col+') }, { id: 'col-', label: 'Col −', title: 'Delete the table column', run: () => this.tableOp('col-') },
+        ] },
+        { label: 'In a cell', buttons: [
+          { id: 'tsymbol', label: 'Symbol…', title: 'Put a character or a picture symbol in the current cell', run: () => void this.insertSymbol() },
         ] },
         { label: 'Alignment and size', buttons: [
           { id: 'talign', label: 'Align ▾', title: 'Align the text of a cell, a column or the whole table', run: (b) => openMenu(b, this.tableAlignMenu()) },
@@ -518,6 +527,21 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     return items;
   }
 
+  private async insertSymbol(): Promise<void> {
+    if (this.readOnly) return;
+    const caret = captureCaret(this.sheet);
+    if (!caret) { this.host.notify('Click where the symbol should go first, for example in a table cell.', 'info'); return; }
+    const pick = await pickSymbol(this.host, { pictures: caret.kind === 'text' && caret.el.dataset.rich === '1' });
+    if (!pick) return;
+    insertAtCaret(caret, pick.kind === 'char' ? pick.ch : symbolElement(document, pick.src, pick.height, this.host.imageUrl(pick.src)));
+  }
+
+  private lastAt: Element | null = null;
+  private watched = false;
+  /** The data module the author is in (a section or an appendix; at a chapter heading, the chapter): what the Quick preview renders. */
+  previewPart(): PartTarget | undefined { return sheetPart(this.sheet, this.doc, this.lastAt); }
+  private watchPlace(): void { if (this.watched) return; this.watched = true; for (const t of ['focusin', 'mousedown']) this.sheet.addEventListener(t, (e) => { this.lastAt = e.target as Element; }); }
+
   private mark(cmd: string): void { if (this.readOnly) return; document.execCommand(cmd); const el = this.activeEditable(); if (el) el.dispatchEvent(new Event('input', { bubbles: true })); }
   private activeEditable(): HTMLElement | null { const a = document.activeElement as HTMLElement | null; return a && this.sheet.contains(a) && a.isContentEditable ? a : null; }
 
@@ -574,6 +598,7 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     const gen = ++this.renderGen; this.pending = null;
     this.sheet.innerHTML = ''; this.slots = new WeakMap(); this.slotEls = []; this.figures = 0; this.tables = 0; this.slotList = [];
     const s = this.sheet; let focusEl: HTMLElement | null = null;
+    this.watchPlace();
     this.ancillaryNote();
     const jobs: Array<() => void> = [];
     this.doc.chapters.forEach((ch, ci) => {
@@ -636,8 +661,9 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
 
   /** A run of rich text that edits an Inline[] of the model. */
   private richEl(tag: string, cls: string, get: () => Inline[], set: (i: Inline[]) => void, onEnter?: () => void, ph = '', owner?: object): HTMLElement {
-    const e = this.el(tag, cls); e.innerHTML = inlineHtml(get()); if (ph) e.dataset.ph = ph;
-    if (owner) this.slotList.push({ el: e, owner, key: 'inline', kind: 'rich', show: () => { e.innerHTML = inlineHtml(get()); } });
+    const draw = (): string => inlineHtml(get(), (s) => this.host.imageUrl(s));
+    const e = this.el(tag, cls); e.innerHTML = draw(); e.dataset.rich = '1'; if (ph) e.dataset.ph = ph;
+    if (owner) this.slotList.push({ el: e, owner, key: 'inline', kind: 'rich', show: () => { e.innerHTML = draw(); } });
     if (!this.readOnly) {
       e.setAttribute('contenteditable', 'true');
       e.addEventListener('input', () => { set(readInline(e)); this.touch(); });

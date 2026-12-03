@@ -4,11 +4,13 @@
 //   administrator    Overview, Projects, Graphics, CIR, Activity, Backup, Administrator   (oversees; creates people, not projects)
 //   project manager  Overview, Workspace, Projects, Graphics, CIR, Activity, Backup
 //   author           Overview, Workspace, Projects, Graphics, CIR, Backup
+// Everyone also has the Help group: Issues (report and follow problems), SOP and About.
 // Notifications and the account menu sit at the right of the top bar, icons only; the account menu names the role, never the person.
 // Phase 3 (owner: no redundant options): Settings is reached from the account menu only (it was also a sidebar item), and the bars carry no
 // "Offline · on-premises" / version / "Server connected" text and no offline icon; the version is in the account menu's "About Agastya".
 // A server that stops answering still shows the connection banner (SessionDialogs.tsx, data-testid server-unreachable).
 
+import { BrandMark } from '../components/BrandMark';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { workspaceApi } from '../api';
@@ -23,7 +25,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { JumpButton, QuickSwitcher, useQuickSwitcher } from '../components/QuickSwitcher';
 
 // The mockup's groups: the work pages without a heading, then Library, Operations and Platform. Items, labels and roles are the app's.
-type Group = 'work' | 'library' | 'operations' | 'platform';
+type Group = 'work' | 'library' | 'operations' | 'platform' | 'help';
 type Item = { to: string; label: string; icon: IconName; roles?: string[]; group: Group; hint?: string };
 const NAV: Item[] = [
   { to: '/overview', label: 'Overview', icon: 'dashboard', group: 'work' },
@@ -34,8 +36,11 @@ const NAV: Item[] = [
   { to: '/activity', label: 'Activity', icon: 'activity', roles: ['admin', 'project_manager'], group: 'operations' },
   { to: '/backup', label: 'Backup', icon: 'archive', group: 'operations' },
   { to: '/administrator', label: 'Administrator', icon: 'shield', roles: ['admin'], group: 'platform' },
+  { to: '/issues', label: 'Issues', icon: 'flag', group: 'help', hint: 'Report a problem and follow its progress' },
+  { to: '/sop', label: 'SOP', icon: 'file', group: 'help', hint: 'Standard Operating Procedure' },
+  { to: '/about', label: 'About', icon: 'info', group: 'help', hint: 'About the application and the development team' },
 ];
-const GROUP_HEAD: Record<Group, string | null> = { work: null, library: 'Library', operations: 'Operations', platform: 'Platform' };
+const GROUP_HEAD: Record<Group, string | null> = { work: null, library: 'Library', operations: 'Operations', platform: 'Platform', help: 'Help' };
 // Notifications is not in the sidebar: the bell in the top bar opens it. Settings is in the account menu.
 const TITLES: Record<string, string> = { '/notifications': 'Notifications', '/settings': 'Settings' };
 // The breadcrumb names the area the way the mockups do (admin.html: "Platform / Administration"); the navigation keeps its own label.
@@ -73,7 +78,7 @@ export function AppShell() {
     <div className="app v2-shell" data-density="comfortable">
       <SkipLink />
       <header className="topbar v2-top" data-testid="global-topbar">
-        <div className="brand v2-brand"><span className="brand-mark"><Icon name="book" size={20} /></span><span className="trunc brand-name">{appName}</span></div>
+        <div className="brand v2-brand"><span className="brand-mark"><BrandMark size={20} /></span><span className="trunc brand-name">{appName}</span></div>
         <nav className="crumbs" aria-label="Breadcrumb">
           <span className="sep" aria-hidden="true">/</span>
           {groupHead ? <><Link to="/overview" className="crumb-group">{groupHead}</Link><span className="sep" aria-hidden="true">/</span></> : null}

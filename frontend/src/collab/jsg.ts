@@ -153,7 +153,7 @@ function units(el: Node, cb: (n: Node, start: number, len: number) => boolean | 
     for (let c = n.firstChild; c; c = c.nextSibling) {
       if (c.nodeType === 3) { const len = (c as Text).data.length; if (cb(c, acc, len)) return true; acc += len; }
       else if (c.nodeType === 1) {
-        if ((c as Element).tagName === 'BR') { if (cb(c, acc, 1)) return true; acc += 1; } else if (walk(c)) return true;
+        if ((c as Element).tagName === 'BR' || (c as Element).classList.contains('doc-symbol')) { if (cb(c, acc, 1)) return true; acc += 1; } else if (walk(c)) return true;
       }
     }
     return false;
@@ -201,7 +201,7 @@ function yUnits(y: Y.XmlElement, cb: (t: Y.XmlText | Y.XmlElement, start: number
   const walk = (n: Y.XmlElement): boolean => {
     for (const c of ydom.ychildren(n)) {
       if (c instanceof Y.XmlText) { const len = c.length; if (cb(c, acc, len)) return true; acc += len; }
-      else if (c instanceof Y.XmlElement) { if (c.nodeName === 'br') { if (cb(c, acc, 1)) return true; acc += 1; } else if (walk(c)) return true; }
+      else if (c instanceof Y.XmlElement) { if (c.nodeName === 'br' || c.nodeName === 'symbol') { if (cb(c, acc, 1)) return true; acc += 1; } else if (walk(c)) return true; }
     }
     return false;
   };

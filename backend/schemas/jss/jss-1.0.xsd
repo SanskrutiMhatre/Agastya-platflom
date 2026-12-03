@@ -103,6 +103,14 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <!-- A symbol: a small picture set in the line of text, a file of the project, printed at the given height (5mm when none is given). -->
+  <xs:complexType name="Symbol">
+    <xs:attribute name="src" type="xs:anyURI" use="required"/>
+    <xs:attribute name="height">
+      <xs:simpleType><xs:restriction base="xs:token"><xs:pattern value="[0-9]+(\.[0-9]+)?(mm|cm|in|pt)"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
   <!-- ===== Inline text (shared by paragraphs, list items, table cells, notices) ===== -->
   <xs:complexType name="InlineText" mixed="true">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -115,6 +123,7 @@
         <xs:complexType/>
       </xs:element>
       <xs:element name="xref" type="CrossReference"/>
+      <xs:element name="symbol" type="Symbol"/>
     </xs:choice>
   </xs:complexType>
 
@@ -147,6 +156,7 @@
       <xs:element name="sub" type="InlineText"/>
       <xs:element name="br"><xs:complexType/></xs:element>
       <xs:element name="xref" type="CrossReference"/>
+      <xs:element name="symbol" type="Symbol"/>
       <xs:element name="para" type="Paragraph"/>
       <xs:element name="list" type="ListBlock"/>
     </xs:choice>
@@ -169,6 +179,7 @@
       <xs:element name="sub" type="InlineText"/>
       <xs:element name="br"><xs:complexType/></xs:element>
       <xs:element name="xref" type="CrossReference"/>
+      <xs:element name="symbol" type="Symbol"/>
       <xs:element name="para" type="Paragraph"/>
       <xs:element name="list" type="ListBlock"/>
     </xs:choice>

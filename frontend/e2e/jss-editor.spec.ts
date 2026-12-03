@@ -270,6 +270,7 @@ test('ancillary pages: a rail item, tick which pages print, edit the words of on
 
   // edit the words of the foreword
   await page.locator('[data-page="foreword"] .v2-anc-name').click();
+  await page.getByRole('button', { name: 'Text fields', exact: true }).click();                              // the page view opens first; the plain fields are one click away
   const fields = page.getByTestId('anc-fields').locator('[data-testid="anc-field"]');
   await expect(fields.first()).toBeVisible();
   await expect(page.getByTestId('anc-save')).toBeDisabled();                                                 // nothing changed yet

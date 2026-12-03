@@ -47,7 +47,7 @@ const ADAPTER: DocAdapter<JsgDocument> = {
   save: (id, xml, hash) => jsgApi.save(id, xml, hash),
   validate: (id, xml) => jsgApi.validate(id, xml),
   build: (id) => jsgApi.build(id),
-  preview: (id) => jsgApi.preview(id),
+  preview: (id, part) => jsgApi.preview(id, part),
   pdfUrl: (id, download) => jsgApi.pdfUrl(id, download),
   builtNote: (out) => `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s by the JSG engine`,
   findingsWhere: 'listed in the outline',
@@ -211,7 +211,7 @@ export function JsgEditorPage() {
       topActions={<>
         <button className="btn" onClick={() => void host.check()} disabled={!loaded || checking} data-testid="jsg-check" title="Check the document for problems without saving or building">{checking ? <Spinner /> : <Icon name="shield" size={16} className="ico" />}Check</button>
         <QuickPreview onRun={() => void host.preview()} busy={previewing} disabled={!canBuild(can) || building || !loaded} testId="jsg-quick-preview" autoTestId="jsg-preview-auto" auto={host.autoPreview} setAuto={host.setAutoPreview}
-          title={!canBuild(can) ? 'Reviewers, editors and owners can preview the PDF' : 'Save, then render this document as a draft PDF beside the editor (not the document build: nothing is released or recorded)'} />
+          title={!canBuild(can) ? 'Reviewers, editors and owners can preview the PDF' : 'Save, then render only the part you are in (section, appendix or plate) as a draft PDF beside the editor (Generate PDF builds the whole document)'} />
         <button className="btn primary" onClick={() => void host.generate()} disabled={!canBuild(can) || building || previewing || !loaded} data-testid="jsg-generate" title={!canBuild(can) ? 'Reviewers, editors and owners can build the PDF' : 'Save, then build the document as a PDF'}>{building ? <Spinner /> : <Icon name="play" size={16} className="ico" />}{building ? 'Building…' : 'Generate PDF'}</button>
       </>}
       actions={<>

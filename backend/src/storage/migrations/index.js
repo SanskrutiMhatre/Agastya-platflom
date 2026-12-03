@@ -35,6 +35,7 @@ const ORDER = [
   '028-pdf-annotations',           // Phase 3 P3-4 PDF review
   '029-gitlab',                    // Phase 3 (P3-5): GitLab integration
   '030-collab-documents',          // Phase 3 (P3-1): live co-editing rooms
+  '031-issue-reports',             // issue reporting to the administrator
 ];
 
 const MIGRATIONS = ORDER.map((name) => require(`./${name}`));

@@ -2,6 +2,7 @@
  * Application shell: layout, ribbon, document tabs, panels, status bar,
  * keyboard shortcuts, files, drafts and validation orchestration.
  */
+import type { IcnParts, ProjectGraphic } from './graphicChooser';
 import { EditorDocument, ChangeEvent } from '../core/document';
 import { XmlParseError, internalEntityRefs, readXmlFile } from '../core/xml';
 import { ISSUE_LABEL, SCHEMAS, readDmCode, find, formatDmc } from '../core/s1000d';
@@ -68,6 +69,12 @@ export interface StudioHost {
   reference?(): import('../core/reference').ReferenceData | null;
   /** The project's own S1000D configuration (MIC, issue, SNS, enabled codes and types, applicability); null outside a project. */
   projectRefs?(): import('../core/reference').ProjectRefs | null;
+  /** The project's pictures, for a figure or a <symbol>: those carrying an ICN and those that get one when used. */
+  projectGraphics?(): Promise<ProjectGraphic[]>;
+  /** The next free ICN for these parts; the picture stored under it; the picture stored under an ICN the author typed. Absent outside a project. */
+  nextIcn?(parts: IcnParts): Promise<string>;
+  createIcn?(parts: IcnParts, file: File): Promise<{ icn: string; fileName: string }>;
+  storeIcn?(icn: string, file: File): Promise<{ icn: string; fileName: string }>;
   /** The file (or label) already holding this identity - "CODE|ISSUE-INWORK|LANG-COUNTRY", upper case - or null when it is free. */
   identityTaken?(key: string): string | null;
   /** What the PDF engine formats a quick preview with (title, classification...): owned by the project's settings. */
@@ -296,6 +303,18 @@ export class App {
       menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>('.ctx-item:not(:disabled)')));
       menu.querySelector<HTMLElement>('.ctx-item:not(:disabled)')?.focus();
     } } }, icon('warning', 14), 'Warning', icon('chevronDown', 14));
+    // symbols (characters and pictures), in a table entry or any text: a menu, as for the safety blocks
+    const symbols = h('button', { class: 'btn sm subtle', type: 'button', 'data-testid': 'toolbar-symbol', title: 'Insert a symbol: a character or a picture', 'aria-label': 'Symbol', 'aria-haspopup': 'menu', on: { mousedown: (e: Event) => e.preventDefault(), click: (e: Event) => {
+      e.stopPropagation();
+      if (this.ctxMenu) { this.closeContextMenu(); return; }
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const item = (id: string) => { const c = this.byId.get(id)!; const ed = this.active; const ok = !!ed && (!c.enabled || safe(() => c.enabled!(this, ed))); return h('button', { class: 'ctx-item', role: 'menuitem', disabled: !ok, on: { click: () => { this.closeContextMenu(); this.run(id); } } }, icon(c.icon ?? 'dot', 15), h('span', null, c.label)); };
+      const menu = h('div', { class: 'ctx-menu', role: 'menu', 'aria-label': 'Symbol' }, item('insert.specialChar'), item('insert.symbol'));
+      menu.style.left = `${Math.round(r.left)}px`; menu.style.top = `${Math.round(r.bottom + 4)}px`;
+      document.body.appendChild(menu); this.ctxMenu = menu;
+      menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>('.ctx-item:not(:disabled)')));
+      menu.querySelector<HTMLElement>('.ctx-item:not(:disabled)')?.focus();
+    } } }, icon('symbol', 14), icon('chevronDown', 14));
     const views = h('div', { class: 'seg', role: 'group', 'aria-label': 'View mode' }, ...['view.design', 'view.tags', 'view.xml'].map((id) => {
       const cmd = this.byId.get(id)!;
       const b = h('button', { type: 'button', class: 'vs-btn', title: tooltip(cmd), 'aria-label': cmd.label, on: { click: () => this.run(id) } }, cmd.label.replace(' view', ''));
@@ -306,7 +325,7 @@ export class App {
     return h('div', { class: 'toolbar studio-toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
       btn('file.save'), btn('edit.undo'), btn('edit.redo'), vsep(),
       sel, btn('format.bold'), btn('format.italic'), btn('format.superscript'), vsep(),
-      btn('insert.randomList'), btn('insert.sequentialList'), btn('insert.table'), btn('insert.internalRef'), btn('insert.figure'), safety,
+      btn('insert.randomList'), btn('insert.sequentialList'), btn('insert.table'), btn('insert.internalRef'), btn('insert.figure'), symbols, safety,
       h('span', { class: 'grow' }), views, this.ribbonToggle);
   }
 
@@ -1453,6 +1472,7 @@ export class App {
         ['table.rowAbove', 'table.rowBelow', 'table.colLeft', 'table.colRight', 'table.deleteRow', 'table.deleteCol'],
         ['table.mergeRight', 'table.mergeDown', 'table.split'],
         ['table.alignLeft', 'table.alignCenter', 'table.alignRight', 'table.alignJustify', 'table.valignTop', 'table.valignMiddle', 'table.valignBottom'],
+        ['insert.specialChar', 'insert.symbol'],
         ['table.header', 'table.properties', 'table.delete'],
       ];
       menu.append(sep(), sub('Table', 'table', tableGroups.flatMap((ids, i) => [...(i ? [sep()] : []), ...ids.map((id) => item(id))])));

@@ -13,6 +13,7 @@
 // itself and hands it to `createAppContext` (appContext.ts). test/wp10-seams.test.js keeps `process.env` out of every other file.
 // =============================================================================
 
+import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { defaultKeyFile } from './core/auth/auditChain';
@@ -101,6 +102,8 @@ export interface Config {
    * management. Written by the installer (agastya.ini [server] Deployment=), shown read-only on the administration page.
    */
   deployment: AccountDeployment;
+  /** the default accounts a standalone installation creates; null = every one (an edition made for one role names only that) */
+  defaultAccounts: string[] | null;
   /** The certificate files of the TLS listener (null = plain HTTP, allowed on loopback only). Read and checked at start by services/network.ts. */
   tls: TlsFiles | null;
   /**
@@ -542,6 +545,7 @@ export function buildConfig(env: Env = process.env): Config {
     initialAdmin: { INITIAL_ADMIN_USERNAME: env.INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_PASSWORD: env.INITIAL_ADMIN_PASSWORD },
     mode,
     deployment: parseDeployment(env.AGASTYA_DEPLOYMENT, mode),
+    defaultAccounts: parseDefaultAccounts(env.AGASTYA_DEFAULT_ACCOUNTS),
     tls,
     serverNames: parseServerNames(env.AGASTYA_SERVER_NAMES),
     hstsMaxAge: parseHsts(env.AGASTYA_HSTS_MAX_AGE),
@@ -598,7 +602,33 @@ export function describeConfig(c: Config): Record<string, unknown> {
 }
 
 /** This process's configuration, built once. */
-export const config: Config = buildConfig(process.env);
+/**
+ * A packaged edition (a build handed out for testing) may carry `edition.json` beside the server: `{ "deployment": "standalone", "accounts": ["author"] }`.
+ * It only fills in what the environment leaves unset, so the same settings remain in charge. No such file ships in the repository or the ordinary package.
+ */
+export function withEdition(env: Env, file: string = path.join(ROOT, 'edition.json')): Env {
+  if (!fs.existsSync(file)) return env;
+  let edition: { deployment?: unknown; accounts?: unknown };
+  try { edition = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new ConfigError('edition.json', `${file} cannot be read: ${(e as Error).message}`); }
+  const out: Env = { ...env };
+  if (!out.AGASTYA_DEPLOYMENT && typeof edition.deployment === 'string') out.AGASTYA_DEPLOYMENT = edition.deployment;
+  if (!out.AGASTYA_DEFAULT_ACCOUNTS && Array.isArray(edition.accounts)) out.AGASTYA_DEFAULT_ACCOUNTS = edition.accounts.join(',');
+  return out;
+}
+
+/** A standalone edition whose accounts name no administrator: it has none, and the setup screen must not offer to make one. */
+export const adminlessEdition = (c: Pick<Config, 'deployment' | 'defaultAccounts'>): boolean => c.deployment === 'standalone' && !!c.defaultAccounts && !c.defaultAccounts.includes('admin');
+
+/** AGASTYA_DEFAULT_ACCOUNTS: which default accounts a standalone installation creates (names, comma separated). Unset = all of them (null). */
+function parseDefaultAccounts(raw: string | undefined): string[] | null {
+  const names = (raw ?? '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean);
+  if (!names.length) return null;
+  const unknown = names.filter((n) => !['admin', 'manager', 'author', 'auditor'].includes(n));
+  if (unknown.length) throw new ConfigError('AGASTYA_DEFAULT_ACCOUNTS', `"${unknown.join(', ')}" is not a default account: use admin, manager, author, auditor.`);
+  return [...new Set(names)];
+}
+
+export const config: Config = buildConfig(withEdition(process.env));
 
 /** Load a CommonJS module from vendor/ (engine code that is deliberately not type-checked). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

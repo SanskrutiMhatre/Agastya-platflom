@@ -189,7 +189,7 @@ export class LiveJss {
     for (let n: unknown = t; n; n = yj.upOf(n)) {
       if (!(n instanceof Y.XmlElement)) { if (n instanceof Y.XmlText) continue; return null; }
       const m = this.maps.yToModel.get(n);
-      if (!m) { if (n.nodeName === 'title') { title = true; continue; } if (/^(b|i|u|sup|sub|xref|br)$/.test(n.nodeName)) continue; return null; }
+      if (!m) { if (n.nodeName === 'title') { title = true; continue; } if (/^(b|i|u|sup|sub|xref|br|symbol)$/.test(n.nodeName)) continue; return null; }
       const k = (m as { k?: string }).k;
       if (title) return k === 'chapter' || k === 'section' || k === 'table' || k === 'figure' ? { slot: { node: m, slot: 'title' }, y: n } : null;
       if (k === 'para' || k === 'inline') return { slot: { node: m, slot: 'inline' }, y: n };

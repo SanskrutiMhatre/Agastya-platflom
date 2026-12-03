@@ -35,7 +35,7 @@
   <!-- the appendices are the last SECTION of the last chapter ("SECTION 6 / APPENDICES"): a divider page, then each appendix -->
   <xsl:template name="appendices-divider">
     <xsl:call-template name="divider-page">
-      <xsl:with-param name="id" select="generate-id(appendices)"/>
+      <xsl:with-param name="id"><xsl:call-template name="node-id"><xsl:with-param name="node" select="appendices"/></xsl:call-template></xsl:with-param>
       <xsl:with-param name="head" select="concat('SECTION ', count(chapter[last()]/section) + 1)"/>
       <xsl:with-param name="title">APPENDICES</xsl:with-param>
     </xsl:call-template>
@@ -547,7 +547,7 @@
   <!-- ===== body: CHAPTER divider, SECTION divider, then the numbered clauses ===== -->
   <xsl:template match="chapter" mode="uhb">
     <xsl:call-template name="divider-page">
-      <xsl:with-param name="id" select="generate-id()"/>
+      <xsl:with-param name="id"><xsl:call-template name="node-id"/></xsl:with-param>
       <xsl:with-param name="head" select="concat('CHAPTER ', count(preceding-sibling::chapter) + 1)"/>
       <xsl:with-param name="title" select="@title"/>
       <xsl:with-param name="initial"><xsl:choose><xsl:when test="not(preceding-sibling::chapter)">1</xsl:when><xsl:otherwise>auto</xsl:otherwise></xsl:choose></xsl:with-param>
@@ -564,7 +564,7 @@
       </xsl:choose>
     </xsl:variable>
     <xsl:call-template name="divider-page">
-      <xsl:with-param name="id" select="generate-id()"/>
+      <xsl:with-param name="id"><xsl:call-template name="node-id"/></xsl:with-param>
       <xsl:with-param name="head" select="concat('SECTION ', count(preceding-sibling::section) + 1)"/>
       <xsl:with-param name="title" select="@title"/>
     </xsl:call-template>
@@ -640,7 +640,8 @@
     <fo:page-sequence master-reference="{$master}" initial-page-number="auto" format="1" font-family="{$font.body}" font-size="12pt" force-page-count="no-force">
       <xsl:call-template name="head-foot"/>
       <fo:flow flow-name="xsl-region-body">
-        <fo:block id="{generate-id()}" text-align="right" font-weight="bold" color="{$color.heading}" text-decoration="underline" space-after="4pt">APPENDIX &#8216;<xsl:value-of select="@label"/>&#8217;</fo:block>
+        <xsl:variable name="appx.id"><xsl:call-template name="node-id"/></xsl:variable>
+        <fo:block id="{$appx.id}" text-align="right" font-weight="bold" color="{$color.heading}" text-decoration="underline" space-after="4pt">APPENDIX &#8216;<xsl:value-of select="@label"/>&#8217;</fo:block>
         <fo:block text-align="center" font-weight="bold" color="{$color.heading}" text-decoration="underline" space-after="14pt"><xsl:value-of select="translate(@title, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')"/></fo:block>
         <xsl:apply-templates select="*" mode="body"/>
         <xsl:if test="not(following-sibling::appendix)"><fo:block id="main-last"/></xsl:if>

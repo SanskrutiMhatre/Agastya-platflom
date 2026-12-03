@@ -1,6 +1,7 @@
 // Shared UI primitives. Buttons, modals and form chrome reuse the Studio's own
 // classes (.btn, .modal-*) so the platform and the embedded editor look alike.
 
+import { BrandMark } from './BrandMark';
 import { Children, cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import { useUi, type Toast } from '../store/ui';
@@ -27,8 +28,16 @@ export function Spinner({ label }: { label?: string }) {
   return <span className="v2-row" role="status"><span className="v2-spin" />{label ? <span className="muted">{label}</span> : null}</span>;
 }
 
+/** The loader of a page or panel that is still being fetched: the product mark inside a turning ring (styles/motion.css). */
 export function Loading({ label = 'Loading…' }: { label?: string }) {
-  return <div className="v2-center"><Spinner label={label} /></div>;
+  return (
+    <div className="v2-center">
+      <div className="loader" role="status">
+        <span className="loader-mark" aria-hidden="true"><BrandMark size={26} /></span>
+        <span className="muted">{label}</span>
+      </div>
+    </div>
+  );
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {

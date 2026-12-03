@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agastya Platform - Standard Operating Procedure</title>
+<style>
+@font-face { font-family: "SopArial"; src: url("../../backend/vendor/tools/fonts/arial.ttf"); }
+@font-face { font-family: "SopArial"; font-weight: bold; src: url("../../backend/vendor/tools/fonts/arialbd.ttf"); }
+@font-face { font-family: "SopArial"; font-style: italic; src: url("../../backend/vendor/tools/fonts/ariali.ttf"); }
+body { font-family: SopArial, Arial, "Liberation Sans", sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; }
+h1 { font-size: 20pt; margin: 0 0 4pt; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1pt solid #444; padding-bottom: 2pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ol, ul { margin: 0 0 6pt; padding-left: 20pt; }
+li { margin-bottom: 2pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 0.5pt solid #666; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #e8e8e8; }
+tr { break-inside: avoid; }
+.note { border: 0.5pt solid #666; border-left: 4pt solid #444; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+figure { margin: 8pt 0 10pt; text-align: center; break-inside: avoid; }
+figure img { width: 80%; height: auto; border: 0.5pt solid #999; }
+figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
+.sub { font-size: 12pt; margin-bottom: 10pt; }
+.new-page { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Standard Operating Procedure</h1>
+<p class="sub">Agastya Platform: authoring, review and release of S1000D, JSS and JSG technical manuals</p>
+
+<table>
+<tr><th width="30%">Document number</th><td>[to be assigned]</td></tr>
+<tr><th>Revision and date</th><td>Draft 1.1, 1 December 2026</td></tr>
+<tr><th>Applies to</th><td>Agastya Platform version 2.0.1 (offline, on-premises)</td></tr>
+<tr><th>Audience</th><td>Authors, Project Managers, Software Administrators and Auditors</td></tr>
+<tr><th>Prepared By</th><td>Sanskruti Mhatre</td></tr>
+</table>
+
+<h3>Which sections to read</h3>
+<table>
+<tr><th>Your role</th><th>Read sections</th></tr>
+<tr><td>Everyone</td><td>1 to 6, 11 to 15</td></tr>
+<tr><td>Author</td><td>7</td></tr>
+<tr><td>Project Manager</td><td>7 and 8</td></tr>
+<tr><td>Software Administrator</td><td>8 and 9</td></tr>
+<tr><td>Auditor</td><td>10</td></tr>
+</table>
+
+<h2>1. Purpose</h2>
+<p>This procedure defines how people use Agastya Platform to create, check, review, release and safeguard technical manuals, so that every manual is produced and approved in the same controlled way.</p>
+
+<h2>2. Scope</h2>
+<p>This procedure applies to every deployment of the platform in a completely offline environment, whether it runs on a single computer or on a server shared by several computers on an isolated network. It covers all work on the three manual formats: <b>S1000D</b> (data modules and a publication module), <b>JSS</b> (Joint Services Specification books) and <b>JSG</b> (User Handbook and Illustrated Spare Parts List).</p>
+<p>The platform needs no internet connection and no online service. Where the way it was installed makes a difference, such as the address you open or where the data is kept, ask the administrator.</p>
+
+<h2>3. Roles and responsibilities</h2>
+<h3>3.1 Account roles</h3>
+<table>
+<tr><th width="24%">Role</th><th>Responsible for</th></tr>
+<tr><td>Author</td><td>Creating and writing manuals, adding graphics, validating, building PDFs, submitting for review, answering review comments and reporting issues.</td></tr>
+<tr><td>Project Manager</td><td>Creating author accounts, giving authors access to projects, monitoring their work, reviewing submissions, approving or returning them, and reporting issues.</td></tr>
+<tr><td>Software Administrator</td><td>User accounts, security settings, reference data, platform backup and restore, maintenance, the audit log and responding to reported issues.</td></tr>
+<tr><td>Auditor</td><td>Read-only inspection of projects and records. An auditor changes nothing.</td></tr>
+</table>
+
+<h3>3.2 Access inside a project</h3>
+<table>
+<tr><th width="24%">Access</th><th>What it allows</th></tr>
+<tr><td>Can view</td><td>Open and read the project.</td></tr>
+<tr><td>Can review</td><td>Reading plus review comments.</td></tr>
+<tr><td>Can edit</td><td>Also changes data modules and the publication, and requests releases.</td></tr>
+<tr><td>Project Manager</td><td>Also assigns authors, approves releases and sees the team's activity.</td></tr>
+<tr><td>Owner</td><td>Full control, including renaming and deleting the project. A project always keeps at least one owner.</td></tr>
+</table>
+<p><b>Separation of duties:</b> by default the person who submits a release cannot approve it.</p>
+
+<h2>4. Terms</h2>
+<table>
+<tr><th width="24%">Term</th><th>Meaning</th></tr>
+<tr><td>Project</td><td>One manual with its content, graphics, settings and history.</td></tr>
+<tr><td>Data module (DM, DMC)</td><td>One unit of S1000D content, identified by its data module code.</td></tr>
+<tr><td>Publication (PMC)</td><td>The arrangement of data modules into the finished S1000D manual.</td></tr>
+<tr><td>ICN</td><td>Information control number: the identifier of an S1000D graphic.</td></tr>
+<tr><td>BREX</td><td>Business rules checked in addition to the S1000D schema.</td></tr>
+<tr><td>CIR</td><td>Common information repository: data modules shared by everyone.</td></tr>
+<tr><td>Ancillary pages</td><td>Cover, front matter and the other pages around the content.</td></tr>
+<tr><td>NOT RELEASED</td><td>The stamp on every PDF of a manual that has not been approved.</td></tr>
+</table>
+
+<h2>5. Getting access (all users)</h2>
+<h3>5.1 Open the application</h3>
+<ol>
+<li>On a single computer, start <b>Agastya Platform</b> from the Start menu or run <b>AgastyaPlatform.exe</b> in its folder. On a shared installation, open the address given by the administrator in Microsoft Edge or Chrome.</li>
+<li>On the computer that runs the platform, the address is normally <b>http://localhost:4040</b>.</li>
+<li>If the platform runs from the icon beside the clock on your computer, save your work before choosing <b>Exit</b> there. On a shared server, only the administrator stops the service.</li>
+</ol>
+
+<h3>5.2 Sign in for the first time</h3>
+<ol>
+<li>Enter the username and the temporary or initial password you were given, then choose <b>Sign in</b>.</li>
+<li>Set your own credentials when asked. A new account chooses a username (it cannot be changed later) and a password, then <b>Finish</b>. An account with an initial or reset password enters it with a new one, then <b>Change password</b>.</li>
+</ol>
+<figure><img src="images/signin-first.png" width="560" alt="First sign-in screen"><figcaption>Figure 1: the first sign-in of a new account</figcaption></figure>
+
+<h3>5.3 Password rules</h3>
+<ul>
+<li>At least 6 characters (your administrator may require more), with at least one letter, one number and one symbol.</li>
+<li>Not an initial or common password, and not just your name, username or the product name with numbers or symbols added.</li>
+<li>Do not share your password or let another person work in your session.</li>
+<li>To change it later, open the account menu (top right), then <b>Account settings</b>.</li>
+</ul>
+
+<h3>5.4 Sessions</h3>
+<p>With the default settings you are signed out after 30 minutes without activity and, in any case, 12 hours after signing in. Signing in elsewhere ends your earlier session. Save often, and choose <b>Sign out</b> in the account menu when you leave the computer.</p>
+
+<h3>5.5 Forgotten password</h3>
+<ol>
+<li>On the sign-in screen choose <b>Forgot your password?</b>, enter your username and choose <b>Ask an administrator</b>.</li>
+<li>The administrator confirms your identity and gives you a temporary password. No e-mail is sent.</li>
+<li>Sign in with it and set a new password immediately.</li>
+</ol>
+
+<h2>6. Finding your way around (all users)</h2>
+<table>
+<tr><th width="24%">Main menu</th><th>Use</th></tr>
+<tr><td>Overview</td><td>What needs your attention, recent projects and activity. Invitations appear here.</td></tr>
+<tr><td>Workspace</td><td>Projects arranged in folders (Authors and Project Managers).</td></tr>
+<tr><td>Projects</td><td>All projects you can open; create, import, copy and back up.</td></tr>
+<tr><td>Graphics</td><td>Artwork and symbols across your projects.</td></tr>
+<tr><td>CIR</td><td>Shared data modules.</td></tr>
+<tr><td>Activity</td><td>Work in your projects (Project Managers and Administrators).</td></tr>
+<tr><td>Backup</td><td>Download project files as a ZIP.</td></tr>
+<tr><td>Administrator</td><td>Platform management (Administrators only).</td></tr>
+<tr><td>Issues</td><td>Report a problem and follow it (section 11).</td></tr>
+<tr><td>SOP</td><td>Read and download this procedure.</td></tr>
+<tr><td>About</td><td>The application version and its development team.</td></tr>
+</table>
+<p>Inside a project the left bar offers <b>Home, Editor, Explore, Publication, Graphics, Ancillary pages, Validation</b> (S1000D only), <b>Release</b> and <b>Settings</b>. Press <b>Ctrl + K</b> to search for a page, project or module. The bell shows notifications; the button beside it switches between the light and dark themes.</p>
+<figure><img src="images/project-home.png" width="560" alt="Project home page"><figcaption>Figure 2: the Home page of a project shows its state and the next step</figcaption></figure>
+<p>If someone invites you to a project, choose <b>Accept</b> or <b>Decline</b> under <b>Needs your attention</b> on the Overview. Accept only invitations you expect.</p>
+<figure><img src="images/invitation.png" width="560" alt="Project invitations on the Overview"><figcaption>Figure 3: accepting an invitation</figcaption></figure>
+
+<h2>7. Author procedures</h2>
+<h3>7.1 Create a project</h3>
+<ol>
+<li>Open <b>Projects</b> and choose <b>New project</b>, then <b>Create a new project</b>.</li>
+<li>Enter the project name (it appears on the title page), an optional workspace folder and the manual type: <b>S1000D</b>, <b>JSS</b> or <b>JSG</b>.</li>
+<li>For S1000D, enter the model code, language, country and responsible partner company, and check the issue, security classification and business rules. For JSS or JSG, choose the domain and type of manual.</li>
+<li>Check the review step and create the project.</li>
+<li>A manual that has to be approved needs a Project Manager: if you created the project, add one under <b>Settings &gt; Team</b>.</li>
+</ol>
+<figure><img src="images/new-project.png" width="560" alt="New project dialog"><figcaption>Figure 4: the new project dialog</figcaption></figure>
+<p><b>Samples</b> creates practice projects with dummy data. Do not put real content in a sample.</p>
+
+<h3>7.2 Import an existing manual</h3>
+<ol>
+<li>Choose <b>Import package</b> and select the .zip package, or a JSS or JSG document (.xml).</li>
+<li>Check what was read from the file and the type of project to be made, then import.</li>
+<li>Open the new project and compare chapters, graphics and the PDF with the source before editing.</li>
+</ol>
+
+<h3>7.3 Write S1000D data modules</h3>
+<ol>
+<li>Open the project and choose <b>Editor</b>.</li>
+<li>Select a data module in the Explorer, or choose <b>New data module</b>, pick its type and issue, and complete the data module code.</li>
+<li>Write in the <b>Design</b> view. <b>Tags</b> and <b>XML</b> views show the structure; <b>Split</b> and <b>PDF</b> show the result.</li>
+<li>Use the toolbar for paragraphs, steps, lists, tables, figures, references, warnings, cautions and notes.</li>
+<li>Choose <b>Save</b>. A draft with schema errors can be saved; broken (malformed) XML cannot.</li>
+<li>Press <b>F7</b> (Validate) and correct the findings in the Problems panel.</li>
+</ol>
+<figure><img src="images/editor.png" width="560" alt="S1000D editor"><figcaption>Figure 5: the S1000D editor with Explorer, page, properties and problems</figcaption></figure>
+
+<h3>7.4 Write JSS and JSG manuals</h3>
+<ol>
+<li>Open <b>Editor</b>. The Explorer lists the chapters and sections; select the one to work on.</li>
+<li>Add content with the <b>Write</b>, <b>Insert</b>, <b>Arrange</b> (and, for JSG, <b>Table</b>) tools. JSG also offers <b>+ Chapter</b>, <b>+ Section</b> and <b>+ Appendix</b>.</li>
+<li>To size a JSG table, drag a column or row border, or select the border and use <b>Alt + Shift + arrow keys</b>. Double-click a row border to reset its height.</li>
+<li>Choose <b>Save</b>, then <b>Check</b>, and correct the findings.</li>
+</ol>
+<div class="note"><b>Caution:</b> <b>Import Word…</b> in a JSG handbook <u>replaces the handbook</u> with the Word file. Export the project first if you may need the current content.</div>
+
+<h3>7.5 Work with other people</h3>
+<ul>
+<li>Several people can edit the same document at the same time; changes appear as they are made.</li>
+<li>To stop others saving a document while you rework it, choose <b>Check out</b>. Choose <b>Check in</b> as soon as you finish. A check-out expires after an hour without work.</li>
+<li>Use <b>Comments</b> to record questions on the content rather than writing them into the manual.</li>
+</ul>
+
+<h3>7.6 Graphics and shared data</h3>
+<ol>
+<li>Open the project's <b>Graphics</b> page and choose <b>Add graphics…</b> or drop the images on the page.</li>
+<li>An S1000D illustration is named <b>ICN-…</b>; other images are kept as symbols.</li>
+<li>Before deleting a graphic, check that it is not used.</li>
+<li>Use <b>CIR</b> to reuse shared data modules, or to contribute one that others should use.</li>
+</ol>
+
+<h3>7.7 Ancillary pages</h3>
+<ol>
+<li>Open <b>Ancillary pages</b>.</li>
+<li><b>JSS and JSG:</b> select the pages to print and edit what each says. Save (<b>Save page</b> for JSS, <b>Save</b> or <b>Save and preview PDF</b> for JSG).</li>
+<li><b>S1000D:</b> choose the front pages and their headings, chapter and page numbers in the contents, continuous or per-module page numbering, the ICN code under figures and the DME footer. Choose <b>Save settings</b>.</li>
+<li>Replace all default or sample wording with wording approved for your manual before submitting it.</li>
+</ol>
+<figure><img src="images/ancillary.png" width="560" alt="JSG ancillary pages"><figcaption>Figure 6: ancillary pages of a JSG User Handbook</figcaption></figure>
+
+<h3>7.8 Arrange, validate and build the PDF</h3>
+<ol>
+<li>Open <b>Publication</b>. Arrange chapters and sections; for S1000D, place every required data module in a chapter and check that nothing needed is left unassigned.</li>
+<li>S1000D: open <b>Validation</b>, keep <b>Include BREX</b> selected, choose <b>Run validation</b> and clear all errors.</li>
+<li>Choose <b>Build publication</b> (or <b>Generate</b> in the editor). <b>Quick preview</b> gives a fast draft.</li>
+<li>Proof-read the PDF: cover, contents, page numbers, tables, figures, links and security markings. <b>Pop out</b> shows the preview in a separate window.</li>
+<li>Choose <b>Download PDF</b> when you need a copy.</li>
+</ol>
+<p>An S1000D PDF is not generated and a release is not accepted while a module in the publication fails the schema or business rules.</p>
+<figure><img src="images/publication.png" width="560" alt="Publication page"><figcaption>Figure 7: the Publication page</figcaption></figure>
+
+<h3>7.9 Submit for review</h3>
+<ol>
+<li>Complete the checks in 7.8 and check in any checked-out document.</li>
+<li>Open <b>Release</b>, write a note for the Project Manager and choose <b>Submit for review</b>.</li>
+<li>Wait for the decision. <b>Withdraw the submission</b> takes it back.</li>
+<li>If it is sent back, read the comments, correct the manual, reply, and submit again.</li>
+</ol>
+<figure><img src="images/release-author.png" width="560" alt="Submitted manual"><figcaption>Figure 8: a manual waiting for review</figcaption></figure>
+<p><b>PDF review.</b> Choose <b>Open the PDF for review</b>, select words or draw an area, and write the comment. Comments stay with the text when the PDF is rebuilt. The Release page can block release while required PDF comments are open.</p>
+
+<h2>8. Project Manager procedures</h2>
+<h3>8.1 Create an author account</h3>
+<ol>
+<li>On the Overview choose <b>New author</b> (or open <b>Settings &gt; Authors</b>).</li>
+<li>Enter the name and username and create the account.</li>
+<li>Give the person the username and temporary password through a secure channel. Ask them to sign in the same day.</li>
+</ol>
+
+<h3>8.2 Set up a project and its team</h3>
+<ol>
+<li>Create or import the project (7.1, 7.2).</li>
+<li>Open <b>Settings &gt; Team</b>. Under <b>Give an author access</b>, enter the username, choose the access (3.2) and choose <b>Give access</b>. Give the least access needed.</li>
+<li>Use <b>Add a Project Manager</b> if another manager is to review the work.</li>
+<li>Remove access as soon as a person leaves the project.</li>
+</ol>
+<figure><img src="images/team.png" width="560" alt="Project team settings"><figcaption>Figure 9: giving access to a project</figcaption></figure>
+
+<h3>8.3 Monitor progress</h3>
+<p>Review the <b>Overview</b> daily for release requests, and <b>Activity</b> for edits, builds and validations by project and person. Each project's <b>Home</b> shows its modules, validation state, review state and last build.</p>
+
+<h3>8.4 Review and release</h3>
+<ol>
+<li>Open the request from <b>Needs your attention</b>, or the project's <b>Release</b> page.</li>
+<li>Download or open the PDF and review it. Record findings as review comments or PDF comments.</li>
+<li>To reject it, state what must change in <b>Comments for the author</b> and choose <b>Send back for changes</b>.</li>
+<li>To accept it, confirm that required comments are closed, choose <b>Approve</b>, read the confirmation and choose <b>Approve</b> again.</li>
+<li>Choose <b>Download released PDF</b> and file or issue it as your organisation requires.</li>
+</ol>
+<figure><img src="images/release-manager.png" width="560" alt="Manager review of a release"><figcaption>Figure 10: approving or returning a submission</figcaption></figure>
+<div class="note"><b>Approval is a formal act.</b> It issues the in-work data modules it covers, removes the NOT RELEASED stamp and is recorded under your name.</div>
+<ul>
+<li><b>Watermark:</b> if released copies need a marking such as a controlled-copy notice, set it on the Release page.</li>
+<li><b>Publish waivers</b> (S1000D) apply to draft builds only, never to a release. Record the reason and withdraw the waiver when it is no longer needed.</li>
+</ul>
+
+<h2 class="new-page">9. Software Administrator procedures</h2>
+<h3>9.1 Install and first start</h3>
+<ol>
+<li>Bring the installation package into the offline environment on approved media and verify it against the supplied checksum.</li>
+<li>Install it, or extract it to a writable folder, following the instructions supplied with the package.</li>
+<li>Start the application. If it asks you to create the administrator, do so. If the installation was supplied with initial accounts, sign in to each account that will be used, set its password at once and disable the others. Initial passwords must not be left in use.</li>
+<li>On a shared installation, give users the address to open and confirm that they can reach it.</li>
+</ol>
+
+<h3>9.2 Manage users</h3>
+<ol>
+<li>Open <b>Administrator &gt; Users and roles</b>.</li>
+<li>To add a person, choose <b>New user</b>, enter the name, username and role, then <b>Create account</b>.</li>
+<li>The temporary password is <b>username@year</b> (for example asha@2026). It is easy to guess, so ensure the first sign-in happens promptly.</li>
+<li>Use the actions menu of a user for <b>Change role…</b>, <b>Make auditor</b>, <b>Reset password…</b> or <b>Disable…</b>.</li>
+<li>Disable the account of anyone who leaves. Review all accounts and access at the interval your organisation sets.</li>
+</ol>
+<figure><img src="images/administration.png" width="560" alt="Administration page"><figcaption>Figure 11: the Administrator page</figcaption></figure>
+
+<h3>9.3 Password reset and release requests</h3>
+<ol>
+<li>Open <b>Settings &gt; Approvals</b>.</li>
+<li>Before approving a password reset, confirm in person or by another trusted means that the person asked for it.</li>
+<li>Use <b>Settings &gt; Sessions</b> to end a session that should not be active.</li>
+<li>If the administrator's own password is lost, run <b>AgastyaCtl.exe --reset-admin &lt;username&gt;</b> from an elevated command prompt on the computer that runs the platform.</li>
+</ol>
+
+<h3>9.4 Security and reference data</h3>
+<ul>
+<li><b>Administrator &gt; Access:</b> groups, directory sign-on and security settings (session limits, single session, separation of duties, minimum password length). Switch separation of duties off only for a one-person installation and record why.</li>
+<li><b>Reference data</b> and <b>S1000D:</b> language and country codes, security classifications, manual types, information codes, numbering, publication templates and company codes. Change them only with the agreement of the Project Managers concerned.</li>
+</ul>
+
+<h3>9.5 Backup</h3>
+<ol>
+<li>Open <b>Administrator &gt; Backup</b>. By default a platform backup is made every 24 hours.</li>
+<li>Before any upgrade or large change, choose <b>Back up now</b>.</li>
+<li>Choose <b>Verify</b> on the new backup, then <b>Copy to…</b> a second disk or approved removable media.</li>
+<li>Check weekly that backups are recent and that no failure is reported.</li>
+<li>Protect every copy: it contains the password hashes of all accounts.</li>
+</ol>
+<p><b>Project files export</b> and the <b>Backup</b> page in the main menu are exports for reading or handing on. They are not a backup and cannot restore the platform.</p>
+
+<h3>9.6 Restore</h3>
+<ol>
+<li>On the backup, choose <b>Restore…</b> and give a new, empty folder. A restore never overwrites the running data.</li>
+<li>Stop the application.</li>
+<li>Point it to the restored folder (setting AGASTYA_WORKSPACE_DIR), or, while stopped, move the old data folder aside and put the restored one in its place.</li>
+<li>Start the application, sign in with the passwords of the backup date and open some projects to confirm.</li>
+<li>Record the restore and tell users which work after the backup date may need to be redone.</li>
+</ol>
+
+<h3>9.7 Maintenance and audit</h3>
+<ul>
+<li><b>Administrator &gt; System &gt; Maintenance:</b> re-index documents, check schemas, clear preview files, rebuild all PDFs, download logs.</li>
+<li><b>Administrator &gt; Audit log:</b> filter by date, choose <b>Verify chain</b> to detect altered or missing entries, and export for your records.</li>
+</ul>
+
+<h3>9.8 Where the data is</h3>
+<table>
+<tr><th>How it was installed</th><th>Usual data folder</th></tr>
+<tr><td>Installed for all users</td><td>C:\ProgramData\Agastya Platform\workspace</td></tr>
+<tr><td>Installed for one user</td><td>Under %LOCALAPPDATA%\Agastya Platform</td></tr>
+<tr><td>Extracted folder (portable)</td><td>data\workspace inside that folder</td></tr>
+</table>
+<p>Never edit or copy files in the data folder while the application is running.</p>
+
+<h2>10. Auditor procedures</h2>
+<ol>
+<li>Sign in with your auditor account and set your own password on first use.</li>
+<li>Open projects from <b>Overview</b> or <b>Projects</b> to inspect content, status and release records. Your access is shown as viewer.</li>
+<li>Some screens may show buttons that change data; the platform refuses changes from an auditor.</li>
+<li>Ask the administrator for audit-log exports you need, and record observations outside the platform.</li>
+</ol>
+
+<h2>11. Reporting and managing issues</h2>
+<p>Use <b>Issues</b> in the main menu to report a fault, ask a question or request a change. Authors and Project Managers raise issues; only the Software Administrator responds to them. Everyone who signs in can see every issue and its responses, so check whether a problem is already reported; <b>Reported by me</b> shows only yours.</p>
+<table>
+<tr><th width="24%">Status</th><th>Meaning</th></tr>
+<tr><td>Open</td><td>Reported and waiting for the administrator.</td></tr>
+<tr><td>In progress</td><td>The administrator is working on it.</td></tr>
+<tr><td>Resolved</td><td>An answer or fix has been provided.</td></tr>
+<tr><td>Closed</td><td>No further action.</td></tr>
+</table>
+
+<h3>11.1 Raise an issue (Authors and Project Managers)</h3>
+<ol>
+<li>Open <b>Issues</b> and choose <b>Report an issue</b>.</li>
+<li>Enter a one-line summary, the type (<b>Bug</b>, <b>Question</b> or <b>Request</b>) and the priority. Use <b>Critical</b> only when work cannot continue.</li>
+<li>State where it happened, then describe what you did, what you expected and the exact message shown. Every user can read the issue, so include no content that others are not authorised to see.</li>
+<li>Choose <b>Submit issue</b> and note its number (for example ISS-4).</li>
+</ol>
+<figure><img src="images/issue-new.png" width="560" alt="Report an issue"><figcaption>Figure 12: reporting an issue</figcaption></figure>
+<ol start="5">
+<li>To follow it, open <b>Issues</b> and select the card, or select the notification under the bell. The status and the administrator's responses are shown under <b>Activity</b>.</li>
+<li>To add information or to say that the problem remains, raise a new issue that quotes the earlier number. Only the administrator can reply to or change an issue.</li>
+</ol>
+
+<h3>11.2 Respond to issues (Software Administrator)</h3>
+<ol>
+<li>Check <b>Issues</b> daily and when notified. Handle <b>Critical</b> and <b>High</b> priority first.</li>
+<li>Select an issue, correct its priority if needed and set it to <b>In progress</b>.</li>
+<li>Write a <b>Response</b> and choose <b>Send response</b>.</li>
+<li>Set it to <b>Resolved</b> once the answer or fix is provided, and to <b>Closed</b> when nothing more is needed.</li>
+</ol>
+<figure><img src="images/issues-board.png" width="560" alt="Issue board"><figcaption>Figure 13: the administrator's issue board</figcaption></figure>
+<figure><img src="images/issue-admin.png" width="560" alt="Responding to an issue"><figcaption>Figure 14: responding to an issue</figcaption></figure>
+
+<h2>12. Protecting your work</h2>
+<ul>
+<li><b>Export project</b> (project Home or Settings) saves one project, with its documents, pictures, settings and review comments, as a file that can be imported again. Do this before a risky change and when handing a project over.</li>
+<li>Deleting a project (<b>Settings &gt; Danger zone</b>) or data is only for the owner, after confirming that an export or backup exists.</li>
+<li>Deleting or replacing the data folder erases projects and accounts. Only the administrator handles it.</li>
+</ul>
+
+<h2>13. Rules for all users</h2>
+<ul>
+<li>Use only your own account.</li>
+<li>Set and check the correct security classification, and handle PDFs, exports and backups according to it.</li>
+<li>Move files off the computer only on approved media and with permission.</li>
+<li>Do not treat a PDF stamped <b>NOT RELEASED</b> as an issued manual.</li>
+<li>Report suspected misuse, lost media or unexpected changes to the administrator immediately.</li>
+</ul>
+
+<h2>14. Troubleshooting</h2>
+<table>
+<tr><th width="38%">Problem</th><th>Action</th></tr>
+<tr><td>The application does not open</td><td>Check the address. If it runs on your computer, start it again and run <b>Collect-Report.bat</b>. Give the report to your administrator.</td></tr>
+<tr><td>The port is used by another program</td><td>Exit the other copy. The administrator can change the port in agastya.ini.</td></tr>
+<tr><td>"Too many attempts" at sign-in</td><td>Wait, then try again, or request a password reset.</td></tr>
+<tr><td>Signed out unexpectedly</td><td>The session timed out or the account signed in elsewhere. If it was not you, tell the administrator.</td></tr>
+<tr><td>Cannot save a document</td><td>Check whether another person has it checked out and whether your access allows editing. Fix malformed XML.</td></tr>
+<tr><td>PDF generation or submission is refused</td><td>Run validation and correct the listed schema and business-rule errors.</td></tr>
+<tr><td>Cannot approve your own submission</td><td>Another Project Manager or an administrator must approve it.</td></tr>
+<tr><td>A project is not listed</td><td>Ask its owner or Project Manager for access.</td></tr>
+<tr><td>"File is in use by another program"</td><td>Save again. If it repeats, tell the administrator.</td></tr>
+</table>
+<p>Report problems through <b>Issues</b> (section 11). If you cannot sign in, tell the administrator directly. Do not send manual content unless it is authorised.</p>
+
+<h2>15. Records</h2>
+<table>
+<tr><th width="38%">Record</th><th>Where it is kept</th></tr>
+<tr><td>Submissions, decisions and releases</td><td>Each project's Release page</td></tr>
+<tr><td>Review and PDF comments</td><td>With the project</td></tr>
+<tr><td>User and system actions</td><td>Administrator &gt; Audit log</td></tr>
+<tr><td>Reported issues and responses</td><td>Issues</td></tr>
+<tr><td>Platform backups</td><td>Administrator &gt; Backup, and the off-computer copies</td></tr>
+</table>
+
+</body>
+</html>

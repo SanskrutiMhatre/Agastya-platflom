@@ -1,6 +1,7 @@
 // Calls for JSG authoring and publishing (backend/src/routes/jsg.ts). The document is one XML file per project; the server validates it against jsg-1.0.xsd
 // and builds the PDF with the JSG engine.
 
+import type { PreviewPart } from '../lib/previewPart';
 import { get, post, put, request } from './client';
 
 export interface JsgFinding { severity: 'error' | 'warning'; rule: string; message: string; line: number; location: string }
@@ -18,7 +19,7 @@ export const jsgApi = {
   validate: (id: string, xml?: string) => post<JsgReport>(`${P(id)}/validate`, xml === undefined ? {} : { xml }),
   build: (id: string) => post<JsgBuild>(`${P(id)}/build`, {}),
   /** The editor's Quick preview: the saved document built by the JSG engine as a draft PDF (not the document's PDF; nothing is published). */
-  preview: async (id: string): Promise<Blob> => (await request<Response>('POST', `${P(id)}/preview`, {}, { raw: true })).blob(),
+  preview: async (id: string, part?: PreviewPart): Promise<Blob> => (await request<Response>('POST', `${P(id)}/preview`, part ? { part } : {}, { raw: true })).blob(),
   /** Replace the document with a Word file written in the JSG User Handbook styles; its pictures go to the project. */
   importDocx: (id: string, file: File) => { const fd = new FormData(); fd.append('file', file); return request<{ ok: boolean; hash: string; report: JsgReport; import: JsgImportReport; pictures: number }>('POST', `${P(id)}/import-docx`, fd); },
   pdfUrl: (id: string, download = false) => `${P(id)}/pdf${download ? '?download=1' : ''}`,

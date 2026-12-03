@@ -333,6 +333,13 @@ async function checkJss(projectId: string | null, xml: string, exists: (abs: str
   for (const n of walk(root)) if (n.attrs.id) ids.add(n.attrs.id);
   for (const n of walk(root)) if (n.name === 'xref' && n.attrs.to && !ids.has(n.attrs.to)) add('error', 'JSS-XREF', `A cross-reference points at "${n.attrs.to}", which is not in this document.`, n);
 
+  // symbols in the text are pictures of the project, like a figure's
+  if (projectId) for (const n of walk(root)) if (n.name === 'symbol') {
+    const src = n.attrs.src ?? '';
+    if (/^(https?:|file:|[a-z]:|\.\.|[\\/])/i.test(src)) add('error', 'JSS-GRAPHIC-PATH', `The symbol "${src}" must be a file of this project (a relative path such as Media/name.png).`, n);
+    else if (!exists(path.join(projectDirFor(projectId), src))) add('error', 'JSS-GRAPHIC-MISSING', `The symbol "${src}" is not in the project.`, n);
+  }
+
   // tables: the stencil captions every table; rows must agree on the number of columns
   for (const t of walk(root)) {
     if (t.name === 'table') {

@@ -20,6 +20,8 @@
 //   snapshot first (see snapshotBeforeMigration).
 // =============================================================================
 
+import { readManager } from './dmManagerStore';
+import { readTemplate } from './procedTemplate';
 import fs from 'fs';
 import path from 'path';
 import { nowIso } from '../config';
@@ -379,6 +381,8 @@ export function authoringBundle(projectId: string) {
     codes: Object.fromEntries(CODE_KINDS.map((k) => [k, enabledCodes(projectId, k, cfg)])),
     selected: Object.fromEntries(CODE_KINDS.map((k) => [k, selectedCodes(projectId, k)])),
     sns: listProjectSns(projectId).map(({ path: p, level, code, title }) => ({ path: p, level, code, title })),
+    snsSets: readManager(projectId).snsSets,
+    procedTemplate: readTemplate(projectId),
     dmCount: stats,
   };
 }
@@ -416,14 +420,17 @@ export function newDmProblems(projectId: string, xml: string): string[] {
     if (!on.has(c.infoCode)) out.push(`Information code ${c.infoCode} is not enabled for this project.`);
   }
   if (cfg.snsEnforced && !exempt && c.systemCode) {
-    const sns = listProjectSns(projectId);
-    if (sns.length) {
+    // the project's SNS and its additional structures: a code that fits any one of them is accepted
+    const structures = [listProjectSns(projectId), ...readManager(projectId).snsSets.map((s) => s.nodes)].filter((s) => s.length);
+    const sys = c.systemCode; const sub = `${c.subSystemCode ?? ''}${c.subSubSystemCode ?? ''}`; const assy = c.assyCode ?? '';
+    const faults = structures.map((sns): string | null => {
       const paths = new Set(sns.map((n) => n.path));
-      const sys = c.systemCode; const sub = `${c.subSystemCode ?? ''}${c.subSubSystemCode ?? ''}`; const assy = c.assyCode ?? '';
-      if (!paths.has(sys)) out.push(`System ${sys} is not in this project's SNS.`);
-      else if (!paths.has(`${sys}/${sub}`)) out.push(`Subsystem ${sys}-${sub} is not in this project's SNS.`);
-      else if (assy && !paths.has(`${sys}/${sub}/${assy}`) && sns.some((n) => n.level === 3 && n.path.startsWith(`${sys}/${sub}/`))) out.push(`Assembly ${sys}-${sub}-${assy} is not in this project's SNS.`);
-    }
+      if (!paths.has(sys)) return `System ${sys} is not in this project's SNS.`;
+      if (!paths.has(`${sys}/${sub}`)) return `Subsystem ${sys}-${sub} is not in this project's SNS.`;
+      return assy && !paths.has(`${sys}/${sub}/${assy}`) && sns.some((n) => n.level === 3 && n.path.startsWith(`${sys}/${sub}/`)) ? `Assembly ${sys}-${sub}-${assy} is not in this project's SNS.` : null;
+    });
+    // the most specific complaint: an assembly missing says more than a system missing
+    if (faults.length && faults.every((f) => f)) out.push((faults as string[]).sort((a, b) => 'ASs'.indexOf(a[0]) - 'ASs'.indexOf(b[0]))[0]);
   }
   return out;
 }

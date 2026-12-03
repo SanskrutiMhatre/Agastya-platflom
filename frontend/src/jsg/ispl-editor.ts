@@ -8,6 +8,9 @@
 
 import { PART_COLUMNS, newPara, newPart, newPlate, newView, newTable, parentRef, text, type Appendix, type Cell, type Inline, type JsgDoc, type Para, type Plate, type PlateView, type Table } from './model';
 import { inlineHtml, readInline } from './editor';
+import { sheetPart } from './previewMarkers';
+import type { PartTarget } from '../lib/previewPart';
+import { captureCaret, insertAtCaret, pickSymbol, symbolElement } from '../lib/symbols';
 import { plain as plainOf } from './model';
 import { BASE_CSS, button, injectCss, mk, pickGraphic, type JsgCollab, type JsgEditorLike, type JsgEditorOptions, type JsgFinding, type JsgHost, type JsgLiveSurface, type JsgSlot } from './shared';
 import { mountIsplPreview, type PreviewHandle } from './ispl-preview';
@@ -99,6 +102,20 @@ export class IsplEditor implements JsgEditorLike, JsgLiveSurface {
     this.pvTimer = window.setTimeout(() => this.preview.update(this.doc, Math.max(0, Math.min(this.sel < 0 ? 0 : this.sel, this.doc.plates.length - 1))), 120);
   }
 
+  private lastField: Element | null = null;
+  private lastAt: Element | null = null;
+  private watched = false;
+  /** The data module the author is in (a plate or an appendix): what the Quick preview renders. */
+  previewPart(): PartTarget | undefined { return sheetPart(this.sheet, this.doc, this.lastAt); }
+  private watchPlace(): void { if (this.watched) return; this.watched = true; for (const t of ['focusin', 'mousedown']) this.sheet.addEventListener(t, (e) => { this.lastAt = e.target as Element; }); }
+  private async insertSymbol(): Promise<void> {
+    const caret = captureCaret(this.sheet, this.lastField);
+    if (!caret) { this.host.notify('Click where the symbol should go first, for example in a table cell.', 'info'); return; }
+    const pick = await pickSymbol(this.host, { pictures: caret.kind === 'text' && caret.el.dataset.rich === '1' });
+    if (!pick) return;
+    insertAtCaret(caret, pick.kind === 'char' ? pick.ch : symbolElement(document, pick.src, pick.height, this.host.imageUrl(pick.src)));
+  }
+
   // ── toolbar ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   private buildBar(): void {
     const add = (label: string, title: string, fn: () => void, edit = true): void => {
@@ -114,6 +131,10 @@ export class IsplEditor implements JsgEditorLike, JsgLiveSurface {
     add('Delete plate', 'Delete the selected plate', () => this.deletePlate());
     sep();
     add('+ Appendix', 'Add an appendix (APPX \u2018A\u2019 ...: a list of spares, tools, suppliers ...) with a table', () => { const n = this.doc.appendices.length; const a: Appendix = { k: 'appendix', label: String.fromCharCode(65 + n), title: 'NEW APPENDIX', orientation: 'landscape', children: [newPara('', 2), newTable(2, 4)] }; a.children[1] && ((a.children[1] as Table).head = [{ cells: ['Sr. No.', 'Description', 'Quantity', 'Remark'].map((t) => ({ parts: [{ k: 'text' as const, inline: text(t) }] })) }]); this.doc.appendices.push(a); this.redraw(); });
+    sep();
+    add('Symbol…', 'Put a character where you are typing, in a table cell or a field (picture symbols go in the sentences)', () => void this.insertSymbol());
+    this.bar.lastElementChild?.addEventListener('mousedown', (e) => e.preventDefault());              // keep the caret where it is
+    this.sheet.addEventListener('focusin', (e) => { this.lastField = e.target as Element; });
     sep();
     add('Check', 'Check the document without saving', () => this.host.onCheckRequested(), false);
     this.pvBtn = button('Page preview', () => { this.pvOn = !this.pvOn; try { localStorage.setItem('agastya.jsg.ispl.preview', this.pvOn ? 'on' : 'off'); } catch { /* not remembered */ } this.pvPane.classList.toggle('off', !this.pvOn); this.pvBtn.setAttribute('aria-pressed', String(this.pvOn)); if (this.pvOn) this.schedulePreview(); });
@@ -150,8 +171,9 @@ export class IsplEditor implements JsgEditorLike, JsgLiveSurface {
   private card(title: string): HTMLElement { const c = mk('div', 'jsg-card'); c.append(mk('h3', '', title)); this.sheet.appendChild(c); return c; }
 
   private rich(get: () => Inline[], set: (i: Inline[]) => void, ph = '', owner?: object, key: string | number = 'inline'): HTMLElement {
-    const e = mk('div', 'jsg-rich'); e.innerHTML = inlineHtml(get()); if (ph) e.dataset.ph = ph;
-    if (owner) this.slot(e, owner, key, 'rich', () => { e.innerHTML = inlineHtml(get()); });
+    const draw = (): string => inlineHtml(get(), (s) => this.host.imageUrl(s));
+    const e = mk('div', 'jsg-rich'); e.innerHTML = draw(); e.dataset.rich = '1'; if (ph) e.dataset.ph = ph;
+    if (owner) this.slot(e, owner, key, 'rich', () => { e.innerHTML = draw(); });
     if (!this.readOnly) {
       e.setAttribute('contenteditable', 'true');
       e.addEventListener('input', () => { set(readInline(e)); this.touch(); });
@@ -161,6 +183,7 @@ export class IsplEditor implements JsgEditorLike, JsgLiveSurface {
   }
 
   private render(): void {
+    this.watchPlace();
     this.sheet.innerHTML = ''; this.slotList = [];
     const note = this.card('Cover and ancillary pages');
     note.append(mk('div', 'jsg-note', 'The cover, certificate, preface, amendments, abbreviations, the list of equipment already supplied and the contents are edited under "Ancillary pages" in the project menu on the left. This editor holds the plates and the appendices.'));

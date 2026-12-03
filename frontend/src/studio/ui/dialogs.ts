@@ -1,4 +1,5 @@
 /** Modal dialogs, quick pickers and the command palette. */
+import { countryList, languageList } from '../core/isoCodes';
 import type { App } from './app';
 import type { DocumentEditor } from './editor';
 import { h, icon, clear, shortcutLabel } from './dom';
@@ -11,6 +12,7 @@ import { buildLabels } from '../view/labels';
 import { elementChildren, textOf, createEl, NS, readXmlFile } from '../core/xml';
 import { parseColWidth } from '../core/units';
 import { ImageStore, StoredBrex } from './storage';
+import { graphicChooser } from './graphicChooser';
 
 export interface ButtonSpec {
   label: string;
@@ -271,9 +273,12 @@ export class Dialogs {
     const errors = h('div', { class: 'form-errors', role: 'alert' });
 
     // Information codes come from the project's catalogue (grouped below); the system code from the project's SNS when it has one.
-    const snsOn = !!pr && pr.sns.length > 0;
-    const sysNodes = pr?.sns.filter((n) => n.level === 1) ?? [];
-    const snsItems = snsOn ? sysNodes.map((n): Pair => [n.code, `${n.code} – ${n.title || '(no title)'}`]) : undefined;
+    // The project's SNS and any additional structures: the author picks which one the new module is numbered from.
+    const structures = pr ? [{ id: 'project', name: 'Project SNS', nodes: pr.sns }, ...(pr.snsSets ?? [])].filter((x) => x.nodes.length) : [];
+    const snsOn = structures.length > 0;
+    let active = structures[0];
+    const systemsOf = () => (active?.nodes ?? []).filter((n) => n.level === 1).map((n): Pair => [n.code, `${n.code} – ${n.title || '(no title)'}`]);
+    const snsItems = snsOn ? systemsOf() : undefined;
     const infoItems = undefined as Pair[] | undefined;
     const rpcItems = pairs(ref?.rpc, (r) => r.cage, (r) => `${r.cage} – ${r.name}`);
     const orgItems = pairs(ref?.originators, (r) => r.cage, (r) => `${r.cage} – ${r.name}`);
@@ -288,8 +293,8 @@ export class Dialogs {
       infov: input(o.code.infoCodeVariant, { maxlength: 1 }),
       ilc: pr?.codes.itemLocationCode.length ? select(pr.codes.itemLocationCode.map((c): Pair => [c.code, `${c.code} – ${c.title.slice(0, 60)}`]), pr.codes.itemLocationCode.some((c) => c.code === o.code.itemLocationCode) ? o.code.itemLocationCode : pr.codes.itemLocationCode[0].code)
         : select([['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D'], ['T', 'T']], o.code.itemLocationCode),
-      lang: choose(pairs(ref?.languages, (r) => r.code, (r) => `${r.code} – ${r.name}`), o.language, { maxlength: 3 }),
-      country: choose(pairs(ref?.countries, (r) => r.code, (r) => `${r.code} – ${r.name}`), o.country, { maxlength: 2 }),
+      lang: choose(pairs(languageList(ref?.languages, o.language), (r) => r.code, (r) => `${r.code} – ${r.name}`), o.language),
+      country: choose(pairs(countryList(ref?.countries, o.country), (r) => r.code, (r) => `${r.code} – ${r.name}`), o.country),
       issueNo: input(o.issueNumber, { maxlength: 3 }), inWork: input(o.inWork, { maxlength: 2 }),
       tech: input(o.techName), infoName: input(o.infoName),
       sec: select(secItems, secItems.some(([k]) => k === o.security) ? o.security : secItems[0][0]),
@@ -337,6 +342,7 @@ export class Dialogs {
     };
     // SNS: system -> subsystem (sub + sub-sub) -> assembly suggestions
     let snsSub: HTMLSelectElement | null = null;
+    let snsStructure: HTMLSelectElement | null = null;
     const assyList = h('datalist', { id: 'dl-assy-' + Math.random().toString(36).slice(2) }) as HTMLDataListElement;
     if (snsOn) {
       snsSub = h('select', { class: 'input' }) as HTMLSelectElement;
@@ -344,11 +350,11 @@ export class Dialogs {
       const fillAssy = () => {
         clear(assyList);
         const base = `${f.sys.value}/${f.sub.value}${f.subsub.value}/`;
-        for (const n of pr!.sns.filter((x) => x.level === 3 && x.path.startsWith(base))) assyList.appendChild(h('option', { value: n.code }, n.title));
+        for (const n of active.nodes.filter((x) => x.level === 3 && x.path.startsWith(base))) assyList.appendChild(h('option', { value: n.code }, n.title));
       };
       const fillSub = () => {
         clear(snsSub!);
-        const kids = pr!.sns.filter((n) => n.level === 2 && n.path.startsWith(f.sys.value + '/'));
+        const kids = active.nodes.filter((n) => n.level === 2 && n.path.startsWith(f.sys.value + '/'));
         for (const n of kids) snsSub!.appendChild(h('option', { value: n.code }, `${n.code} – ${n.title || '(no title)'}`));
         if (!kids.length) snsSub!.appendChild(h('option', { value: '' }, '(no subsystem in the SNS)'));
         const code = snsSub!.value || '00';
@@ -356,6 +362,15 @@ export class Dialogs {
         fillAssy();
       };
       f.sys.addEventListener('change', () => { fillSub(); update(); });
+      if (structures.length > 1) {
+        snsStructure = select(structures.map((x): Pair => [x.id, x.name]), active.id);
+        snsStructure.addEventListener('change', () => {
+          active = structures.find((x) => x.id === snsStructure!.value) ?? structures[0];
+          clear(f.sys as HTMLSelectElement);
+          for (const [v, l] of systemsOf()) f.sys.appendChild(h('option', { value: v }, l));
+          fillSub(); update();
+        });
+      }
       snsSub.addEventListener('change', () => { const c = snsSub!.value || '00'; f.sub.value = c[0]; f.subsub.value = c[1] ?? '0'; fillAssy(); update(); });
       f.sub.setAttribute('readonly', 'true'); f.subsub.setAttribute('readonly', 'true');
       fillSub();
@@ -369,6 +384,18 @@ export class Dialogs {
     const assyBase = o.code.assyCode;
     let assyEdited = false;
     f.assy.addEventListener('input', () => { assyEdited = true; });
+    // The information name follows the information code (S1000D: the code's title) until the author writes a name of their own.
+    let nameEdited = false;
+    f.infoName.addEventListener('input', () => { nameEdited = true; });
+    const infoNameOf = (code: string): string => (infoTitle.get(code) ?? '').split(/\s+See also\b/i)[0].trim();
+    const fillName = () => {
+      if (nameEdited) return;
+      const t = TEMPLATES.find((x) => x.schema === schema);
+      const code = f.info.value.toUpperCase();
+      f.infoName.value = infoNameOf(code) || (t && code === t.infoCode ? t.infoName : f.infoName.value);
+    };
+    f.info.addEventListener('input', () => { fillName(); showInfoNote(); update(); });
+    f.info.addEventListener('change', () => { fillName(); showInfoNote(); update(); });
     const read = (): NewDmOptions => ({
       ...o,
       issue: f.issue.value,
@@ -380,6 +407,7 @@ export class Dialogs {
         ...(schema === 'learning' && f.learn.value.trim() ? { learnCode: f.learn.value.toUpperCase(), ...(f.learnEvent.value.trim() ? { learnEventCode: f.learnEvent.value.toUpperCase() } : {}) } : {}),
       },
       language: f.lang.value.toLowerCase(), country: f.country.value.toUpperCase(), issueNumber: f.issueNo.value, inWork: f.inWork.value,
+      procTemplate: pr?.procedTemplate ?? null,
       techName: f.tech.value, infoName: f.infoName.value, security: f.sec.value, enterpriseCode: f.entCode.value.toUpperCase(), enterpriseName: f.entName.value, applicability: f.applic.value,
       ...(f.orgCode ? { originatorCode: f.orgCode.value.toUpperCase(), originatorName: f.orgName.value } : {}),
     });
@@ -413,8 +441,9 @@ export class Dialogs {
       if (pr && pr.codes.infoCode.length && !infoTitle.has(v.code.infoCode)) e.push(`Information code ${v.code.infoCode} is not enabled for this project (Project configuration → Information codes).`);
       if (snsOn && pr!.snsEnforced && v.schema !== 'brex' && !/applic|condcross|prdcross/i.test(v.schema)) {
         const sub = `${v.code.subSystemCode}${v.code.subSubSystemCode}`;
-        if (!pr!.sns.some((n) => n.path === v.code.systemCode)) e.push(`System ${v.code.systemCode} is not in this project's SNS`);
-        else if (!pr!.sns.some((n) => n.path === `${v.code.systemCode}/${sub}`)) e.push(`Subsystem ${v.code.systemCode}-${sub} is not in this project's SNS`);
+        const has = (path: string) => structures.some((x) => x.nodes.some((n) => n.path === path));
+        if (!has(v.code.systemCode)) e.push(`System ${v.code.systemCode} is not in this project's SNS`);
+        else if (!has(`${v.code.systemCode}/${sub}`)) e.push(`Subsystem ${v.code.systemCode}-${sub} is not in this project's SNS`);
       }
       return e;
     };
@@ -430,7 +459,9 @@ export class Dialogs {
       const t = TEMPLATES.find((x) => x.schema === typeSel.value) ?? TEMPLATES[0];
       schema = t.schema;
       if (infoSel) fillInfo(t); else setValue(f.info, t.infoCode, `${t.infoCode} – ${t.infoName}`);
+      nameEdited = false;
       f.infoName.value = t.infoName;
+      fillName();
       learnRow.style.display = t.schema === 'learning' ? '' : 'none';
       showInfoNote();
       typeHint.textContent = `${t.description} · ${t.schema}.xsd · info code ${t.infoCode}`;
@@ -453,7 +484,7 @@ export class Dialogs {
       h('div', { class: 'form-section' }, 'Data module type'),
       h('div', { class: 'form-grid' }, field('Type', typeSel), field('S1000D issue', f.issue)),
       typeHint,
-      h('div', { class: 'form-section' }, 'Data module code'), dmcRow, snsOn ? assyList : null, infoNote, learnRow, preview,
+      h('div', { class: 'form-section' }, 'Data module code'), snsStructure ? h('div', { class: 'form-grid' }, field('SNS structure', snsStructure)) : null, dmcRow, snsOn ? assyList : null, infoNote, learnRow, preview,
       h('div', { class: 'form-section' }, 'Identification'),
       h('div', { class: 'form-grid' }, field('Technical name', f.tech), field('Information name', f.infoName), field('Language', f.lang), field('Country', f.country), field('Issue number', f.issueNo), field('In work', f.inWork), field('Security classification', f.sec), applicField),
       h('div', { class: 'form-section' }, 'Responsible partner company / originator'),
@@ -670,78 +701,36 @@ export class Dialogs {
     const figEl = graphic ? (graphic.parentNode as Element) : null;
     const titleEl = figEl ? elementChildren(figEl).find((c) => c.nodeName === 'title') : null;
     const title = input(titleEl ? textOf(titleEl) : '');
-    const icn = input(graphic?.getAttribute('infoEntityIdent') ?? '', { placeholder: 'ICN-…' });
-    const fileInput = h('input', { type: 'file', accept: 'image/*,.cgm,.svg,.tif,.tiff', class: 'input' }) as HTMLInputElement;
     const notation = select([['png', 'PNG'], ['jpeg', 'JPEG'], ['svg', 'SVG'], ['gif', 'GIF'], ['cgm', 'CGM'], ['tiff', 'TIFF'], ['pdf', 'PDF']], this.app.settings.defaultNotation);
-    const previewBox = h('div', { class: 'img-preview' }, 'No image selected');
-    let chosen: File | null = file ?? null;
-    let previewUrl: string | null = null; // the preview of a picked file; released when another is picked or the dialog closes
-    const releasePreview = () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      previewUrl = null;
-    };
-    const showFile = (f: File | null) => {
-      clear(previewBox);
-      releasePreview();
-      if (!f) {
-        const u = icn.value ? this.app.images.resolver(icn.value) : null;
-        if (u) previewBox.appendChild(h('img', { src: u, alt: icn.value }));
-        else previewBox.textContent = 'No image linked';
-        return;
-      }
-      if (f.type.startsWith('image/')) previewBox.appendChild(h('img', { src: (previewUrl = URL.createObjectURL(f)), alt: f.name }));
-      else previewBox.textContent = f.name + ' (preview not available)';
-      if (!icn.value || icn.dataset.auto === '1') {
-        icn.value = ImageStore.icnName(f.name);
-        icn.dataset.auto = '1';
-      }
-      const ext = f.name.split('.').pop()!.toLowerCase();
-      const map: Record<string, string> = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', svg: 'svg', gif: 'gif', cgm: 'cgm', tif: 'tiff', tiff: 'tiff', pdf: 'pdf' };
-      if (map[ext]) notation.value = map[ext];
-    };
-    fileInput.addEventListener('change', () => {
-      chosen = fileInput.files?.[0] ?? null;
-      showFile(chosen);
-    });
-    icn.addEventListener('input', () => {
-      icn.dataset.auto = '0';
-      if (!chosen) showFile(null);
-    });
-    showFile(chosen);
-    const icnRe = /^ICN-[A-Z0-9-]+$/i;
+    const chooser = graphicChooser(this.app, ed, { current: graphic?.getAttribute('infoEntityIdent') ?? '', file });
     const err = h('div', { class: 'form-errors', role: 'alert' });
-    const body = h('div', { class: 'form-grid two' }, h('div', null,
-      graphic ? null : field('Figure title', title),
-      field('Image file', fileInput, 'Linked for preview in the editor; the ICN is declared as an entity in the DOCTYPE'),
-      field('Information control number (ICN)', icn, 'e.g. ICN-EXAMPLE-A-000000-A-00001-00001-A-001-01'),
-      field('Notation', notation),
-      err,
-    ), previewBox);
+    const body = h('div', null, graphic ? null : field('Figure title', title), chooser.el, field('Notation', notation, 'Set from the picture; change it only for a picture you name yourself'), err);
     modal(graphic ? 'Graphic' : 'Insert figure', body, [
       { label: 'Cancel' },
       {
         label: graphic ? 'Apply' : 'Insert', primary: true, action: async () => {
-          const name = icn.value.trim();
-          if (!name || !/^[A-Za-z_][\w.-]*$/.test(name)) {
-            err.textContent = 'Enter a valid ICN (an XML name, e.g. ICN-…)';
+          const got = await chooser.take();
+          if (typeof got === 'string') {
+            err.textContent = got;
             return false;
           }
-          if (!icnRe.test(name)) this.app.toast('The ICN does not follow the "ICN-…" convention; BREX may report it.', 'warning');
-          if (chosen) await this.app.images.add(chosen, name);
-          const fname = chosen ? `${name}.${chosen.name.split('.').pop()}` : undefined;
+          const used = got.notation ?? notation.value;
+          if (!/^ICN-[A-Z0-9-]+$/i.test(got.icn)) this.app.toast('The ICN does not follow the "ICN-…" convention; BREX may report it.', 'warning');
           if (graphic) {
             ed.exec('Change graphic', (s) => {
-              graphic.setAttribute('infoEntityIdent', name);
-              ed.ensureEntity(name, fname, notation.value);
+              graphic.setAttribute('infoEntityIdent', got.icn);
+              ed.ensureEntity(got.icn, got.fileName, used);
               return s;
             });
             ed.design.invalidate();
           } else {
-            ed.insertFigure({ title: title.value, icn: name, fileName: fname, notation: notation.value });
+            ed.insertFigure({ title: title.value, icn: got.icn, fileName: got.fileName, notation: used });
           }
+          ed.focus();
+          return true;
         },
       },
-    ], { width: '720px', onClose: releasePreview });
+    ], { width: '720px', onClose: chooser.dispose });
   }
 
   // ---------------------------------------------------------------- references
@@ -988,6 +977,27 @@ export class Dialogs {
         },
       },
     ], { width: '560px' });
+  }
+
+  symbolPicture(ed: DocumentEditor) {
+    const chooser = graphicChooser(this.app, ed);
+    const height = input('5', { type: 'number', min: '1', max: '100', step: '0.5' });
+    const err = h('div', { class: 'form-errors', role: 'alert' });
+    const body = h('div', null, chooser.el, field('Height (mm)', height), err);
+    modal('Picture symbol', body, [
+      { label: 'Cancel' },
+      {
+        label: 'Insert', primary: true, action: async () => {
+          const mm = Number(height.value);
+          if (!(mm >= 1 && mm <= 100)) { err.textContent = 'The height is between 1 and 100 mm.'; return false; }
+          const got = await chooser.take();
+          if (typeof got === 'string') { err.textContent = got; return false; }
+          ed.focus();
+          ed.insertSymbol({ icn: got.icn, fileName: got.fileName, heightMm: mm });
+          return true;
+        },
+      },
+    ], { width: '720px', onClose: chooser.dispose });
   }
 
   specialChar(ed: DocumentEditor) {

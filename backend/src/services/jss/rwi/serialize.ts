@@ -29,6 +29,7 @@ function inlineX(inl: Inline[], ctx: SerializeCtx): string {
   return inl.map((i) => {
     if (i.t === 'text') return esc(i.text);
     if (i.t === 'br') return ' ';
+    if (i.t === 'symbol') return `<symbol infoEntityIdent="${entityFromSrc(i.src, ctx)}"${i.height ? ` reproductionHeight="${i.height}"` : ''}/>`;
     if (i.t === 'xref') { ctx.notes.push('xref'); return inlineX(i.children, ctx); }   // WP-15 (PUB-015): the words stay, the link does not: reported
     const inner = inlineX(i.children, ctx);
     switch (i.mark) {

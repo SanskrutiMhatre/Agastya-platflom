@@ -13,6 +13,8 @@ export type Inline =
   | { t: 'text'; text: string }
   | { t: 'mark'; mark: Mark; children: Inline[] }
   | { t: 'br' }
+  /** a small picture set in the line of text (a symbol): a project file, printed at `height` (5mm when absent) */
+  | { t: 'symbol'; src: string; height?: string }
   | { t: 'xref'; to: string; children: Inline[] };
 
 export interface Para { k: 'para'; indent: number; align?: Align; inline: Inline[] }
@@ -113,7 +115,7 @@ export const emptyFront = (): Front => ({
 });
 
 export const text = (s: string): Inline[] => (s ? [{ t: 'text', text: s }] : []);
-export const plain = (inl: Inline[]): string => inl.map((i) => (i.t === 'text' ? i.text : i.t === 'br' ? '\n' : plain(i.children))).join('');
+export const plain = (inl: Inline[]): string => inl.map((i) => (i.t === 'text' ? i.text : i.t === 'br' ? '\n' : i.t === 'symbol' ? '' : plain(i.children))).join('');
 
 export const newPara = (s = '', indent = 2): Para => ({ k: 'para', indent, inline: text(s) });
 export const newList = (type: ListType = 'number', n = 2): List => ({ k: 'list', type, indent: 2, items: Array.from({ length: n }, () => ({ parts: [{ k: 'text', inline: [] }] })) });

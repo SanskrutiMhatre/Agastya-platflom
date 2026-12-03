@@ -1,5 +1,6 @@
 // Project building blocks shared by Overview, Workspace and Projects.
 
+import { IsoSelect } from './IsoSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ISSUE_OPTIONS, issueLabel, referenceApi, s1000dApi, workspaceApi, type FormatInfo, type NewProjectConfig, type PackageDetection, type ProjectCard, type ProjectRole } from '../api';
@@ -183,7 +184,7 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
         <option value="">{optional ? '(same as the responsible partner)' : '(choose)'}</option>{list.map((x) => <option key={x.cage} value={x.cage}>{x.cage} – {x.name}</option>)}
       </select>
     ) : <div><div className="v2-grid cols-2"><input className="v2-input v2-mono" maxLength={5} placeholder="CAGE code, e.g. K0378" value={v.code} onChange={(e) => set({ ...v, code: e.target.value })} aria-label="Enterprise code" title="The enterprise's CAGE code: exactly 5 capital letters or digits" /><input className="v2-input" placeholder="Name, e.g. Agastya Systems" value={v.name} onChange={(e) => set({ ...v, name: e.target.value })} aria-label="Enterprise name" /></div>
-      <div className="v2-hint" style={{ marginTop: 4 }}>The CAGE code: exactly 5 capital letters or digits, for example K0378.</div></div>;
+      <div className="v2-hint" style={{ marginTop: 4 }}>The CAGE code: exactly 5 capital letters or digits, for example K0378. Companies the Administrator adds under Administrator &gt; S1000D appear here as a dropdown.</div></div>;
 
   /** Format, then (for JSS / JSG) domain and manual type: the three questions that decide the project's kind. Nothing about engines. */
   const formatPicker = (
@@ -271,8 +272,8 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
             {/* WP-22 (UX-024): each code field shows an example and its rule before input, and the model code last used here */}
             <Field label="Model code" hint="The first part of every data module code: 1 to 14 capital letters or digits, for example HYDRP. A Project Manager can change it later, even after data modules exist."><input className="v2-input v2-mono" maxLength={14} autoFocus value={mic} onChange={(e) => setMic(e.target.value)} placeholder="e.g. HYDRP" data-testid="wiz-mic" /></Field>
             <div>{lastMic && !mic ? <button type="button" className="btn btn-sm" style={{ marginTop: 22 }} onClick={() => setMic(lastMic)} data-testid="wiz-mic-last" title="Use the model code of the last project made here">Use {lastMic} (last used)</button> : null}</div>
-            <Field label="Language"><input className="v2-input" maxLength={3} value={language} onChange={(e) => setLanguage(e.target.value)} /></Field>
-            <Field label="Country"><input className="v2-input" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value)} /></Field>
+            <Field label="Language"><IsoSelect kind="language" className="v2-select" testId="wiz-language" value={language} own={ref.data?.languages} onChange={setLanguage} /></Field>
+            <Field label="Country"><IsoSelect kind="country" className="v2-select" testId="wiz-country" value={country} own={ref.data?.countries} onChange={setCountry} /></Field>
           </div>
           <Field label="Responsible partner company">{rpcPick(ref.data?.rpc, rpc, setRpc, false)}</Field>
           <details open={false}><summary>Advanced</summary>

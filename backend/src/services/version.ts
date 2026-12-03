@@ -14,8 +14,10 @@
 import fs from 'fs';
 import path from 'path';
 
-/** The HTTP API level (1 = the route set of the 2.0 line; the API-only routes are listed in docs/API-ONLY-ROUTES.md). */
-export const API_VERSION = 1;
+/** The HTTP API level (1 = the route set of the 2.0 line; the API-only routes are listed in docs/API-ONLY-ROUTES.md).
+ *  2: documents may hold symbols in their text and a Quick preview may ask for one part. A server of level 1 drops a symbol when it writes a live
+ *  document back, so a page of this level must not work against it. */
+export const API_VERSION = 2;
 /** The oldest client version that works against this server. */
 export const MIN_CLIENT_VERSION = '2.0.0';
 

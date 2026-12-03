@@ -32,6 +32,14 @@
   </xs:simpleType>
   <xs:simpleType name="Id"><xs:restriction base="xs:ID"/></xs:simpleType>
 
+  <!-- a symbol: a small picture set in the line of text, a file of the project, printed at the given height (5mm when none is given) -->
+  <xs:complexType name="Symbol">
+    <xs:attribute name="src" type="xs:anyURI" use="required"/>
+    <xs:attribute name="height">
+      <xs:simpleType><xs:restriction base="xs:token"><xs:pattern value="[0-9]+(\.[0-9]+)?(mm|cm|in|pt)"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
   <!-- ===== inline text ===== -->
   <xs:complexType name="Inline" mixed="true">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -41,6 +49,7 @@
       <xs:element name="sup" type="Inline"/>
       <xs:element name="sub" type="Inline"/>
       <xs:element name="br"/>
+      <xs:element name="symbol" type="Symbol"/>
       <xs:element name="xref">
         <xs:complexType mixed="true"><xs:attribute name="to" type="xs:IDREF" use="required"/></xs:complexType>
       </xs:element>

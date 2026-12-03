@@ -12,7 +12,9 @@
 // =============================================================================
 
 /** What a gate covers: every data module the publication contains, or the one module being previewed. */
-export type GateScope = 'publication' | { file: string };
+export type GateScope = 'publication' | { file: string }
+  /** These project-relative data modules: a publication other than the main one (services/publications.ts). */
+  | { files: string[] };
 
 export interface GatePass {
   validatedAt: string;

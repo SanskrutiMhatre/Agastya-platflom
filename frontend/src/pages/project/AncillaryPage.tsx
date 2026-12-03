@@ -4,7 +4,9 @@
 // Right: the page that is selected. Its words are edited as plain text fields (the tags are never shown or touched); the XML view is there for the person
 // who needs to change a page's structure. A page edited here is kept when Settings change; "Give back to Settings" undoes that.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pictureHost } from '../../word/pictures';
+import { mountJssPage } from '../../word/jssPage';
 import '../../styles/pages/structure.css';   // WP-35: this page's styles load with its chunk
 import { ancillaryApi, type AncillaryPage } from '../../api/jss';
 import { Icon } from '../../components/Icon';
@@ -15,7 +17,21 @@ import { parsePage } from '../../lib/ancillaryXml';
 import { useUi } from '../../store/ui';
 import { useLeaveGuard } from '../../lib/leaveGuard';
 
-type Mode = 'text' | 'xml';
+type Mode = 'page' | 'text' | 'xml';
+
+/** The word-processor view: drawn once from the text given; what is typed comes back through onChange. */
+function PageView({ projectId, xml, readOnly, onChange }: { projectId: string; xml: string; readOnly: boolean; onChange: (xml: string) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const first = useRef(xml);
+  const change = useRef(onChange); change.current = onChange;
+  useEffect(() => {
+    if (!host.current) return undefined;
+    const pictures = pictureHost(projectId);
+    const view = mountJssPage(host.current, first.current, { readOnly, onChange: (x) => change.current(x), symbols: pictures, imageUrl: pictures.url });
+    return () => view?.destroy();
+  }, [projectId, readOnly]);
+  return <div ref={host} data-testid="anc-page" />;
+}
 
 export function AncillaryPage() {
   const { id, role, can } = useProject();
@@ -31,7 +47,8 @@ export function AncillaryPage() {
   const [hash, setHash] = useState('');                  // the version as saved (WP-11: a save names it)
   const [draft, setDraft] = useState('');                // as edited (XML view)
   const [values, setValues] = useState<Record<number, string>>({});
-  const [mode, setMode] = useState<Mode>('text');
+  const [mode, setMode] = useState<Mode>('page');
+  const [rev, setRev] = useState(0);                     // the page view is drawn again only when the text comes from elsewhere
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -45,10 +62,10 @@ export function AncillaryPage() {
   const dirty = !!page?.file && (draft !== xml || textDirty);
 
   const load = useCallback(async (pageId: string) => {
-    setError(''); setValues({}); setDraft(''); setXml('');
+    setError(''); setValues({}); setDraft(''); setXml(''); setRev((n) => n + 1);
     const p = pages.find((x) => x.id === pageId); if (!p?.file) return;
     setLoading(true);
-    try { const r = await ancillaryApi.read(id, pageId); setXml(r.xml); setDraft(r.xml); setHash(r.hash); }
+    try { const r = await ancillaryApi.read(id, pageId); setXml(r.xml); setDraft(r.xml); setHash(r.hash); setRev((n) => n + 1); }
     catch (e) { setError(errText(e)); } finally { setLoading(false); }
   }, [id, pages]);
   useEffect(() => { if (sel) void load(sel); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [sel, pages.length]);
@@ -89,7 +106,7 @@ export function AncillaryPage() {
     try {
       const r = await ancillaryApi.reset(id, page.id);
       setPages((all) => all.map((x) => (x.id === r.page.id ? r.page : x)));
-      setXml(r.xml); setDraft(r.xml); setValues({}); setHash(r.hash);
+      setXml(r.xml); setDraft(r.xml); setValues({}); setHash(r.hash); setRev((n) => n + 1);
       toast(`${page.label} is back to what Settings say.`, 'success');
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
@@ -134,8 +151,8 @@ export function AncillaryPage() {
               <div className="card-head">
                 <h3><Icon name="file" />{page.label}{page.edited ? <Pill tone="accent">edited by hand</Pill> : null}{!page.enabled ? <Pill tone="warning">not printed</Pill> : null}</h3>
                 {page.file ? (
-                  <Seg label="How to edit" value={mode} onChange={(m) => { if (m === 'xml' && mode === 'text') { setDraft(current); setValues({}); } setMode(m); }}
-                    options={[{ value: 'text', label: 'Text' }, { value: 'xml', label: 'XML', title: "The page's XML, for changing its structure" }]} />
+                  <Seg label="How to edit" value={mode} onChange={(m) => { if (mode === 'text') { setDraft(current); setValues({}); } setRev((n) => n + 1); setMode(m); }}
+                    options={[{ value: 'page', label: 'Page', title: 'Type on the page, as in a word processor' }, { value: 'text', label: 'Text fields' }, { value: 'xml', label: 'XML', title: "The page's XML, for changing its structure" }]} />
                 ) : null}
               </div>
               <div className="card-body pp-form">
@@ -151,7 +168,9 @@ export function AncillaryPage() {
 
                 {!page.file ? (
                   <Callout>This page is made automatically from the document (the lists of contents, figures and tables), so it has no text to edit. Use the checkbox to print it or leave it out.</Callout>
-                ) : loading ? <Loading /> : mode === 'text' ? (
+                ) : loading ? <Loading /> : mode === 'page' ? (
+                  draft ? (parsed ? <PageView key={`${page.id}:${rev}:${writable}`} projectId={id} xml={draft} readOnly={!writable} onChange={setDraft} /> : <p className="pp-note">The page is not well-formed XML; fix it in the XML view.</p>) : <Loading />
+                ) : mode === 'text' ? (
                   parsed && parsed.fields.length ? (
                     <div className="pp-form" data-testid="anc-fields">
                       {parsed.fields.map((f) => {
@@ -175,7 +194,7 @@ export function AncillaryPage() {
                 <div className="card-foot">
                   {page.edited ? <button className="btn" disabled={!writable || busy} onClick={() => setResetting(true)} title="Throw away the changes made here and print what Settings say" data-testid="anc-reset"><Icon name="undo" size={16} />Give back to Settings</button> : null}
                   <span className="grow" />
-                  <button className="btn" disabled={!dirty || busy} onClick={() => { setValues({}); setDraft(xml); setError(''); }}>Undo my changes</button>
+                  <button className="btn" disabled={!dirty || busy} onClick={() => { setValues({}); setDraft(xml); setError(''); setRev((n) => n + 1); }}>Undo my changes</button>
                   <button className="btn primary" disabled={!writable || !dirty || busy} onClick={() => void save()} data-testid="anc-save">{busy ? <Spinner /> : <Icon name="save" size={16} />}Save page</button>
                 </div>
               ) : null}

@@ -15,6 +15,8 @@ import { parseJss, serializeJss } from './xml';
 import { effectiveListType, itemLabel, numberDocument, type Numbers } from './numbering';
 import * as ops from './ops';
 import { renderInline, readInline, mergeMarks, XREF_CLASS } from './inline';
+import { captureCaret, insertAtCaret, pickSymbol, symbolElement } from '../lib/symbols';
+import { currentPart, type PartMarker, type PartTarget } from '../lib/previewPart';
 import { ask, atEnd, atStart, caretOffset, confirmDialog, field, h, openMenu, placeCaret, selection, takeAfterCaret, type MenuItem } from './dom';
 import { ensureStyles } from './style';
 
@@ -185,7 +187,7 @@ export class JssEditor {
 
   private redrawSlot(el: HTMLElement, t: TextSlot): void {
     const n = t.node as { inline?: Inline[]; title?: string; num?: string; text?: string };
-    if (t.slot === 'inline') renderInline(el, n.inline ?? [], this.numbers.label);
+    if (t.slot === 'inline') renderInline(el, n.inline ?? [], this.numbers.label, this.opts.host.imageUrl);
     else el.textContent = (t.slot === 'title' ? n.title : t.slot === 'num' ? n.num : n.text) ?? '';
   }
 
@@ -281,6 +283,19 @@ export class JssEditor {
     this.setView('edit'); this.scrollToNode(node); return true;
   }
 
+  private lastAt: Element | null = null;
+  /** The data module the author is in (a section; in a chapter's introduction, the chapter): what the Quick preview renders. */
+  previewPart(): PartTarget | undefined {
+    const markers: PartMarker[] = [];
+    this.doc.chapters.forEach((ch, ci) => {
+      const el = this.nodeEl.get(ch); if (el) markers.push({ el, part: { kind: 'chapter', chapter: ci }, label: `Chapter ${ch.number}` });
+      ch.children.filter(isSection).forEach((s, si) => {
+        const box = this.nodeEl.get(s); if (box) markers.push({ el: box, part: { kind: 'section', chapter: ci, index: si }, label: `section ${ch.number}.${si + 1} ${s.title}`.trim() });
+      });
+    });
+    return currentPart(this.scrollEl, markers, this.lastAt);
+  }
+
   undo(): void {
     if (this.collab) { this.collab.undo(); this.updateToolbar(); this.keepKeyboard(); return; }
     if (!this.undoStack.length) return;
@@ -327,6 +342,7 @@ export class JssEditor {
     p.addEventListener('keydown', (e) => this.onKeyDown(e));
     p.addEventListener('paste', (e) => this.onPaste(e));
     p.addEventListener('focusin', (e) => this.onFocusIn(e));
+    for (const t of ['focusin', 'mousedown']) p.addEventListener(t, (e) => { this.lastAt = e.target as Element; });
     p.addEventListener('click', (e) => { const x = (e.target as HTMLElement).closest(`.${XREF_CLASS}`); if (x) { const id = x.getAttribute('data-to'); const n = id ? this.nodeById(id) : null; if (n) this.scrollToNode(n); } });
     this.root.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -372,6 +388,8 @@ export class JssEditor {
       btn('align', 'Align ▾', 'Paragraph alignment', (b) => openMenu(b, ALIGNS.map(([a, label]) => ({ label, run: () => this.setAlign(a) })))),
       btn('noindent', 'No indent', 'Start this paragraph flush with the margin (switch on or off)', () => this.toggleNoIndent()),
       btn('linebreak', 'Line break', 'Break the line here without starting a new paragraph (Shift+Enter)', () => this.lineBreak()));
+    group('Symbols',
+      btn('symbol', 'Symbol…', 'Put a character or a picture symbol where you are typing, in a table cell or any text', () => void this.insertSymbol()));
     group('List',
       btn('nest', 'Nest ▸', 'Make this list item a sub-item of the item above, a list inside a list (Tab)', () => this.nestItem(false)),
       btn('unnest', '◂ Un-nest', 'Move this sub-item back out one level (Shift+Tab)', () => this.nestItem(true)));
@@ -475,7 +493,7 @@ export class JssEditor {
     const dis = (id: string, d: boolean) => { const b = this.toolButtons.get(id); if (b) b.disabled = d || (this.opts.readOnly && !['check', 'source'].includes(id)); };
     dis('undo', !this.canUndo()); dis('redo', !this.canRedo());
     const editing = this.view === 'edit';
-    for (const id of ['bold', 'italic', 'underline', 'sup', 'sub', 'align', 'noindent', 'linebreak', 'nest', 'unnest', 'demote', 'promote', 'para', 'section', 'list', 'table', 'figure', 'notice', 'pagebreak', 'xref', 'link', 'up', 'down', 'delete', 'details']) dis(id, !editing);
+    for (const id of ['bold', 'italic', 'underline', 'sup', 'sub', 'align', 'noindent', 'linebreak', 'nest', 'unnest', 'demote', 'promote', 'para', 'section', 'list', 'table', 'figure', 'notice', 'pagebreak', 'xref', 'link', 'symbol', 'up', 'down', 'delete', 'details']) dis(id, !editing);
     if (typeof document.queryCommandState === 'function' && editing) {
       const q = (c: string) => { try { return document.queryCommandState(c); } catch { return false; } };
       set('bold', q('bold')); set('italic', q('italic')); set('underline', q('underline')); set('sup', q('superscript')); set('sub', q('subscript'));
@@ -620,7 +638,7 @@ export class JssEditor {
 
   private inlineEditable(el: HTMLElement, get: () => Inline[], set: (v: Inline[]) => void, ph?: string, slot?: TextSlot): void {
     if (ph) el.setAttribute('data-ph', ph);
-    renderInline(el, get(), this.numbers.label); this.setEditable(el, true); el.setAttribute('data-edit', 'inline');
+    renderInline(el, get(), this.numbers.label, this.opts.host.imageUrl); this.setEditable(el, true); el.setAttribute('data-edit', 'inline');
     this.binds.set(el, { kind: 'inline', sync: () => set(readInline(el)) });
     if (slot) this.regSlot(el, slot);
   }
@@ -738,6 +756,7 @@ export class JssEditor {
       mk('Merge right', 'Merge this cell with the one to its right', () => merge('right')), mk('Merge down', 'Merge this cell with the one below it', () => merge('down')),
       mk('Split cell', 'Split a merged cell back into single cells', () => { const c = cell(); if (!c) return this.opts.host.notify('Click in a cell first.'); if ((c.cell.colspan ?? 1) === 1 && (c.cell.rowspan ?? 1) === 1) return this.opts.host.notify('This cell is not merged.'); this.mutate(() => ops.splitCell(t, c.group, c.row, c.col), () => t); }),
       alignBtn,
+      mk('Symbol…', 'Put a character or a picture symbol in the current cell', () => void this.insertSymbol()),
       mk('Equal columns', 'Give every column the same width; the table always fills the full text width', () => this.mutate(() => { t.widths = Array.from({ length: ops.columnCount(t) }, () => '1*').join(' '); }, () => t)),
       mk('Widths…', 'Set the column widths (the table always fills the full text width, so these only divide it)', () => void this.widthsDialog(t)),
       mk('Delete table', 'Delete this table', () => this.removeBlock(t)),
@@ -1229,6 +1248,18 @@ export class JssEditor {
   private restoreSelection(): HTMLElement | null {
     const sel = selection(); if (!sel || !this.savedRange) return null; sel.removeAllRanges(); sel.addRange(this.savedRange);
     return this.editableOf(this.savedRange.startContainer);
+  }
+
+  private async insertSymbol(): Promise<void> {
+    if (this.opts.readOnly) return;
+    const caret = captureCaret(this.paper);
+    if (!caret) return this.opts.host.notify('Click where the symbol should go first, for example in a table cell.');
+    const rich = caret.kind === 'text' && caret.el.getAttribute('data-edit') === 'inline';
+    const pick = await pickSymbol(this.opts.host, { pictures: rich });
+    if (!pick || !caret.el.isConnected) return;
+    this.pushHistory();
+    insertAtCaret(caret, pick.kind === 'char' ? pick.ch : symbolElement(document, pick.src, pick.height, this.opts.host.imageUrl(pick.src)), false);
+    this.binds.get(caret.el)?.sync(); this.setDirty(true);
   }
 
   private async insertXrefDialog(): Promise<void> {

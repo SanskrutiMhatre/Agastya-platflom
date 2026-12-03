@@ -1,6 +1,8 @@
 // The lists a host (the platform) can hand the New data module wizard so its fields are dropdowns instead of free text.
 // All optional in effect: an empty list leaves that field a text box, so a host with nothing configured behaves as before.
 
+import type { ProcTemplate } from './procedTemplate';
+
 /** The Administrator's global lists. */
 export interface ReferenceData {
   languages: Array<{ code: string; name: string }>;
@@ -30,4 +32,8 @@ export interface ProjectRefs {
   /** The project's own SNS (flat: path "21", "21/10", "21/10/00"). Empty = free text. */
   sns: Array<{ path: string; level: number; code: string; title: string }>;
   snsEnforced: boolean;
+  /** Additional SNS structures of the project (Data Module Manager). */
+  snsSets?: Array<{ id: string; name: string; nodes: Array<{ path: string; level: number; code: string; title: string }> }>;
+  /** The project's own content for a new procedural data module; null = the product's template. */
+  procedTemplate?: ProcTemplate | null;
 }

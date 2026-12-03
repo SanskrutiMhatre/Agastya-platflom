@@ -188,6 +188,17 @@ export function graphicSize(g: Element | null, nat: { w: number; h: number } | n
   return { w: w * k, h: h * k };
 }
 
+/** Final size (pt) of an inline symbol: its reproduction width/height, else its scale applied to the 10 mm symbol size, else a text-sized icon. */
+export function symbolSize(g: Element | null, nat: { w: number; h: number } | null): { w: number; h: number } {
+  const aspect = nat ? nat.w / nat.h : 1;
+  const rw = lengthToPt(g?.getAttribute('reproductionWidth') ?? null);
+  const rh = lengthToPt(g?.getAttribute('reproductionHeight') ?? null);
+  const scale = parseFloat(g?.getAttribute('reproductionScale') ?? '');
+  if (rw || rh) return { w: rw ?? rh! * aspect, h: rh ?? rw! / aspect };
+  if (scale > 0) { const h = (10 * 72 / 25.4) * (scale / 100); return { w: h * aspect, h }; }
+  return graphicSize(null, nat, 40);
+}
+
 function placeholder(label: string, note: string, w: number, h: number): PNode {
   return {
     table: { widths: [w], heights: [h], body: [[{ stack: [
@@ -209,7 +220,7 @@ export function imageNode(icn: string, g: Element | null, cx: Pick<Cx, 'images' 
   }
   const nat = r.w && r.h ? { w: r.w, h: r.h } : naturalSize(r.kind, r.data);
   const aspect = nat ? nat.w / nat.h : 4 / 3;
-  const sz = box ? { w: Math.min(box.w, box.h * aspect), h: Math.min(box.h, box.w / aspect) } : graphicSize(inline ? null : g, nat, inline ? 40 : st.maxW, st.land ? st.imgH ?? LAND_IMG_H : undefined);
+  const sz = box ? { w: Math.min(box.w, box.h * aspect), h: Math.min(box.h, box.w / aspect) } : inline ? symbolSize(g, nat) : graphicSize(g, nat, st.maxW, st.land ? st.imgH ?? LAND_IMG_H : undefined);
   const w = Math.round(sz.w * 100) / 100;
   const h = Math.round(sz.h * 100) / 100;
   if (!box && !inline && g && ['reproductionWidth', 'reproductionHeight', 'reproductionScale'].some((a) => g.hasAttribute(a))) {

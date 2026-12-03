@@ -10,6 +10,7 @@
 // so two builds of one project would overwrite each other's PDF mid-view.
 // =============================================================================
 
+import { buildInputs, publicationPdf } from './publications';
 import { furnitureParams as defaultFurnitureParams, publisherLogoParams, mergeParams } from './sideText';
 import fs from 'fs';
 import path from 'path';
@@ -43,6 +44,7 @@ import { injectPdfInfo, firstText, firstAttr, type PdfInfo } from './pdfInfo';
 import { ownEngineFormatOf } from './ownEngines';
 import { tempNameFor, commitFile, copyFileAtomic, discardTemp } from '../storage/atomicWrite';
 import { buildKeys, pdfSignature } from './buildCache';
+import { markJssBook, cutFoFile, type PreviewPart, type Marks } from './previewPart';
 
 export const PDF_NAME = 'jss-output.pdf';
 export const PREVIEW_NAME = 'jss-preview.pdf';
@@ -413,7 +415,7 @@ export function buildPublication(projectId: string, opts: { compression?: number
  * Render the publication from `workDir` (default: the project itself). A configuration-specific build passes a work directory that holds the
  * FILTERED copies of the publication module and data modules; everything else about the build is the same code path as the unfiltered one.
  */
-async function renderFull(projectId: string, gate: GatePass, log: (m: string) => void, opts: { compression?: number; workDir?: string; preview?: boolean } = {}): Promise<BuildResult> {
+async function renderFull(projectId: string, gate: GatePass, log: (m: string) => void, opts: { compression?: number; workDir?: string; preview?: boolean; part?: PreviewPart } = {}): Promise<BuildResult> {
   {
     const dir = opts.workDir ?? projectDirFor(projectId);
     const { project, effective } = effectiveConfig(projectId);
@@ -431,6 +433,15 @@ async function renderFull(projectId: string, gate: GatePass, log: (m: string) =>
     const compression = opts.compression ?? Number(project.output?.compression ?? 0);
     const classification = effective.publication?.securityClassification ?? '';
     gate.verifyUnchanged();                       // what is rendered is what was validated
+    // Quick preview of one module: the composed book (generated, never the author's file) is marked now, and the FO is cut to the marks below
+    let marks: Marks | undefined;
+    if (opts.part) {
+      if (!isJssAuthored(projectId)) throw bad('Only a JSS document is previewed part by part here.', 'NOT_JSS');
+      const bookAbs = path.resolve(dir, input);
+      const marked = markJssBook(fs.readFileSync(bookAbs, 'utf8'), opts.part);
+      fs.writeFileSync(bookAbs, marked.xml, 'utf8');
+      marks = marked.marks;
+    }
 
     // WP-30 (QA-008, found by the chaos suite): FOP writes a temporary sibling that becomes the PDF only when it is complete (commitFile), so a
     // server killed mid-build never leaves a torn jss-output.pdf for the download to serve
@@ -448,7 +459,7 @@ async function renderFull(projectId: string, gate: GatePass, log: (m: string) =>
       pdfCompressLevel: 0,
       watermarkUri: wm ? wm.uri : undefined, watermarkRepeat: wm ? wm.repeat : undefined, releaseLabel,
       onMessage: log,
-      onFo: (fo: string) => { try { injectPdfInfo(fo, pdfInfoFor(projectId, project, effective, dir)); } catch (e) { log(`PDF document properties not written: ${(e as Error).message}`); } },   // WP-15 (PUB-017)
+      onFo: (fo: string) => { if (marks) cutFoFile(fo, marks); try { injectPdfInfo(fo, pdfInfoFor(projectId, project, effective, dir)); } catch (e) { log(`PDF document properties not written: ${(e as Error).message}`); } },   // WP-15 (PUB-017)
     };
     // A JSS-authored document sends the stencils' layout settings (spacing, heading font, indent, cover title lines, no foreword document number, and no INBR No. line
     // on covers that do not have one). Each is a parameter whose stylesheet default is the old behaviour, so every other build (S1000D direct, S1000D through JSS, an
@@ -508,11 +519,11 @@ function keepPreview(projectId: string, stateName: string, keys: ReturnType<type
  * PDF, so the Publication page, the download and the release flow see nothing of it. It waits in the full build's queue (the two write the
  * same composed book) and runs in the job runner's build lane (services/jobs, kind "doc-preview").
  */
-export function buildDocumentPreview(projectId: string): Promise<BuildResult> {
+export function buildDocumentPreview(projectId: string, part?: PreviewPart): Promise<BuildResult> {
   refuseOwnEngine(projectId);
   return serial(`${projectId}:full`, async () => {
     const log = (m: string) => { console.log(`[preview:${projectId}] ${m}`); broadcast(projectId, { type: 'progress', message: m, preview: true }); };
-    const key = previewKey(projectId, 'doc-preview', {});
+    const key = previewKey(projectId, 'doc-preview', part ? { part } : {});
     const kept = keptPreview(projectId, DOC_PREVIEW_STATE, key, QUICK_PREVIEW_NAME, (m) => broadcast(projectId, { type: 'progress', message: m, preview: true, ...(m.startsWith('Done') ? { done: true } : {}) }));
     if (kept) return kept;
     log(isJssAuthored(projectId) ? 'Quick preview: validating the JSS document against its schema and stencil rules...' : 'Quick preview: validating the publication...');
@@ -520,7 +531,7 @@ export function buildDocumentPreview(projectId: string): Promise<BuildResult> {
     try { gate = await assertPublishable(projectId, 'publication', { waivable: !releaseStateOf(projectId).released }); }
     catch (e) { broadcast(projectId, { type: 'progress', message: (e as Error).message, error: true, done: true, preview: true }); throw e; }
     for (const w of gate.warnings) log(`Note: ${w}`);
-    const built = await renderFull(projectId, gate, log, { preview: true, compression: 0 });
+    const built = await renderFull(projectId, gate, log, { preview: true, compression: 0, part });
     keepPreview(projectId, DOC_PREVIEW_STATE, key, built, gate.warnings);
     return built;
   });
@@ -684,6 +695,54 @@ export function buildConfiguredPublication(projectId: string, input: ConfigInput
   });
 }
 const slugOf2 = (s: string): string => s.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'publication';
+
+// ── Another publication of the project (services/publications.ts) ─────────
+
+export type PublicationBuildResult = BuildResult;
+
+/**
+ * Build the PDF of a publication that is not the main one: its modules pass the same gate, and it is rendered in a work directory where it
+ * stands in for publication.xml. It is a draft (NOT RELEASED); the main publication, its PDF and its release are untouched.
+ */
+export function buildOtherPublication(projectId: string, pubId: string): Promise<PublicationBuildResult> {
+  refuseOwnEngine(projectId);
+  return serial(`${projectId}:configured`, async () => {
+    const log = (m: string) => { console.log(`[publication:${projectId}] ${m}`); broadcast(projectId, { type: 'progress', message: m }); };
+    const input = buildInputs(projectId, pubId);
+    let gate: GatePass;
+    try { gate = await assertPublishable(projectId, { files: input.modules }, { waivable: true }); }
+    catch (e) { broadcast(projectId, { type: 'progress', message: (e as Error).message, error: true, done: true }); throw e; }
+    const dir = projectDirFor(projectId);
+    const { project } = effectiveConfig(projectId);
+    const work = path.join(dir, '.configured', `publication-${pubId}`);
+    try {
+      workCopy(dir, work, project, input.pmRelPath);
+      fs.copyFileSync(input.file, path.join(work, input.pmRelPath));
+      const out = await renderFull(projectId, gate, log, { workDir: work });
+      if (!out.pdf || !fs.existsSync(out.pdf)) return out;
+      const dest = publicationPdf(projectId, pubId);
+      copyFileAtomic(out.pdf, dest);
+      broadcast(projectId, { type: 'progress', message: 'Publication PDF built', done: true });
+      return { ...out, pdf: dest };
+    } finally { fs.rmSync(work, { recursive: true, force: true }); }
+  });
+}
+
+/** A work directory for a derived build: its own project.json and front matter, the data modules, links to the artwork. */
+function workCopy(dir: string, work: string, project: EffectiveConfig['project'], pmRelPath: string): void {
+  const csdbRelDir = csdbRel(project); const mediaRelDir = mediaRel(project);
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.mkdirSync(path.join(work, csdbRelDir), { recursive: true });
+  fs.mkdirSync(path.dirname(path.join(work, pmRelPath)), { recursive: true });
+  fs.copyFileSync(path.join(dir, 'project.json'), path.join(work, 'project.json'));
+  for (const name of fs.readdirSync(path.join(dir, csdbRelDir))) {
+    const src = path.join(dir, csdbRelDir, name); const dst = path.join(work, csdbRelDir, name);
+    if (/^DMC-.*\.xml$/i.test(name)) fs.copyFileSync(src, dst);
+    else if (fs.statSync(src).isFile()) try { fs.symlinkSync(src, dst); } catch { fs.copyFileSync(src, dst); }
+  }
+  for (const sub of ['jss', 's1000d']) if (fs.existsSync(path.join(dir, sub))) fs.cpSync(path.join(dir, sub), path.join(work, sub), { recursive: true });
+  if (fs.existsSync(path.join(dir, mediaRelDir))) { try { fs.symlinkSync(path.join(dir, mediaRelDir), path.join(work, mediaRelDir), 'dir'); } catch { /* the build reports missing artwork */ } }
+}
 
 /** The configuration PDFs this project has built, newest first. */
 export function listConfiguredPdfs(projectId: string): Array<{ name: string; file: string; size: number; builtAt: string }> {

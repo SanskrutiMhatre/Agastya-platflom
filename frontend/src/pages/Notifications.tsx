@@ -15,6 +15,7 @@ const KIND_ICON: Record<string, IconName> = {
   'approval.requested': 'clock', 'approval.approved': 'ok', 'approval.rejected': 'alert', 'approval.withdrawn': 'back',
   'access.granted': 'invite', 'access.changed': 'users', 'access.removed': 'lock', 'access.shared': 'users',
   'account.created': 'invite', 'project.created': 'projects',
+  'issue.raised': 'flag', 'issue.replied': 'comment', 'issue.status': 'flag',
   'review.submitted': 'send', 'review.resubmitted': 'send', 'review.changes_requested': 'undo', 'review.comment': 'comment',
 };
 const KIND_TONE: Record<string, string> = { 'approval.approved': 'ok', 'approval.rejected': 'bad', 'approval.requested': 'warn', 'access.removed': 'bad', 'review.changes_requested': 'bad', 'review.resubmitted': 'warn' };
@@ -29,7 +30,9 @@ export function Notifications() {
   const shown = filter === 'unread' ? items.filter((n) => !n.read) : items;
   const open = async (id: number, read: boolean, projectId: string | null, kind: string) => {
     if (!read) await markRead([id]);
-    if (projectId && kind.startsWith('review.')) nav(`/projects/${projectId}/release`);
+    // an issue notification names its issue first ("ISS-4 ..."): open that one
+    if (kind.startsWith('issue.')) { const key = /^ISS-(\d+)/.exec(items.find((n) => n.id === id)?.title ?? ''); nav(key ? `/issues?open=${key[1]}` : '/issues'); }
+    else if (projectId && kind.startsWith('review.')) nav(`/projects/${projectId}/release`);
     else if (projectId && kind !== 'access.removed' && role !== 'admin') nav(kind.startsWith('approval') && role === 'project_manager' ? '/activity' : `/projects/${projectId}`);
   };
 

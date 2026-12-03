@@ -13,6 +13,8 @@ export type Inline =
   | { t: 'text'; text: string }
   | { t: 'mark'; mark: Mark; children: Inline[] }
   | { t: 'br' }
+  /** a small picture set in the line of text (a symbol): a project file, printed at `height` (5mm when absent) */
+  | { t: 'symbol'; src: string; height?: string }
   | { t: 'xref'; to?: string; href?: string; children: Inline[] };
 
 export interface Para { k: 'para'; align?: Align; /** the schema's fixed value "none" */ indentNone?: boolean; inline: Inline[] }
@@ -128,7 +130,7 @@ export function chapterFromOutline(doc: JssDoc, node: OutlineNode, number: numbe
 // ── Plain text of inline runs (for titles, labels and search) ───────────────────────────────────────────────────────────────────
 
 export function inlineText(runs: Inline[]): string {
-  return runs.map((r) => (r.t === 'text' ? r.text : r.t === 'br' ? '\n' : inlineText(r.children))).join('');
+  return runs.map((r) => (r.t === 'text' ? r.text : r.t === 'br' ? '\n' : r.t === 'symbol' ? '' : inlineText(r.children))).join('');
 }
 export const partsText = (parts: Part[]): string => parts.map((p) => (p.k === 'inline' ? inlineText(p.inline) : p.k === 'para' ? inlineText(p.inline) : p.items.map((i) => partsText(i.parts)).join(' '))).join(' ');
 

@@ -19,7 +19,8 @@
 // =============================================================================
 
 import { create } from 'zustand';
-import { contentApi, referenceApi, s1000dApi, type DmSummary } from '../api';
+import { contentApi, graphicsApi, referenceApi, s1000dApi, type DmSummary } from '../api';
+import { dmManagerApi } from '../api/dmManager';
 import { csdbApi } from '../api/csdb';
 import type { ProjectRefs, ReferenceData } from '../studio/core/reference';
 import { ApiError } from '../api/client';
@@ -119,6 +120,23 @@ class StudioSession {
       beforeNew: async () => { await Promise.all([this.refreshProjectData(), this.loadReference()]); },
       reference: () => this.reference,
       projectRefs: () => this.projectRefs,
+      projectGraphics: async () => {
+        const id = this.projectId; if (!id) return [];
+        await this.refreshProjectData();
+        return this.media.filter((m) => /\.(png|jpe?g|gif|svg)$/i.test(m.name)).map((m) => ({ name: m.name, icn: /^ICN-/i.test(m.name) ? m.name.replace(/\.[^.]+$/, '') : null, url: contentApi.mediaUrl(id, m.name) }));
+      },
+      nextIcn: async (parts) => (await dmManagerApi.nextIcn(this.requireProject(), parts)).icn,
+      createIcn: async (parts, file) => {
+        const made = await dmManagerApi.createIcn(this.requireProject(), parts, file);
+        await this.refreshProjectData();
+        return { icn: made.icn, fileName: made.name };
+      },
+      storeIcn: async (icn, file) => {
+        const name = `${icn}.${file.name.split('.').pop()!.toLowerCase()}`;
+        const out = await graphicsApi.upload(this.requireProject(), [new File([file], name, { type: file.type })], 'icn');
+        await this.refreshProjectData();
+        return { icn, fileName: out.added[0] ?? name };
+      },
       modelIdent: () => this.modelIdent(),
       identityTaken: (key) => this.identityTaken(key),
       changed: () => this.publish(),
@@ -182,6 +200,8 @@ class StudioSession {
     return !app.hasUnsavedWork(ed);
   }
 
+  private requireProject(): string { if (!this.projectId) throw new Error('No project is open.'); return this.projectId; }
+
   /** The Administrator's lists for the New data module wizard (languages, countries, DM types, enterprises ...); refreshed each time the wizard opens. */
   private reference: ReferenceData | null = null;
   private projectRefs: ProjectRefs | null = null;
@@ -198,7 +218,7 @@ class StudioSession {
         mic: c.mic, issue: c.issue, language: c.language, country: c.country, responsiblePartner: c.responsiblePartner, originator: c.originator, security: c.security, brex: c.brex,
         codes: { infoCode: brief('infoCode'), learnCode: brief('learnCode'), learnEventCode: brief('learnEventCode'), itemLocationCode: brief('itemLocationCode') },
         dmTypes: b.dmTypes.map((t) => ({ schema: t.schema, name: t.name, enabled: t.enabled, defaultCode: t.infoCode ?? '', recommended: t.advice?.recommended ?? [], unresolved: t.advice?.unresolved ?? null })),
-        sns: b.sns, snsEnforced: c.snsEnforced,
+        sns: b.sns, snsEnforced: c.snsEnforced, snsSets: b.snsSets, procedTemplate: b.procedTemplate,
       };
     } catch { this.projectRefs = null; }
   }
@@ -364,7 +384,7 @@ class StudioSession {
         liveEd.onDestroy.push(() => live.close());
         this.refs.set(liveEd.doc, { file, hash: doc.hash ?? '', base: doc.xml, live });
         await app.discardDrafts(this.draftScope() ?? undefined, file).catch(() => undefined);
-        await this.linkArtwork(doc.xml);
+        if (await this.linkArtwork(doc.xml)) liveEd.design.render();
         app.updateChrome();
         if (line) app.gotoLine(liveEd, line);
         this.publish();
@@ -388,7 +408,8 @@ class StudioSession {
       this.refs.set(ed.doc, object ? { file, hash: doc.hash ?? '', object: true } : { file, hash: doc.hash ?? '', base: doc.xml });
       if (!restore) ed.doc.markSaved();
       else this.notify('Your unsaved changes are back. Save to keep them.', 'info');
-      if (!object) await this.linkArtwork(doc.xml);
+      // the pictures arrive after the page is drawn: draw it again, or a figure opened for the first time reads "Image not linked"
+      if (!object && await this.linkArtwork(doc.xml)) ed.design.render();
       app.updateChrome();
     } else {
       app.activate(ed);
@@ -410,9 +431,10 @@ class StudioSession {
   }
 
   /** Make the project's graphics available to the document by ICN, by entity declaration or by file name. */
-  private async linkArtwork(xml: string): Promise<void> {
+  private async linkArtwork(xml: string): Promise<boolean> {
     const app = this.app; const id = this.projectId;
-    if (!app || !id || !this.media.length) return;
+    if (!app || !id || !this.media.length) return false;
+    let added = false;
     const entities = new Map<string, string>();
     for (const m of xml.matchAll(/<!ENTITY\s+([\w.\-]+)\s+SYSTEM\s+"([^"]+)"/g)) entities.set(m[1], m[2].split('/').pop() ?? m[2]);
     const byName = new Map(this.media.map((m) => [m.name.toLowerCase(), m]));
@@ -425,9 +447,10 @@ class StudioSession {
       if (!hit) continue;
       try {
         const res = await fetch(contentApi.mediaUrl(id, hit.name), { credentials: 'same-origin' });
-        if (res.ok) await app.images.add(await res.blob(), icn);
+        if (res.ok) { await app.images.add(await res.blob(), icn); added = true; }
       } catch { /* the editor shows a placeholder for artwork it cannot load */ }
     }
+    return added;
   }
 
   /** Persist to the project. Existing modules are saved against the hash the author loaded; new ones are created. */

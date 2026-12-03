@@ -1,0 +1,18 @@
+/* The symbol picker of the JSS and JSG editors, and symbols on their sheets. Colours are tokens only. */
+img.doc-symbol { display: inline-block; width: auto; max-width: 100%; margin: 0; vertical-align: middle; }
+.sym-dialog { width: min(560px, 92vw); max-height: 86vh; overflow: auto; padding: var(--space-4); background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.sym-dialog::backdrop { background: var(--scrim); }
+.sym-dialog h3 { margin: 0 0 var(--space-3); }
+.sym-dialog h4 { margin: var(--space-3) 0 var(--space-2); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+.sym-chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: var(--space-1); }
+.sym-char { height: 34px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--surface-inset); color: var(--text-primary); font-size: 16px; cursor: pointer; }
+.sym-char:hover, .sym-picture:hover { background: var(--surface-hover); }
+.sym-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--space-2); max-height: 220px; overflow: auto; }
+.sym-picture { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--surface-inset); color: var(--text-primary); cursor: pointer; }
+.sym-picture img { max-width: 100%; height: 40px; object-fit: contain; }
+.sym-picture span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2xs); }
+.sym-row { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.sym-size { width: 80px; padding: var(--space-1) var(--space-2); background: var(--surface-inset); color: var(--text-primary); border: 1px solid var(--border-default); border-radius: var(--radius-sm); }
+.sym-hint { margin: var(--space-2) 0; color: var(--text-secondary); }
+.sym-hint:empty { display: none; }
+.sym-foot { display: flex; justify-content: flex-end; margin-top: var(--space-3); }

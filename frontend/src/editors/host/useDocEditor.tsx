@@ -11,6 +11,7 @@
 //   goto      ?goto=<module key> from the Publication and Explore pages; a key that no longer matches says so (GAP-004) instead of landing at the top
 // The page keeps what is its own: how to build its editor, its header actions, how a draft is put back.
 
+import type { PartTarget, PreviewPart } from '../../lib/previewPart';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -39,6 +40,8 @@ export interface DocEditorHandle {
   getXml(): string;
   setFindings(f: never[]): void;
   goToModule?(key: string): boolean;
+  /** the data module the author is in: what the Quick preview renders (undefined: the whole document) */
+  previewPart?(): PartTarget | undefined;
 }
 
 export interface DocAdapter<L extends DocLoaded> {
@@ -48,8 +51,8 @@ export interface DocAdapter<L extends DocLoaded> {
   save(id: string, xml: string, hash: string): Promise<{ hash: string; report: DocReport; merged?: boolean; xml?: string }>;
   validate(id: string, xml: string): Promise<DocReport>;
   build(id: string): Promise<{ totalMs?: number; releaseLabel?: string | null }>;
-  /** the Quick preview: the saved document rendered by the server as a draft PDF (nothing is published; the PDF the build made stays as it is) */
-  preview?(id: string): Promise<Blob>;
+  /** the Quick preview: the saved document (or one module of it) rendered by the server as a draft PDF (nothing is published; the PDF the build made stays as it is) */
+  preview?(id: string, part?: PreviewPart): Promise<Blob>;
   pdfUrl(id: string, download?: boolean): string;
   /** the note under the PDF after a build */
   builtNote(out: { totalMs?: number; releaseLabel?: string | null }): string;
@@ -222,14 +225,18 @@ export function useDocEditor<L extends DocLoaded>(ctx: ProjectCtx, adapter: DocA
   const preview = useCallback(async () => {
     if (!canBuild(can) || !adapter.preview) return;
     const mine = ++previewRun.current;
+    const target = editorRef.current?.previewPart?.();          // read before anything moves: where the author is now
     if (poppedRef.current.quick) send({ t: 'busy', mode: 'quick', on: true }); else layout.reveal();
     setPreviewing(true); setNote(''); progress.clear();
     try {
       if (!(await save({ revision: false }))) { if (poppedRef.current.quick) send({ t: 'busy', mode: 'quick', on: false }); return; }          // live: the file is written for the preview, no revision
       const t0 = performance.now();
-      const blob = await adapter.preview(id);
+      const blob = await adapter.preview(id, target?.part);
       if (mine !== previewRun.current) return;
-      const said = `Quick preview rendered by the server in ${((performance.now() - t0) / 1000).toFixed(1)} s from the saved document: a draft, not the publication (Generate PDF builds that).`;
+      const took = ((performance.now() - t0) / 1000).toFixed(1);
+      const said = target
+        ? `Quick preview of ${target.label} only, rendered in ${took} s from the saved document: a draft, with page numbers of its own (Generate PDF builds the whole publication).`
+        : `Quick preview rendered by the server in ${took} s from the saved document: a draft, not the publication (Generate PDF builds that).`;
       previewSent.current = poppedRef.current.quick;
       if (poppedRef.current.quick) send({ t: 'result', mode: 'quick', src: blob, label: 'Quick preview (draft)', note: said });
       else { dropBlob(); blobUrl.current = URL.createObjectURL(blob); setSrc(blobUrl.current); setShown('preview'); }

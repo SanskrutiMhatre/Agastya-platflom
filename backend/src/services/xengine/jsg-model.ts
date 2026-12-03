@@ -32,6 +32,7 @@ function inlineOf(e: Element): Inline[] {
     const c = n as Element;
     if (MARKS.has(c.tagName)) out.push({ t: 'mark', mark: c.tagName as Mark, children: inlineOf(c) });
     else if (c.tagName === 'br') out.push({ t: 'br' });
+    else if (c.tagName === 'symbol') out.push({ t: 'symbol', src: attr(c, 'src') ?? '', ...(attr(c, 'height') ? { height: attr(c, 'height') } : {}) });
     else if (c.tagName === 'xref') out.push({ t: 'xref', ...(attr(c, 'to') ? { to: attr(c, 'to') } : {}), children: inlineOf(c) });
     else out.push(...inlineOf(c));
   }
@@ -134,6 +135,7 @@ function inlineXml(inl: Inline[], ctx: Ctx): string {
   return inl.map((i) => {
     if (i.t === 'text') return esc(i.text);
     if (i.t === 'br') return '<br/>';
+    if (i.t === 'symbol') return `<symbol${at('src', i.src)}${at('height', i.height)}/>`;
     if (i.t === 'xref') {
       if (i.to && ctx.ids.has(i.to)) return `<xref to="${esc(i.to)}">${inlineXml(i.children, ctx)}</xref>`;
       ctx.findings.add('warning', 'link-dropped', `A link ${i.href ? 'to an outside address' : 'to a part of the document that is not in JSG'} was kept as plain text.`, ctx.where);

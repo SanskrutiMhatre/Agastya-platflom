@@ -10,6 +10,7 @@
 // the package actions); the state words, the palette, the shortcuts, focus mode and the layout switch are the host's and behave the same in all
 // three. In focus mode the bar keeps the name, the palette, the shortcuts and the way back.
 
+import { BrandMark } from '../../components/BrandMark';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -66,7 +67,7 @@ export function EditorHeader({ layout, title, homeHref, section, doc, badge, lea
   const slot = useShellSlot('top');
   const bar = (
     <header className={`topbar ed-topbar${focus ? ' is-focus' : ''}`} data-testid="editor-header">
-      <Link to="/overview" className="brand" aria-label="Agastya home" title="Agastya home"><span className="brand-mark"><Icon name="book" size={20} className="ico lg" /></span></Link>
+      <Link to="/overview" className="brand" aria-label="Agastya home" title="Agastya home"><span className="brand-mark"><BrandMark size={20} /></span></Link>
       {focus ? null : lead}
       <nav className="crumbs" aria-label="Breadcrumb">
         {homeHref ? <Link to={homeHref} className="trunc ed-crumb-project" title={title}>{title}</Link> : <span className="trunc ed-crumb-project" title={title}>{title}</span>}

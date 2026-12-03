@@ -2,10 +2,13 @@
  * New data module templates. Every template is validated against the official
  * S1000D schemas for issues 4.2, 5.0, 6 and 7 by the unit test suite.
  */
+import { procedureBody, type ProcTemplate } from './procedTemplate';
 import { DEFAULT_BREX, DmCodeParts, schemaUrl, todayParts } from './s1000d';
 import { exactAttr, exactText } from './xml';
 
 export interface NewDmOptions {
+  /** A project's own content for a new procedural data module. */
+  procTemplate?: ProcTemplate | null;
   issue: string;
   schema: string;
   code: DmCodeParts;
@@ -494,7 +497,7 @@ export function buildDataModule(o: NewDmOptions): string {
     </dmStatus>
   </identAndStatusSection>
   <content>
-${indent(t.body.replace('@@YEAR@@', d.year).replace('@@MONTH@@', d.month).replace('@@DAY@@', d.day), '    ')}
+${indent((o.schema === 'proced' && o.procTemplate ? procedureBody(o.procTemplate, o.enterpriseCode) : t.body).replace('@@YEAR@@', d.year).replace('@@MONTH@@', d.month).replace('@@DAY@@', d.day), '    ')}
   </content>
 </dmodule>
 `;

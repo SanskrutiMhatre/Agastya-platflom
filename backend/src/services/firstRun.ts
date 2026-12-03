@@ -19,6 +19,8 @@ export interface FirstRunDeps {
   store: unknown;
   audit: (fields: Record<string, unknown>) => void;
   deployment: AccountDeployment;
+  /** the default accounts to create (an edition for one role); null or absent = every one */
+  only?: string[] | null;
   initialAdmin?: { INITIAL_ADMIN_USERNAME?: string; INITIAL_ADMIN_PASSWORD?: string };
   log?: (line: string) => void;
 }
@@ -27,7 +29,7 @@ export interface FirstRunResult { defaultAccounts: { created: string[]; reason: 
 
 export async function initialiseAccounts(d: FirstRunDeps): Promise<FirstRunResult> {
   const log = d.log ?? ((l: string) => console.log(l));
-  const defaultAccounts = await ensureDefaultAccounts({ store: d.store, audit: d.audit, deployment: d.deployment, log, now: () => new Date() });
+  const defaultAccounts = await ensureDefaultAccounts({ store: d.store, audit: d.audit, deployment: d.deployment, only: d.only, log, now: () => new Date() });
   const bootstrap = await ensureBootstrapAdmin({ store: d.store, audit: d.audit, env: d.initialAdmin ?? {}, log, now: () => new Date() });
   return { defaultAccounts, bootstrap };
 }

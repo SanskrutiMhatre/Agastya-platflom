@@ -284,3 +284,6 @@ body.export { overflow: auto; background: var(--export-canvas); }
 .x-reqQuantity { font-variant-numeric: tabular-nums; }
 .x-reqCondNoRef, .x-reqCond { display: block; }
 .tags-on .x-supportEquipDescr, .tags-on .x-supplyDescr, .tags-on .x-spareDescr { display: block; }
+.x-graphic-del { position: absolute; top: 4px; right: 4px; z-index: 3; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--page-rule); border-radius: 50%; background: var(--page-bg); color: var(--page-text); font-size: 12px; cursor: pointer; opacity: 0; user-select: none; }
+.x-graphic-wrap:hover .x-graphic-del, .x-selected .x-graphic-del { opacity: 1; }
+.x-graphic-del:hover { border-color: var(--sel); }

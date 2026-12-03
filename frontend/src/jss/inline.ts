@@ -2,18 +2,20 @@
 //
 // renderInline draws the model's runs; readInline reads whatever the browser has made of them back into runs. Browsers add their own markup while someone types
 // (<strong>, <em>, styled <span>s, a trailing <br> placeholder, non-breaking spaces), so reading is tolerant of those and produces only what the schema has:
-// text, b, i, u, sup, sub, br and xref.
+// text, b, i, u, sup, sub, br, symbol and xref.
 
 import type { Inline, Mark } from './model';
+import { symbolElement, symbolRun } from '../lib/symbols';
 
 export const XREF_CLASS = 'jss-xref';
 
-export function renderInline(parent: HTMLElement, runs: Inline[], labels: Map<string, string>): void {
+export function renderInline(parent: HTMLElement, runs: Inline[], labels: Map<string, string>, imageUrl: (src: string) => string = (s) => s): void {
   const doc = parent.ownerDocument;
   const put = (into: Node, rs: Inline[]) => {
     for (const r of rs) {
       if (r.t === 'text') { if (r.text) into.appendChild(doc.createTextNode(r.text)); }
       else if (r.t === 'br') into.appendChild(doc.createElement('br'));
+      else if (r.t === 'symbol') into.appendChild(symbolElement(doc, r.src, r.height, imageUrl(r.src)));
       else if (r.t === 'mark') { const el = doc.createElement(r.mark); put(el, r.children); into.appendChild(el); }
       else {
         const el = doc.createElement('span'); el.className = XREF_CLASS; el.setAttribute('contenteditable', 'false');
@@ -46,6 +48,7 @@ function readNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): Inline[] {
     if (n.nodeType !== 1) continue;
     const el = n as HTMLElement; const name = el.localName;
     if (name === 'br') { push({ t: 'br' }); continue; }
+    const symbol = symbolRun(el); if (symbol) { push(symbol); continue; }
     if (el.classList.contains(XREF_CLASS)) {
       if (el.hasAttribute('data-to')) push({ t: 'xref', to: el.getAttribute('data-to') ?? '', children: [] });
       else push({ t: 'xref', href: el.getAttribute('data-href') ?? '', children: readNodes(el.childNodes) });
@@ -87,4 +90,4 @@ export function mergeMarks(runs: Inline[]): Inline[] {
 }
 
 /** Plain text of a run list, for titles and labels. */
-export const plain = (runs: Inline[]): string => runs.map((r) => (r.t === 'text' ? r.text : r.t === 'br' ? ' ' : r.t === 'xref' && r.to ? '' : plain(r.children))).join('');
+export const plain = (runs: Inline[]): string => runs.map((r) => (r.t === 'text' ? r.text : r.t === 'br' ? ' ' : r.t === 'symbol' || (r.t === 'xref' && r.to) ? '' : plain(r.children))).join('');

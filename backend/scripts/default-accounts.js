@@ -47,7 +47,7 @@ async function main() {
     ctx = createAppContext(config);
     ctx.start();
     const lines = [];
-    const r = await initialiseAccounts({ store: ctx.store, audit: ctx.audit, deployment: 'standalone', log: (m) => lines.push(m) });
+    const r = await initialiseAccounts({ store: ctx.store, audit: ctx.audit, deployment: 'standalone', only: config.defaultAccounts, log: (m) => lines.push(m) });
     for (const l of lines) console.log(l.replace(/^\[[a-z-]+\] /, ''));
     if (r.defaultAccounts.created.length) { console.log(`created: ${r.defaultAccounts.created.join(',')}`); return 0; }
     console.log(`nothing created (${r.defaultAccounts.reason})`);

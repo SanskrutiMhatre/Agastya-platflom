@@ -1,0 +1,36 @@
+/* =========================================================================
+   Motion: the page loader and the short entrance animations. Decoration only: base.css switches all of it off for people who ask their
+   system for less motion. Entrances use "from" keyframes without a fill, so nothing keeps a transform once it has arrived (a transform
+   would capture position: fixed children). Colours are tokens only.
+   ========================================================================= */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } }
+@keyframes loader-turn { to { transform: rotate(360deg); } }
+@keyframes loader-beat { 50% { transform: scale(0.9); } }
+
+/* ------------------------------------------------ the loader; it waits a moment, so a quick page does not flash it */
+.loader { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); animation: appear var(--dur-slow) var(--ease) 0.15s backwards; }
+.loader-mark { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-xl); background: var(--accent); color: var(--text-on-accent); animation: loader-beat 1.2s ease-in-out infinite; margin: var(--space-2); }
+.loader-mark::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid var(--border-default); border-top-color: var(--accent); animation: loader-turn 0.9s linear infinite; }
+
+/* ------------------------------------------------ pages, cards and lists arriving */
+.v2-page > * { animation: rise var(--dur-slow) var(--ease) backwards; }
+.v2-page > :nth-child(2) { animation-delay: 40ms; }
+.v2-page > :nth-child(3) { animation-delay: 80ms; }
+.v2-page > :nth-child(n + 4) { animation-delay: 120ms; }
+.help-wrap > *, .issues-card, .help-team > li, .help-formats > li { animation: rise var(--dur-slow) var(--ease) backwards; }
+.help-team > :nth-child(2), .help-formats > :nth-child(2) { animation-delay: 60ms; }
+.help-team > :nth-child(3), .help-formats > :nth-child(3) { animation-delay: 120ms; }
+.help-team > :nth-child(4) { animation-delay: 180ms; }
+
+/* ------------------------------------------------ dialogs, menus and messages */
+.modal-backdrop { animation: appear var(--dur-base) var(--ease); }
+.modal { animation: rise var(--dur-slow) var(--ease); }
+.menu { animation: rise var(--dur-base) var(--ease); }
+.v2-toast { animation: slide-in var(--dur-slow) var(--ease); }
+
+/* ------------------------------------------------ feedback under the pointer */
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.card.link { transition: border-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease), transform var(--dur-base) var(--ease); }
+.card.link:hover { transform: translateY(-2px); }

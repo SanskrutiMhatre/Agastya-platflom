@@ -31,8 +31,9 @@ const ACK_STEP = 'default_credentials_ack';
 /**
  * Create the default accounts if, and only if, this is a standalone installation on a data folder that never had any. Idempotent.
  * Returns { created: [usernames], reason }.
+ * @param {{ store: any, audit: (f: any) => void, deployment: string, only?: string[] | null, log?: (l: string) => void, now?: () => Date }} d `only`: the accounts to create (null = all)
  */
-async function ensureDefaultAccounts({ store, audit, deployment, log = console.log, now = () => new Date() }) {
+async function ensureDefaultAccounts({ store, audit, deployment, only = null, log = console.log, now = () => new Date() }) {
   if (deployment !== 'standalone') return { created: [], reason: 'not-standalone' };
   const done = store.getInitStep(STEP);
   if (done) return { created: [], reason: done.value === 'created' ? 'already-created' : 'existing-workspace' };
@@ -43,7 +44,7 @@ async function ensureDefaultAccounts({ store, audit, deployment, log = console.l
   }
   // The hashes first (Argon2 takes a moment each), outside the write transaction.
   const prepared = [];
-  for (const a of policy.DEFAULT_ACCOUNTS) prepared.push({ ...a, hash: await hashPassword(a.password) });
+  for (const a of policy.DEFAULT_ACCOUNTS.filter((x) => !only || only.includes(x.username))) prepared.push({ ...a, hash: await hashPassword(a.password) });
 
   const nowIso = now().toISOString();
   const created = store.tx(() => {

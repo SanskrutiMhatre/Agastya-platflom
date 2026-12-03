@@ -24,10 +24,15 @@ const GraphicsPage = page(() => import('./pages/Graphics'), 'GraphicsPage');
 const CirPage = page(() => import('./pages/Cir'), 'CirPage');
 const BackupPage = page(() => import('./pages/BackupPage'), 'BackupPage');
 const AdministratorPage = page(() => import('./pages/Administrator'), 'AdministratorPage');
+const IssuesPage = page(() => import('./pages/IssuesPage'), 'IssuesPage');
+const SopPage = page(() => import('./pages/SopPage'), 'SopPage');
+const AboutPage = page(() => import('./pages/AboutPage'), 'AboutPage');
 const ProjectGraphicsPage = page(() => import('./pages/project/GraphicsPage'), 'ProjectGraphicsPage');
 const ExploreRoute = page(() => import('./pages/project/ExploreRoute'), 'ExploreRoute');
 const PublicationRoute = page(() => import('./pages/project/PublicationRoute'), 'PublicationRoute');
 const ValidationPage = page(() => import('./pages/project/ValidationPage'), 'ValidationPage');
+const DataModulesPage = page(() => import('./pages/project/DataModulesPage'), 'DataModulesPage');
+const PublicationsPage = page(() => import('./pages/project/PublicationsPage'), 'PublicationsPage');
 const ReleasePage = page(() => import('./pages/project/ReleasePage'), 'ReleasePage');
 const PdfReviewPage = page(() => import('./pages/project/PdfReviewPage'), 'PdfReviewPage');   // Phase 3 (P3-4): the full-page PDF review
 const RepositoryPage = page(() => import('./pages/project/RepositoryPage'), 'RepositoryPage');   // Phase 3 (P3-5): only while GitLab is on
@@ -94,6 +99,9 @@ export function App() {
         <Route path="backup" element={lazyEl(<BackupPage />)} />
         {user?.role === 'admin' ? <Route path="administrator/*" element={lazyEl(<AdministratorPage />)} /> : null}
         <Route path="settings/*" element={lazyEl(<Settings />)} />
+        <Route path="issues" element={lazyEl(<IssuesPage />)} />
+        <Route path="sop" element={lazyEl(<SopPage />)} />
+        <Route path="about" element={lazyEl(<AboutPage />)} />
       </Route>
       <Route path="preview/:id/:mode" element={lazyEl(<PreviewWindow />)} />
       <Route path="projects/:id" element={<ProjectShell />}>
@@ -106,6 +114,8 @@ export function App() {
         <Route path="graphics" element={lazyEl(<ProjectGraphicsPage />)} />
         <Route path="ancillary" element={lazyEl(<AncillaryRoute />)} />
         <Route path="release" element={lazyEl(<ReleasePage />)} />
+        <Route path="data-modules" element={lazyEl(<DataModulesPage />)} />
+        <Route path="publications" element={lazyEl(<PublicationsPage />)} />
         <Route path="review-pdf" element={lazyEl(<PdfReviewPage />)} />
         <Route path="repository" element={lazyEl(<RepositoryPage />)} />
         <Route path="csdb" element={<Navigate to="../editor" replace />} />   {/* the Files (CSDB) page was removed; an old link lands in the editor */}

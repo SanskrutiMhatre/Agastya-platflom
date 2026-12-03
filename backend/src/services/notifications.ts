@@ -15,7 +15,8 @@ export type NoteKind =
   | 'access.granted' | 'access.changed' | 'access.removed' | 'access.shared'
   | 'account.created' | 'project.created'
   | 'review.submitted' | 'review.resubmitted' | 'review.changes_requested' | 'review.comment'
-  | 'cir.update';
+  | 'cir.update'
+  | 'issue.raised' | 'issue.replied' | 'issue.status';
 
 export interface Note { kind: NoteKind; title: string; body?: string; projectId?: string | null; actorId?: string | null }
 

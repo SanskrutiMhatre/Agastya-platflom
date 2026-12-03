@@ -5,6 +5,8 @@
 //   SNS             the project's standard numbering hierarchy (system → subsystem → assembly)
 // Project owners and managers change it; everyone else reads it. The SERVER enforces it when a data module is created.
 
+import { ProcedureTemplate } from './ProcedureTemplate';
+import { IsoSelect } from '../../components/IsoSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { referenceApi, s1000dApi, issueLabel, ISSUE_OPTIONS, type ImportReport, type ModelCodePlan, type ProjectBundle, type SnsNode } from '../../api';
 import { Icon } from '../../components/Icon';
@@ -13,8 +15,8 @@ import { useProject } from '../../layouts/ProjectShell';
 import { useUi } from '../../store/ui';
 import { tablistKeys } from '../../components/a11y';
 
-type Section = 'identity' | 'codes' | 'types' | 'sns';
-const SECTIONS: Array<[Section, string]> = [['identity', 'Identity'], ['codes', 'Information codes'], ['types', 'Data module types'], ['sns', 'SNS']];
+type Section = 'identity' | 'codes' | 'types' | 'sns' | 'procedure';
+const SECTIONS: Array<[Section, string]> = [['identity', 'Identity'], ['codes', 'Information codes'], ['types', 'Data module types'], ['sns', 'SNS'], ['procedure', 'Procedure template']];
 
 export function S1000dConfig() {
   const { id, role } = useProject();
@@ -38,6 +40,7 @@ export function S1000dConfig() {
       {section === 'codes' ? <Codes b={b} id={id} can={can} reload={bundle.reload} /> : null}
       {section === 'types' ? <Types b={b} id={id} can={can} reload={bundle.reload} /> : null}
       {section === 'sns' ? <Sns b={b} id={id} can={can} reload={bundle.reload} /> : null}
+      {section === 'procedure' ? <ProcedureTemplate id={id} can={can} /> : null}
     </div>
   );
 }
@@ -94,6 +97,7 @@ function Identity({ b, id, can, reload }: P) {
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const rpcs = ref.data?.rpc ?? [];
+  const orgs = ref.data?.originators ?? [];
   return (
     <section className="card pp-narrow-wide" data-testid="s1000d-identity" aria-labelledby="s1k-id-h">
       <div className="card-head"><h3 id="s1k-id-h"><Icon name="key" />Identity</h3></div>
@@ -106,14 +110,17 @@ function Identity({ b, id, can, reload }: P) {
             {!c.issue ? <option value="">(not set)</option> : null}{ISSUE_OPTIONS.map((i) => <option key={i.key} value={i.key}>Issue {i.label}</option>)}
           </select>
         </Field>
-        <Field label="Language"><input className="input" value={f.language} maxLength={3} disabled={!can} onChange={set('language')} /></Field>
-        <Field label="Country"><input className="input" value={f.country} maxLength={2} disabled={!can} onChange={set('country')} /></Field>
+        <Field label="Language"><IsoSelect kind="language" value={f.language} own={ref.data?.languages} disabled={!can} onChange={(v) => setF({ ...f, language: v })} /></Field>
+        <Field label="Country"><IsoSelect kind="country" value={f.country} own={ref.data?.countries} disabled={!can} onChange={(v) => setF({ ...f, country: v })} /></Field>
         <Field label="Responsible partner company — code" hint="5 characters (CAGE / NCAGE).">
-          {rpcs.length ? <select className="select" value={f.rpcCode} disabled={!can} onChange={(e) => { const r = rpcs.find((x) => x.cage === e.target.value); setF({ ...f, rpcCode: e.target.value, rpcName: r?.name ?? f.rpcName }); }}><option value="">(not set)</option>{rpcs.map((r) => <option key={r.cage} value={r.cage}>{r.cage} – {r.name}</option>)}</select>
+          {rpcs.length ? <select className="select" value={f.rpcCode} disabled={!can} onChange={(e) => { const r = rpcs.find((x) => x.cage === e.target.value); setF({ ...f, rpcCode: e.target.value, rpcName: r?.name ?? f.rpcName }); }}><option value="">(not set)</option>{f.rpcCode && !rpcs.some((x) => x.cage === f.rpcCode) ? <option value={f.rpcCode}>{f.rpcCode} – {f.rpcName}</option> : null}{rpcs.map((r) => <option key={r.cage} value={r.cage}>{r.cage} – {r.name}</option>)}</select>
             : <input className="input mono" value={f.rpcCode} maxLength={5} disabled={!can} onChange={set('rpcCode')} />}
         </Field>
         <Field label="Responsible partner company — name"><input className="input" value={f.rpcName} disabled={!can || rpcs.length > 0} onChange={set('rpcName')} /></Field>
-        <Field label="Originator — code" hint="Leave empty when it is the same enterprise."><input className="input mono" value={f.orgCode} maxLength={5} disabled={!can} onChange={set('orgCode')} /></Field>
+        <Field label="Originator — code" hint="Leave empty when it is the same enterprise.">
+          {orgs.length ? <select className="select" value={f.orgCode} disabled={!can} onChange={(e) => { const r = orgs.find((x) => x.cage === e.target.value); setF({ ...f, orgCode: e.target.value, orgName: r?.name ?? '' }); }}><option value="">(same as the responsible partner)</option>{f.orgCode && !orgs.some((x) => x.cage === f.orgCode) ? <option value={f.orgCode}>{f.orgCode} – {f.orgName}</option> : null}{orgs.map((r) => <option key={r.cage} value={r.cage}>{r.cage} – {r.name}</option>)}</select>
+            : <input className="input mono" value={f.orgCode} maxLength={5} disabled={!can} onChange={set('orgCode')} />}
+        </Field>
         <Field label="Originator — name"><input className="input" value={f.orgName} disabled={!can} onChange={set('orgName')} /></Field>
         <Field label="Default security classification"><select className="select" value={f.security} disabled={!can} onChange={set('security')}>{(ref.data?.security ?? [{ code: '01', name: 'Unclassified' }]).map((s) => <option key={s.code} value={s.code}>{s.code} – {s.name}</option>)}</select></Field>
         <Field label="Business rules (BREX)" hint="The default BREX of the issue is used unless the project has its own BREX data module.">

@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import { graphicsApi, type Graphic } from '../../api';
 import { Icon } from '../../components/Icon';
 import { GraphicsView } from '../../components/GraphicsView';
+import { IcnDialog } from '../../components/IcnDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { Callout, ConfirmModal, Loading, Spinner, errText, useAsync } from '../../components/ui';
 import { canWrite, useProject } from '../../layouts/ProjectShell';
@@ -22,6 +23,8 @@ export function ProjectGraphicsPage() {
   const [del, setDel] = useState<Graphic | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const writable = canWrite(can);
+  const [icn, setIcn] = useState(false);
+  const s1000d = (summary.project.format ?? 's1000d') === 's1000d' && summary.project.type !== 'CIR';
 
   const upload = async (files: FileList | File[] | null) => {
     const f = files ? [...files] : [];
@@ -47,7 +50,10 @@ export function ProjectGraphicsPage() {
   return (
     <div className="v2-page pp">
       <PageHeader icon="image" title="Graphics" sub={`ICN artwork and symbols of ${summary.project.name}.`}
-        actions={writable ? <button className="btn primary" disabled={busy} onClick={() => input.current?.click()} data-testid="graphics-add">{busy ? <Spinner /> : <Icon name="upload" size={16} />}Add graphics…</button> : null}
+        actions={writable ? <>
+          {s1000d ? <button type="button" className="btn" onClick={() => setIcn(true)} data-testid="graphics-icn"><Icon name="hash" size={16} />Create ICN</button> : null}
+          <button className="btn primary" disabled={busy} onClick={() => input.current?.click()} data-testid="graphics-add">{busy ? <Spinner /> : <Icon name="upload" size={16} />}Add graphics…</button>
+        </> : null}
         stats={[{ label: 'ICNs', value: all.filter((g) => g.kind === 'icn').length }, { label: 'Symbols', value: all.filter((g) => g.kind === 'symbol').length }, { label: 'Not used', value: all.filter((g) => !g.usedBy.length).length, tone: all.some((g) => !g.usedBy.length) ? 'warn' : undefined }]} />
       {writable ? (
         <section className={`card v2-drop pp-gap ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop} data-testid="graphics-drop" aria-label="Add graphics">
@@ -74,6 +80,7 @@ export function ProjectGraphicsPage() {
           {list.loading && !list.data ? <Loading /> : <GraphicsView projectId={id} graphics={all} onDelete={writable ? setDel : undefined} empty="This project has no graphics yet." />}
         </div>
       </section>
+      {icn ? <IcnDialog projectId={id} onClose={() => setIcn(false)} onCreated={() => list.reload()} /> : null}
       {del ? (
         <ConfirmModal title="Delete graphic?" danger icon="trash" confirmLabel={del.usedBy.length ? 'Delete anyway' : 'Delete'} onClose={() => setDel(null)}
           body={<><p><strong>{del.name}</strong> is removed from this project.</p>{del.usedBy.length ? <p className="v2-error">It is used by {del.usedBy.length} data module{del.usedBy.length === 1 ? '' : 's'} ({del.usedBy.slice(0, 3).join(', ')}{del.usedBy.length > 3 ? ', …' : ''}); those figures will be blank.</p> : null}</>}

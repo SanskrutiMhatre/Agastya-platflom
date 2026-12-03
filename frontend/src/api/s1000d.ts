@@ -1,5 +1,6 @@
 // S1000D reference configuration: catalogues, SNS, project configuration, applicability.
 import { del, get, patch, post, put } from './client';
+import type { ProcTemplate } from '../studio/core/procedTemplate';
 
 export type IssueKey = '4-2' | '5-0' | '6' | '7';
 export type CodeKind = 'infoCode' | 'learnCode' | 'learnEventCode' | 'itemLocationCode';
@@ -32,6 +33,8 @@ export interface ProjectBundle {
   dmTypes: Array<{ schema: string; name: string; infoCode?: string; enabled: boolean; advice?: Advice }>;
   codes: Record<CodeKind, Array<{ code: string; title: string; origin: string }>>; selected: Record<CodeKind, string[]>;
   sns: Array<{ path: string; level: number; code: string; title: string }>; dmCount: number;
+  snsSets: Array<{ id: string; name: string; description: string; nodes: Array<{ path: string; level: number; code: string; title: string }> }>;
+  procedTemplate: ProcTemplate | null;
 }
 /** What the New project wizard sends (s1000d). */
 export interface NewProjectConfig {

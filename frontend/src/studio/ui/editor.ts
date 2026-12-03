@@ -878,6 +878,10 @@ export class DocumentEditor {
       this.app.toast(`"${value}" is not a valid ICN: use letters, digits, "-", "_", "." or ":", starting with a letter`, 'warning');
       return false;
     }
+    if (name === 'reproductionScale' && value && !/^[1-9]\d{0,3}$/.test(value)) {
+      this.app.toast('The reproduction scale is a whole percentage, for example 50, 100 or 200', 'warning');
+      return false;
+    }
     if (name === 'id' && value) {
       if (!/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(value)) {
         this.app.toast(`"${value}" is not a valid ID: start with a letter or underscore, then letters, digits, "-", "_" or "."`, 'warning');
@@ -892,6 +896,8 @@ export class DocumentEditor {
       const oldId = name === 'id' ? el.getAttribute('id') : null;
       if (value == null) removeAttr(el, name);
       else setAttr(el, name, value);
+      // a chosen reproduction scale sizes the picture: an earlier explicit width/height would win over it and the scale would seem to do nothing
+      if (name === 'reproductionScale' && value) { removeAttr(el, 'reproductionWidth'); removeAttr(el, 'reproductionHeight'); }
       if (oldId && value && oldId !== value) rewriteIdRefs(this.doc.xml, this.grammar, oldId, value);
       if (name === 'infoEntityIdent' && value) this.ensureEntity(value);
       return this.elementSelection === el ? { anchor: ops.before(el), focus: ops.after(el), element: el } : s;
@@ -1272,9 +1278,24 @@ export class DocumentEditor {
   /** Commits a live image-resize drag (`reproductionWidth`/`reproductionHeight`, in mm) as a single undo step. */
   resizeGraphic(graphic: Element, widthMm: number, heightMm: number) {
     this.exec('Resize image', (s) => {
+      graphic.removeAttribute('reproductionScale');       // a dragged size replaces the scale, or the two would disagree
       graphic.setAttribute('reproductionWidth', `${Math.round(widthMm * 10) / 10}mm`);
       graphic.setAttribute('reproductionHeight', `${Math.round(heightMm * 10) / 10}mm`);
       return s;
+    });
+  }
+
+  /** A picture symbol in the line of text (also in a table entry): <symbol infoEntityIdent="ICN-…" reproductionHeight="5mm"/>, with its entity. */
+  insertSymbol(o: { icn: string; fileName?: string; heightMm: number }) {
+    const g = this.grammar;
+    this.exec('Insert symbol', (s) => {
+      const sym = createEl(this.doc.xml, 'symbol');
+      sym.setAttribute('infoEntityIdent', o.icn);
+      sym.setAttribute('reproductionHeight', `${o.heightMm}mm`);
+      const pos = this.elementSelection ? ops.after(this.elementSelection) : s.focus;
+      ops.insertElement(pos, sym, g);
+      this.ensureEntity(o.icn, o.fileName);
+      return ops.caret(ops.normalizePos(ops.after(sym)));
     });
   }
 

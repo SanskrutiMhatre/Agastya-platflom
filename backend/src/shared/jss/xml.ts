@@ -60,6 +60,7 @@ function inlineOf(parent: Node): Inline[] {
     const e = n as Element; const name = e.localName;
     if (MARKS.includes(name)) { attrs(e, []); out.push({ t: 'mark', mark: name as Mark, children: inlineOf(e) }); }
     else if (name === 'br') { attrs(e, []); out.push({ t: 'br' }); }
+    else if (name === 'symbol') { attrs(e, ['src', 'height']); out.push({ t: 'symbol', src: e.getAttribute('src') ?? '', height: e.getAttribute('height') ?? undefined }); }
     else if (name === 'xref') { attrs(e, ['to', 'href']); out.push({ t: 'xref', to: e.getAttribute('to') ?? undefined, href: e.getAttribute('href') ?? undefined, children: inlineOf(e) }); }
     else throw new JssParseError(`<${name}> is not allowed inside text`);
   }
@@ -220,6 +221,7 @@ function inlineXml(runs: Inline[]): string {
   return runs.map((r) => {
     if (r.t === 'text') return esc(r.text);
     if (r.t === 'br') return '<br/>';
+    if (r.t === 'symbol') return `<symbol${at('src', r.src)}${at('height', r.height)}/>`;
     if (r.t === 'mark') { const inner = inlineXml(r.children); return inner ? `<${r.mark}>${inner}</${r.mark}>` : ''; }
     const inner = inlineXml(r.children);
     return `<xref${at('to', r.to)}${at('href', r.href)}${inner ? `>${inner}</xref>` : '/>'}`;

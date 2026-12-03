@@ -1,0 +1,22 @@
+/* Data Module Manager, publications and the procedural template. Colours are tokens only. */
+.dmm-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 960px) { .dmm-layout { grid-template-columns: minmax(0, 1fr); } }
+.dmm-nodes { display: flex; flex-direction: column; max-height: 60vh; overflow: auto; }
+.dmm-node { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 30px; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; white-space: pre; }
+.dmm-node:hover { background: var(--surface-hover); }
+.dmm-node[aria-pressed="true"] { background: var(--surface-selected); color: var(--text-link); }
+.dmm-find { max-width: 280px; }
+.select.dmm-auto { width: auto; }
+.dmm-grow { flex: 1; min-width: 0; }
+.dmm-bulk { padding: var(--space-2) var(--space-3); background: var(--surface-inset); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.table .dmm-dm { padding: var(--space-1) 0; }
+.dmm-dm { display: flex; flex-direction: column; text-decoration: none; }
+.dmm-dm .mono { font-size: var(--fs-2xs); }
+.dmm-set { padding: var(--space-2) 0; border-bottom: 1px solid var(--border-subtle); }
+.dmm-rows { display: flex; flex-direction: column; gap: var(--space-2); max-height: 45vh; overflow: auto; }
+.input.dmm-path { width: 150px; flex: none; }
+textarea.input.dmm-text { height: auto; padding: var(--space-2) var(--space-3); }
+.dmm-pub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.dmm-meta { margin-top: var(--space-3); }
+.dmm-pm { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.dmm-pm .dmm-pm { margin: var(--space-2) 0 0 var(--space-6); }

@@ -44,6 +44,7 @@ function inline(e: Element): Inline[] {
     const c = n as Element; const name = c.tagName;
     if ((MARKS as string[]).includes(name)) out.push({ t: 'mark', mark: name as Mark, children: inline(c) });
     else if (name === 'br') out.push({ t: 'br' });
+    else if (name === 'symbol') out.push({ t: 'symbol', src: attr(c, 'src') ?? '', ...(attr(c, 'height') ? { height: attr(c, 'height') } : {}) });
     else if (name === 'xref') out.push({ t: 'xref', to: attr(c, 'to') ?? '', children: inline(c) });
     else fail(c, 'is not allowed inside text');
   }
@@ -209,6 +210,7 @@ export function inlineXml(inl: Inline[]): string {
   return inl.map((i) => {
     if (i.t === 'text') return esc(i.text);
     if (i.t === 'br') return '<br/>';
+    if (i.t === 'symbol') return `<symbol${at('src', i.src)}${at('height', i.height)}/>`;
     if (i.t === 'xref') return `<xref to="${escA(i.to)}">${inlineXml(i.children)}</xref>`;
     return `<${i.mark}>${inlineXml(i.children)}</${i.mark}>`;
   }).join('');
