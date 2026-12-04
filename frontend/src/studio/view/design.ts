@@ -3,6 +3,7 @@
  * routed through model operations (beforeinput is intercepted), so the XML
  * model stays the single source of truth and the views can never diverge.
  */
+import { lengthToPx } from '../core/units';
 import type { ChangeEvent, ModelPos, ModelSelection } from '../core/document';
 import { ATOMIC, ATOMIC_BLOCK } from '../core/display';
 import { nodeIndex } from '../core/xml';
@@ -511,6 +512,12 @@ export class DesignView {
       if (graphic) this.host.deleteElement(graphic);
       return;
     }
+    const symbolControl = (t as HTMLElement).closest?.<HTMLElement>('[data-symbol-resize], [data-symbol-act]');
+    if (symbolControl && e.button === 0) {
+      e.preventDefault();
+      this.onSymbolControl(e, symbolControl);
+      return;
+    }
     if (t.classList.contains('x-resize-handle') && e.button === 0) {
       e.preventDefault();
       this.startImageResize(e, t as HTMLElement);
@@ -577,6 +584,48 @@ export class DesignView {
         return;
       }
       this.host.resizeTableColumns(tg, colIndex, startA + d, startB - d);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  }
+
+  /** A symbol's size bar and drag corner. The size is its height in mm; the width follows the picture, so a table cell keeps its shape. */
+  private onSymbolControl(e: MouseEvent, control: HTMLElement) {
+    const chip = control.closest('.x-symbol-chip') as HTMLElement | null;
+    const img = chip?.querySelector('img') as HTMLImageElement | null;
+    const symbol = chip ? (this.renderer.xmlOf.get(chip) as Element | undefined) : undefined;
+    if (!chip || !img || !symbol) return;
+    const PX_PER_MM = 96 / 25.4;
+    const startPx = img.getBoundingClientRect().height || 1;
+    const written = lengthToPx(symbol.getAttribute('reproductionHeight'));
+    const startMm = (written || img.offsetHeight || startPx) / PX_PER_MM;
+    const act = control.dataset.symbolAct;
+    if (act) {
+      if (act === 'delete') this.host.removeSymbol(symbol);
+      else this.host.resizeSymbol(symbol, act.startsWith('=') ? Number(act.slice(1)) : Math.round(startMm) + Number(act));
+      return;
+    }
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const mmFor = (ev: MouseEvent) => {
+      const d = Math.max(ev.clientY - startY, ev.clientX - startX) || Math.min(ev.clientY - startY, ev.clientX - startX);
+      return Math.min(100, Math.max(1, startMm * ((startPx + d) / startPx)));
+    };
+    const style = img.style.cssText;
+    chip.classList.add('x-symbol-resizing');
+    const move = (ev: MouseEvent) => {
+      img.style.maxHeight = 'none';
+      img.style.width = 'auto';
+      img.style.height = `${mmFor(ev) * PX_PER_MM}px`;
+      chip.dataset.size = `${mmFor(ev).toFixed(1)} mm`;
+    };
+    const up = (ev: MouseEvent) => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      chip.classList.remove('x-symbol-resizing');
+      delete chip.dataset.size;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 2) { img.style.cssText = style; this.host.selectElement(symbol); return; }
+      this.host.resizeSymbol(symbol, mmFor(ev));
     };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);

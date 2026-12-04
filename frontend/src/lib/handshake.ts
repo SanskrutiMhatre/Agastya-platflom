@@ -11,7 +11,7 @@ import { create } from 'zustand';
 /** This page's version (the root package.json at build time). */
 export const CLIENT_VERSION: string = typeof __AGASTYA_CLIENT_VERSION__ === 'string' ? __AGASTYA_CLIENT_VERSION__ : '0.0.0';
 /** The HTTP API level this page is written against (backend services/version.ts API_VERSION). */
-export const CLIENT_API_VERSION = 2;
+export const CLIENT_API_VERSION = 3;
 /** The header the server reads the page's version from (backend services/version.ts CLIENT_VERSION_HEADER). */
 export const CLIENT_VERSION_HEADER = 'x-agastya-client';
 

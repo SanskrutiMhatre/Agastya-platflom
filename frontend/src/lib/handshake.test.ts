@@ -14,7 +14,7 @@ describe('version handshake (WP-26)', () => {
   it('the page knows its own version: the root package.json, written in at build time', () => {
     const root = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'package.json'), 'utf8')) as { version: string };
     expect(CLIENT_VERSION).toBe(root.version);
-    expect(CLIENT_API_VERSION).toBe(2);
+    expect(CLIENT_API_VERSION).toBe(3);
   });
 
   it('compares versions numerically; a pre-release ranks below its release', () => {

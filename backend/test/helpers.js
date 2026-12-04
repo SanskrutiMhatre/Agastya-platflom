@@ -132,7 +132,7 @@ async function boot({ ws: withWs = false } = {}) {
   return { base, ws, Client, sample, SAMPLES, close, socket };
 }
 
-module.exports = { boot, SAMPLES, DM21, RESULTS, tmp };
+module.exports = { placeAll, boot, SAMPLES, DM21, RESULTS, tmp };
 
 /**
  * Check a ZIP with a tool that is NOT this project's own reader (a verifier that shares the writer's mistakes proves nothing):
@@ -154,6 +154,14 @@ function verifyZip(file) {
     return path.basename(cmd);
   }
   throw new Error('no independent ZIP verifier on this machine (need python3, unzip or bsdtar)');
+}
+
+/** Put every data module that waits under "Unassigned" into the project's publication (a new module is never placed by itself). */
+async function placeAll(client, projectId) {
+  const pm = (await client.get(`/api/projects/${projectId}/pmc`)).json;
+  const entries = [...pm.entries, ...pm.pool.map((d) => ({ type: 'dm', title: d.techName || d.dmc, dmCode: d.dmCodeAttrs, techName: d.techName, infoName: d.infoName }))];
+  const r = await client.put(`/api/projects/${projectId}/pmc`, { meta: pm.meta, entries, baseHash: pm.hash });
+  if (r.status !== 200) throw new Error(`placing the modules failed: ${r.status} ${JSON.stringify(r.json)}`);
 }
 
 module.exports.verifyZip = verifyZip;

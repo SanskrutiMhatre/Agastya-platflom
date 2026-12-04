@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const http = require('node:http');
-const { boot, DM21, tmp: helperTmp } = require('./helpers');
+const { boot, DM21, tmp: helperTmp, placeAll } = require('./helpers');
 const { confineFo, localPathOf, BLANK_PNG } = require('../vendor/engine/foGuard');
 
 const PW = 'Correct-Horse-9!';
@@ -65,6 +65,7 @@ test('end to end: a planted publisher logo URL is never fetched by a build, and 
   const id = pr.json.project.id; const U = `/api/projects/${id}`;
   const f = fs.readdirSync(FIX).find((x) => /-040A-D_/.test(x));
   assert.equal((await w.post(`${U}/dms`, { file: f, xml: fs.readFileSync(path.join(FIX, f), 'utf8') })).status, 201);
+  await placeAll(w, id);
   const evil = `http://127.0.0.1:${port}/pixel.png`;
   // the settings route refuses it ...
   const { project } = (await w.get(`${U}/settings`)).json;

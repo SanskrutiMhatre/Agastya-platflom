@@ -189,7 +189,7 @@ test('version handshake: an older client gets 426 on the API and the WebSocket; 
   const me = await admin.req('POST', '/api/auth/login', { username: 'admin', password: PW });
   assert.equal(me.status, 200);
   const v = await admin.get('/api/version');
-  assert.equal(v.status, 200); assert.equal(v.json.minClientVersion, '2.0.0'); assert.equal(v.json.apiVersion, 2);
+  assert.equal(v.status, 200); assert.equal(v.json.minClientVersion, '2.0.0'); assert.equal(v.json.apiVersion, 3);
 
   const old = await admin.req('GET', '/api/auth/me', undefined, { 'x-agastya-client': '1.9.9' });
   assert.equal(old.status, 426); assert.equal(old.json.code, 'CLIENT_TOO_OLD'); assert.equal(old.json.minClientVersion, '2.0.0');
@@ -223,7 +223,7 @@ test('Mode B over TLS: HTTPS only on the port, Secure cookies, HSTS, wss, the ce
     const health = await tlsGet(port, '/api/health', { ca });
     assert.equal(health.status, 200);
     assert.equal(health.headers['strict-transport-security'], 'max-age=15552000', 'HSTS on a Mode B TLS answer');
-    assert.equal((await tlsGet(port, '/api/version', { ca })).json.apiVersion, 2);
+    assert.equal((await tlsGet(port, '/api/version', { ca })).json.apiVersion, 3);
 
     // a plain HTTP request to the TLS port gets no HTTP answer (G-SEC-1: 0 plain-HTTP responses)
     const plain = await new Promise((resolve) => {

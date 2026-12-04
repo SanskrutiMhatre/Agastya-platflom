@@ -4,6 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { dmManagerApi, type ManagedDm, type Overview, type PmNode, type Publication, type PublicationDetail, type PublicationMeta } from '../../api/dmManager';
+import { LabelTags } from '../../components/DmLabels';
 import { Icon } from '../../components/Icon';
 import { IsoSelect } from '../../components/IsoSelect';
 import { PageHeader } from '../../components/PageHeader';
@@ -139,6 +140,15 @@ function Editor({ id, pub, overview, onClose }: { id: string; pub: PublicationDe
     list.push(...dms.map((d): PmNode => ({ type: 'dm', title: d.techName || d.dmc, dmCode: d.code, techName: d.techName, infoName: d.infoName })));
     setEntries(next); setDirty(true); setAdding(null);
   };
+  const filesIn = (list: PmNode[], out = new Set<string>()): Set<string> => {
+    for (const n of list) {
+      if (n.type === 'folder') { filesIn(n.children ?? [], out); continue; }
+      const d = overview.dms.find((x) => same(n.dmCode, x.code) || (n.href && n.href.endsWith(x.file)));
+      if (d) out.add(d.file);
+    }
+    return out;
+  };
+  const unassigned = overview.dms.length - filesIn(entries).size;
   const save = async () => {
     setBusy(true); setError('');
     try { const r = await dmManagerApi.savePublication(id, pub.id, { baseHash: hash, meta, entries }); setHash(r.hash); setDirty(false); toast('Publication saved', 'success'); }
@@ -174,30 +184,36 @@ function Editor({ id, pub, overview, onClose }: { id: string; pub: PublicationDe
         <details><summary>Publication metadata</summary><div className="v2-stack dmm-meta"><MetaFields m={meta} set={(k, v) => { setMeta({ ...meta, [k]: v }); setDirty(true); }} /></div></details>
         <div className="row wrap">
           <h3 className="dmm-grow">Structure</h3>
+          <span className={`badge${unassigned ? ' warning' : ' success'}`} data-testid="pm-unassigned">{unassigned} unassigned</span>
           <button type="button" className="btn sm" data-testid="pm-add-chapter" onClick={() => { setEntries([...entries, { type: 'folder', title: 'New chapter', children: [] }]); setDirty(true); }}><Icon name="folderPlus" size={14} />Add chapter</button>
           <button type="button" className="btn sm" onClick={() => setAdding([])}><Icon name="plus" size={14} />Add modules</button>
         </div>
         {entries.length ? render(entries, []) : <p className="faint">Empty. Add a chapter or data modules.</p>}
         {error ? <Callout tone="danger">{error}</Callout> : null}
       </div>
-      {adding ? <AddModules overview={overview} onClose={() => setAdding(null)} onAdd={add} /> : null}
+      {adding ? <AddModules overview={overview} inPublication={filesIn(entries)} onClose={() => setAdding(null)} onAdd={add} /> : null}
       {leaving ? <ConfirmModal title="Close without saving?" danger confirmLabel="Close" body={<p>Your changes to this publication are lost.</p>} onClose={() => setLeaving(false)} onConfirm={onClose} /> : null}
     </Modal>
   );
 }
 
-function AddModules({ overview, onClose, onAdd }: { overview: Overview; onClose: () => void; onAdd: (dms: ManagedDm[]) => void }) {
-  const [label, setLabel] = useState(''); const [picked, setPicked] = useState<Set<string>>(new Set());
-  const shown = overview.dms.filter((d) => !label || d.labels.includes(label));
+function AddModules({ overview, inPublication, onClose, onAdd }: { overview: Overview; inPublication: ReadonlySet<string>; onClose: () => void; onAdd: (dms: ManagedDm[]) => void }) {
+  const [label, setLabel] = useState(''); const [find, setFind] = useState(''); const [picked, setPicked] = useState<Set<string>>(new Set());
+  const q = find.trim().toLowerCase();
+  const shown = overview.dms.filter((d) => (!label || d.labels.includes(label)) && (!q || `${d.dmc} ${d.techName} ${d.infoName}`.toLowerCase().includes(q)));
+  // unassigned first; a module already in this publication can still be placed a second time, but "Select all" leaves it out
+  const ordered = [...shown].sort((a, b) => Number(inPublication.has(a.file)) - Number(inPublication.has(b.file)));
   return (
-    <Modal title="Add data modules" onClose={onClose} width={620} buttons={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" data-testid="pm-add-confirm" disabled={!picked.size} onClick={() => onAdd(overview.dms.filter((d) => picked.has(d.file)))}>Add {picked.size || ''}</button></>}>
+    <Modal title="Add data modules" onClose={onClose} width={680} buttons={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" data-testid="pm-add-confirm" disabled={!picked.size} onClick={() => onAdd(overview.dms.filter((d) => picked.has(d.file)))}>Add {picked.size || ''}</button></>}>
       <div className="v2-stack">
         <div className="row wrap">
-          <select className="select dmm-auto" aria-label="Filter by label" value={label} onChange={(e) => setLabel(e.target.value)}><option value="">All data modules</option>{overview.labels.map((l) => <option key={l.id} value={l.id}>Labelled {l.name}</option>)}</select>
-          <button type="button" className="btn sm" data-testid="pm-pick-all" onClick={() => setPicked(new Set(shown.map((d) => d.file)))}>Select all shown</button>
+          <input className="input search dmm-find" type="search" placeholder="Search code or title" aria-label="Search data modules" value={find} onChange={(e) => setFind(e.target.value)} />
+          <select className="select dmm-auto" aria-label="Filter by label" value={label} onChange={(e) => setLabel(e.target.value)}><option value="">All labels</option>{overview.labels.map((l) => <option key={l.id} value={l.id}>Labelled {l.name}</option>)}</select>
+          <button type="button" className="btn sm" data-testid="pm-pick-all" onClick={() => setPicked(new Set(shown.filter((d) => !inPublication.has(d.file)).map((d) => d.file)))}>Select all unassigned shown</button>
         </div>
         <div className="dmm-rows">
-          {shown.map((d) => <label key={d.file} className="check"><input type="checkbox" checked={picked.has(d.file)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(d.file)) n.delete(d.file); else n.add(d.file); return n; })} /><span className="dmm-dm"><span>{d.techName} – {d.infoName}</span><span className="mono faint">{d.dmc}</span></span></label>)}
+          {ordered.length ? null : <p className="faint">No data module matches.</p>}
+          {ordered.map((d) => <label key={d.file} className="check"><input type="checkbox" checked={picked.has(d.file)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(d.file)) n.delete(d.file); else n.add(d.file); return n; })} /><span className="dmm-dm dmm-grow"><span>{d.techName} – {d.infoName}</span><span className="mono faint">{d.dmc}</span></span><LabelTags ids={d.labels} labels={overview.labels} />{inPublication.has(d.file) ? <span className="badge success">In this publication</span> : <span className="badge warning">Unassigned</span>}</label>)}
         </div>
       </div>
     </Modal>

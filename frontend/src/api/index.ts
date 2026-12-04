@@ -30,7 +30,7 @@ export interface PackageDetection { token: string; name: string; format: 's1000d
   archive?: { format: 's1000d' | 'jss' | 'jsg'; domain: string | null; manualType: string | null; name: string } }
 export interface ProjectCard {
   id: string; name: string; type: string; pipeline: 's1000dtofo' | 's1000dtojss'; templateRef: string; folder: string; status: string;
-  format: 's1000d' | 'jss' | 'jsg'; domain: string | null; manualType: string | null; authoring: 'jss-xml' | null; jssDocType: string | null; autoAddToPublication: boolean; sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean;
+  format: 's1000d' | 'jss' | 'jsg'; domain: string | null; manualType: string | null; authoring: 'jss-xml' | null; jssDocType: string | null; sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean;
   role: ProjectRole; accessVia: 'project' | 'folder' | 'admin' | 'group' | 'auditor'; dmCount: number; hasPdf: boolean;
   /** WP-13 (FE-019): what the signed-in person may do here, computed by the server from its route guards (lib/roles.ts may()). */
   can?: Partial<Record<string, boolean>>;
@@ -150,7 +150,7 @@ export const workspaceApi = {
   createJssSample: (folder?: string, domain: 'land' | 'naval' = 'land') => post<{ project: ProjectCard }>('/api/projects/sample-jss', { folder, domain }).then((r) => r.project),
   createJsgSample: (folder?: string, kind: 'uhb' | 'ispl' = 'uhb') => post<{ project: ProjectCard }>('/api/projects/sample-jsg', { folder, kind }).then((r) => r.project),
   copyProject: (id: string, b: { name?: string; folder?: string }) => post<{ project: ProjectCard }>(`/api/projects/${id}/copy`, b).then((r) => r.project),
-  updateProject: (id: string, b: { name?: string; folder?: string; pipeline?: string; templateRef?: string; autoAddToPublication?: boolean; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean }) => patch<{ project: ProjectCard }>(`/api/projects/${id}`, b).then((r) => r.project),
+  updateProject: (id: string, b: { name?: string; folder?: string; pipeline?: string; templateRef?: string; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean }) => patch<{ project: ProjectCard }>(`/api/projects/${id}`, b).then((r) => r.project),
   deleteProject: (id: string, confirmName: string) => del(`/api/projects/${id}?confirm=${encodeURIComponent(confirmName)}`),
   open: (id: string) => post(`/api/projects/${id}/open`),
   summary: (id: string) => get<Summary>(`/api/projects/${id}/summary`),
@@ -180,7 +180,8 @@ export const contentApi = {
   dms: (id: string) => get<{ dms: DmSummary[] }>(`${P(id)}/dms`).then((r) => r.dms),
   readDm: (id: string, file: string) => get<{ file: string; xml: string; hash: string; modified: string }>(`${P(id)}/dms/${encodeURIComponent(file)}`),
   saveDm: (id: string, file: string, xml: string, baseHash?: string) => put<{ file: string; hash: string; modified: string; changed: boolean }>(`${P(id)}/dms/${encodeURIComponent(file)}`, { xml, baseHash }),
-  createDm: (id: string, file: string, xml: string) => post<{ file: string; hash: string; modified: string }>(`${P(id)}/dms`, { file, xml }),
+  /** `snsSet`: the SNS structure the module was numbered from. `unassigned`: it now waits on the Publication page to be placed in a chapter. */
+  createDm: (id: string, file: string, xml: string, snsSet?: string) => post<{ file: string; hash: string; modified: string; unassigned?: boolean }>(`${P(id)}/dms`, { file, xml, ...(snsSet ? { snsSet } : {}) }),
   deleteDm: (id: string, file: string) => del(`${P(id)}/dms/${encodeURIComponent(file)}`),
   lockDm: (id: string, file: string, lock: boolean) => post(`${P(id)}/dms/${encodeURIComponent(file)}/${lock ? 'lock' : 'unlock'}`),
   history: (id: string, file: string) => get<{ revisions: Array<{ id: number; reason: string; at: string; by: string | null; size: number }> }>(`${P(id)}/dms/${encodeURIComponent(file)}/history`).then((r) => r.revisions),

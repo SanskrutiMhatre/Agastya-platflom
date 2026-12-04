@@ -358,3 +358,21 @@ given height (5mm by default). A symbol that is alone in its cell or paragraph, 
 S1000D-through-JSS mapping turns its symbols into `<graphic>` before this stage. No existing document can hold the new element, so existing output does not change.
 
 **Regression tests.** `backend/test/inline-symbol.test.js`, `frontend/e2e/inline-symbol.spec.ts`.
+
+## Exception: "S1000D symbols fitted to their table cell" (2026-12-04, owner's request)
+
+**Reason.** The owner asked that symbols in S1000D tables stay correctly positioned. A symbol taller or wider than its column was printed across the cell
+borders by both S1000D engines.
+
+**Affected files (three).** `pipeline/s1000dtofo/figures.xsl`: one added branch of the `symbol` template, for a symbol with a `@reproductionHeight` and no
+`@reproductionWidth`, inside an `entry`, that is alone in its paragraph or taller than 10mm: the graphic takes the cell's width and is scaled down to it.
+`pipeline/s1000dtojss/content.xsl`: a symbol with a height inside an `entry` is marked `fit-cell="yes"` on the `<graphic>` it becomes.
+`pipeline/jsstofo/figures.xsl`: one added branch for `@fit-cell`.
+
+**Isolation.** Only S1000D symbols inside table entries match; `fit-cell` is written by the S1000D mapping alone. A symbol that fits its cell prints at the
+same size as before.
+
+**Regression tests.** `backend/test/inline-symbol.test.js`.
+
+**To undo.** Remove the two added `xsl:when` branches and the `fit-cell` condition.
+

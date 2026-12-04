@@ -183,8 +183,10 @@ test('the ICN of a symbol is generated or written by the author, in the dialog a
   const other = 'ICN-MYMODEL-A-000000-A-00001-09998-A-001-01';
   await page.getByTestId('icn-file').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG });
   await page.getByTestId('icn-own').fill(own);
-  await page.getByTestId('icn-create').click();
-  await expect(page.getByTestId('icn-dialog')).toContainText('already used');
+  await expect(page.getByTestId('icn-verdict')).toContainText('already used');
+  await expect(page.getByTestId('icn-create')).toBeDisabled();
+  await page.getByTestId('icn-own').fill('ICN-NOT-VALID');
+  await expect(page.getByTestId('icn-verdict')).toContainText('Not a valid S1000D ICN');
   await page.getByTestId('icn-own').fill(other);
   await page.getByTestId('icn-create').click();
   await expect(page.getByTestId('icn-dialog')).toHaveCount(0);

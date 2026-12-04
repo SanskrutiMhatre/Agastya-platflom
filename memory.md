@@ -74,6 +74,10 @@ JSG PDFs: contents and lists of figures and tables are clickable links (2026-12-
 New JSG documents start with the sample books' ancillary wording; S1000D has an Ancillary pages page (front pages, contents columns, page numbering,
 ICN, DME = enterprise code before the DMC in the footer) and "Add a publication (PMC)" (2026-11-30; see the implementation log).
 
+**Owner requests 2026-12-04 (S1000D):** new data modules are never auto-placed (they wait under Unassigned); "DM Manager" is now **SNS Management**
+(`/projects/:id/sns`); ICN creation (model based and CAGE based) sits in the Graphics upload section; module type and information code determine each
+other; symbols work in every table cell and are resizable. Details and limits: the log's last section.
+
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by
 Phase 3 (027 default accounts, 028 PDF annotations, 029 GitLab, 030 collaboration documents). Next free: 031. The server

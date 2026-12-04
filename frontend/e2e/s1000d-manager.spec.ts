@@ -41,8 +41,11 @@ test('a new S1000D project chooses language and country from lists', async () =>
   expect(await page.getByTestId('wiz-country').locator('option').count()).toBeGreaterThan(200);
 });
 
-test('labels, SNS structures and an ICN in the Data Module Manager', async () => {
-  await page.goto(`/projects/${pid}/data-modules`);
+test('SNS Management: labels, structures, the hierarchy and an ICN built from it', async () => {
+  await page.goto(`/projects/${pid}/data-modules`);                      // the old address leads to SNS Management
+  await expect(page).toHaveURL(/\/sns$/);
+  await expect(page.getByRole('link', { name: 'SNS Management' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'DM Manager' })).toHaveCount(0);
   await expect(page.getByTestId('dmm-row')).toHaveCount(3);
   await page.getByTestId('dmm-labels').click();
   await page.getByTestId('label-name').fill('Maintenance Manual');
@@ -53,25 +56,53 @@ test('labels, SNS structures and an ICN in the Data Module Manager', async () =>
   await page.getByTestId('dmm-add-label').selectOption({ label: 'Maintenance Manual' });
   await expect(page.getByTestId('dmm-tag')).toHaveCount(3);
 
+  // one module's own labels, from its details
+  await page.getByTestId('dmm-details').first().click();
+  await page.getByTestId('dm-new-label').fill('Operator Manual');
+  await page.getByTestId('dm-new-label-add').click();
+  await expect(page.getByTestId('dm-label-chip').filter({ hasText: 'Operator Manual' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog().getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('dmm-filter-label').selectOption({ label: 'Operator Manual (1)' });
+  await expect(page.getByTestId('dmm-row')).toHaveCount(1);
+  await page.getByTestId('dmm-filter-label').selectOption('');
+
   await page.getByTestId('dmm-sns').click();
   await page.getByTestId('sns-set-name').fill('Engine variant');
   await page.getByTestId('sns-set-csv').fill('system,subsystem,assembly,title\n72,,,Engine\n72,10,,Block');
   await page.getByTestId('sns-set-create').click();
+  await expect(page.getByTestId('sns-structure').filter({ hasText: 'Engine variant' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('sns-set-edit').click();
   await page.getByTestId('sns-set-add').click();
   await dialog().getByLabel('Path 3').fill('72/20');
   await dialog().getByLabel('Title 3').fill('Head');
   await page.getByTestId('sns-set-save').click();
-  await expect(dialog()).toContainText('3 entries');
-  await dialog().getByRole('button', { name: 'Close' }).last().click();
-  await page.getByTestId('dmm-structure').selectOption({ label: 'Engine variant' });
-  await expect(page.getByRole('region', { name: 'Hierarchy' })).toContainText('Head');
+  const tree = page.getByRole('region', { name: 'Hierarchy' });
+  await expect(tree).toContainText('Head');
+  await tree.getByTestId('sns-entry').filter({ hasText: 'Head' }).hover();
+  await tree.getByRole('button', { name: 'Add below 72/20' }).click();
+  await page.getByTestId('sns-code').fill('01');
+  await page.getByTestId('sns-title').fill('Valve cover');
+  await page.getByTestId('sns-save').click();
+  await expect(tree).toContainText('Valve cover');
 
-  await page.getByTestId('dmm-icn').click();
+  await page.getByTestId('sns-import').click();
+  await page.getByTestId('sns-import-name').fill('Imported');
+  await page.getByTestId('sns-import-text').fill('system,subsystem,assembly,title\n80,,,Starting');
+  await page.getByTestId('sns-import-check').click();
+  await expect(page.getByTestId('sns-import-result')).toContainText('1 entries');
+  await page.getByTestId('sns-import-go').click();
+  await expect(page.getByTestId('sns-structure')).toHaveCount(3);
+
+  await page.goto(`/projects/${pid}/graphics`);
+  await page.getByTestId('graphics-icn').click();
   await page.getByTestId('icn-structure').selectOption({ label: 'Engine variant' });
   await page.getByTestId('icn-subsystem').selectOption('20');
   await page.getByTestId('icn-originator').fill('00001');
   await expect(page.getByTestId('icn-preview')).toHaveText(/^ICN-S1KSTUDIO-A-722000-A-00001-\d{5}-A-001-01$/);
+  await page.getByTestId('icn-method').selectOption('cage');
+  await expect(page.getByTestId('icn-preview')).toHaveText(/^ICN-00001-\d{5}-001-01$/);
+  await page.getByTestId('icn-method').selectOption('mic');
+  await expect(page.getByTestId('icn-preview')).toHaveText(/^ICN-S1KSTUDIO-A-722000-/);
   await page.getByTestId('icn-file').setInputFiles({ name: 'a.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>') });
   await page.getByTestId('icn-create').click();
   await expect(page.getByTestId('icn-dialog')).toHaveCount(0);
@@ -111,14 +142,33 @@ test('the procedural template is saved and a new module starts with it, its info
   await d.getByLabel('Type', { exact: true }).selectOption('proced');
   const infoName = d.getByLabel('Information name');
   const info = d.getByLabel('Info code');
+  await info.selectOption('720');
+  await expect(infoName).toHaveValue(/install/i);
+  // an information code of another type chooses that type; a shared one keeps the chosen type
+  await d.getByTestId('newdm-all-info').check();
   await info.selectOption('040');
+  await expect(d.getByLabel('Type', { exact: true })).toHaveValue('descript');
   await expect(infoName).toHaveValue(/description/i);
+  await info.selectOption('131');
+  await expect(d.getByLabel('Type', { exact: true })).toHaveValue('');
+  await expect(d).toContainText('Choose the module type');
+  await d.getByRole('button', { name: 'Create' }).click();
+  await expect(d).toBeVisible();                                           // nothing is created until the author chooses
+  await d.getByLabel('Type', { exact: true }).selectOption('crew');
+  await expect(info).toHaveValue('131');
+  await d.getByLabel('Type', { exact: true }).selectOption('proced');
   await info.selectOption('520');
   await expect(infoName).toHaveValue(/remove/i);
   await d.getByLabel('Assy', { exact: true }).fill('77');
   await d.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('studio-host')).toContainText('Main power isolated');
   await expect(page.getByTestId('studio-host')).toContainText('Open the access panel.');
+  // saved, it waits under Unassigned DMCs until it is placed in a chapter
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('dm-list').getByText('New, not saved to the project yet')).toHaveCount(0);
+  await page.goto(`/projects/${pid}/publication`);
+  await expect(page.getByTestId('pool-item')).toHaveCount(1);
+  await expect(page.getByTestId('pub-module')).toHaveCount(3);
 });
 
 test('a graphic follows its reproduction scale and can be deleted', async () => {

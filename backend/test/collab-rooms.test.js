@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { boot } = require('./helpers');
+const { boot, placeAll } = require('./helpers');
 const { CollabClient, textOf, findEl, firstText, until, Y } = require('./helpers-collab');
 
 const PW = 'Correct-Horse-9!';
@@ -279,6 +279,7 @@ test('a comment made in a live document keeps a Yjs anchor; the comment panels a
 test('submitting the manual for release locks its documents live; withdrawing the request frees them', async () => {
   const rp = (await alice.post('/api/projects', { name: 'Live release', pipeline: 's1000dtofo' })).json.project.id;
   assert.equal((await alice.post(`/api/projects/${rp}/dms`, { file: DM, xml: h.sample(DM) })).status, 201);
+  await placeAll(alice, rp);                                          // a release locks what the publication contains
   const a = await client(alice);
   const name = `${rp}/dm/${DM}`;
   const ja = await a.join(name);

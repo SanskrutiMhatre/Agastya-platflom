@@ -114,10 +114,17 @@ test('New data module wizard follows the project: fixed MIC and issue, SNS picke
   await dlg.getByLabel('System', { exact: true }).selectOption('77');
   await expect(dlg.getByLabel('Subsystem')).toHaveValue('10');
   await expect(dlg.locator('.dmc-preview')).toContainText('WIZ01-A-77-10');
-  // only the enabled information codes, the type's own code suggested first
+  // only the enabled information codes of the chosen module type
   const info = dlg.getByLabel('Info code');
-  await expect(info.locator('option')).toHaveCount(2);                                      // descript's 040 and proced's 520 are the only enabled codes
+  await expect(info.locator('option')).toHaveCount(1);                                      // 040 is descript's; 520 (procedural) is not offered for it
   await expect(info).toHaveValue('040');
+  await dlg.getByTestId('newdm-all-info').check();
+  await expect(info.locator('option')).toHaveCount(2);                                      // descript's 040 and proced's 520 are the only enabled codes
+  // choosing a code of another type chooses that type, and back
+  await info.selectOption('520');
+  await expect(dlg.getByLabel('Type', { exact: true })).toHaveValue('proced');
+  await info.selectOption('040');
+  await expect(dlg.getByLabel('Type', { exact: true })).toHaveValue('descript');
   // the data module's applicability is a plain field (the applicability tables and their picker were removed from the platform)
   await expect(dlg.getByLabel('Applicability')).toHaveValue('All');
   await dlg.getByRole('button', { name: 'Create' }).click();

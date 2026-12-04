@@ -134,6 +134,15 @@
         <xsl:variable name="ih" select="number(@intrinsic-h)"/>
 
         <xsl:choose>
+            <!-- An S1000D symbol in a table cell (s1000dtojss marks it): its height, scaled down when the cell is narrower than the picture. -->
+            <xsl:when test="@fit-cell = 'yes'">
+                <fo:block>
+                    <fo:external-graphic src="url('{@src}')" width="100%"
+                                         content-height="{@height}"
+                                         content-width="scale-down-to-fit"
+                                         scaling="uniform"/>
+                </fo:block>
+            </xsl:when>
             <!--
               Exact fit. When the image's pixel dimensions are known (the server
               stamps intrinsic-w/-h), the viewport is set to the image's real

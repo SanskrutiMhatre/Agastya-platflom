@@ -56,8 +56,6 @@ export interface ProjectCard {
   format: string; domain: string | null; manualType: string | null;
   /** 'jss-xml' when the project's source is a JSS document written in the JSS editor (services/jss); null otherwise. */
   authoring: 'jss-xml' | null; jssDocType: string | null;
-  /** New data modules join the publication automatically (default true). */
-  autoAddToPublication: boolean;
   /** Page furniture of S1000D publications: rotated side text in the left margin, and the default header logo. On by default. */
   sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean; publisherLogo: boolean;
   folder: string; status: string; role: string; accessVia: 'project' | 'folder' | 'admin' | 'group' | 'auditor';
@@ -87,7 +85,6 @@ export function projectCard(row: any, role: string, via: ProjectCard['accessVia'
     type: pj.type || row.type || 'S1000D',
     pipeline: pj.pipeline || 's1000dtojss',
     templateRef: pj.templateRef || row.template || 'default',
-    autoAddToPublication: pj.autoAddToPublication !== false,
     sideText: { enabled: pj.sideText?.enabled !== false, publisher: pj.sideText?.publisher ?? '', draftNote: pj.sideText?.draftNote !== false },
     headerLogo: pj.headerLogo !== false,
     publisherLogo: pj.publisherLogo !== false,
@@ -283,7 +280,7 @@ export async function createProject(user: User, input: CreateProjectInput): Prom
   return projectCard(store.getProjectRow(id), 'owner', user.role === 'admin' ? 'admin' : 'project');
 }
 
-export async function updateProject(user: User, id: string, patch: { name?: string; folder?: string; pipeline?: string; templateRef?: string; autoAddToPublication?: boolean; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean; publisherLogo?: boolean }): Promise<ProjectCard> {
+export async function updateProject(user: User, id: string, patch: { name?: string; folder?: string; pipeline?: string; templateRef?: string; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean; publisherLogo?: boolean }): Promise<ProjectCard> {
   const row = store.getProjectRow(id);
   if (!row) throw notFound();
   assertNotCir(id, 'change');
@@ -300,7 +297,6 @@ export async function updateProject(user: User, id: string, patch: { name?: stri
   if (patch.sideText && typeof patch.sideText === 'object') updateProjectJson(id, (pj) => { const s = patch.sideText!; pj.sideText = { ...(pj.sideText ?? {}), ...(s.enabled !== undefined ? { enabled: s.enabled === true } : {}), ...(s.draftNote !== undefined ? { draftNote: s.draftNote === true } : {}), ...(s.publisher !== undefined ? { publisher: String(s.publisher).slice(0, 120) } : {}) }; });
   if (patch.headerLogo !== undefined) updateProjectJson(id, (pj) => { pj.headerLogo = patch.headerLogo === true; });
   if (patch.publisherLogo !== undefined) updateProjectJson(id, (pj) => { pj.publisherLogo = patch.publisherLogo === true; });
-  if (patch.autoAddToPublication !== undefined) updateProjectJson(id, (pj) => { pj.autoAddToPublication = patch.autoAddToPublication === true; });
   if (patch.pipeline !== undefined) {
     updateProjectJson(id, (pj) => { pj.pipeline = patch.pipeline === 's1000dtofo' ? 's1000dtofo' : 's1000dtojss'; });
   }

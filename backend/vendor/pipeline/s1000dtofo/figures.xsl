@@ -429,6 +429,16 @@
                     <xsl:attribute name="content-height"><xsl:value-of select="$force-height"/></xsl:attribute>
                     <xsl:attribute name="content-width">scale-down-to-fit</xsl:attribute>
                 </xsl:when>
+                <!-- Table cell: a symbol alone in its cell, or taller than 10mm, is kept within the width of the cell -->
+                <xsl:when test="@reproductionHeight and not(@reproductionWidth) and ancestor::entry
+                                and ((count(../*) = 1 and normalize-space(..) = '')
+                                  or (contains(@reproductionHeight, 'mm') and number(substring-before(@reproductionHeight, 'mm')) &gt; 10))">
+                    <xsl:attribute name="width">100%</xsl:attribute>
+                    <xsl:attribute name="content-height">
+                        <xsl:value-of select="@reproductionHeight"/>
+                    </xsl:attribute>
+                    <xsl:attribute name="content-width">scale-down-to-fit</xsl:attribute>
+                </xsl:when>
                 <!-- Explicit height overrides everything -->
                 <xsl:when test="@reproductionHeight">
                     <xsl:attribute name="content-height">

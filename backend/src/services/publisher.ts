@@ -19,7 +19,8 @@ import { config, vendor } from '../config';
 import { projectDirFor, workspaceDir } from '../context';
 import { broadcast } from './broadcast';
 import { HttpError, bad } from './http';
-import { readProjectJson, csdbRel, mediaRel, pmRel } from './projects';
+import { readProjectJson, csdbRel, mediaRel, pmRel, isS1000dProject } from './projects';
+import { publicationIsEmpty } from './pm';
 import { printableBoxMm, releaseStateOf } from './release';
 
 const engineBuild = vendor('engine/build');
@@ -401,7 +402,15 @@ export function buildPublication(projectId: string, opts: { compression?: number
     catch (e) { broadcast(projectId, { type: 'progress', message: (e as Error).message, error: true, done: true }); throw e; }
     for (const w of gate.warnings) log(`Note: ${w}`);              // what the gate let through: a recorded waiver, a BREX rule this engine cannot run
     if (gate.ruleBreaks.length) log(`Building anyway: ${gate.ruleBreaks.length} business rule break${gate.ruleBreaks.length === 1 ? '' : 's'} not fixed.`);
-    const built = await renderFull(projectId, gate, log, opts);
+    let built: BuildResult;
+    try { built = await renderFull(projectId, gate, log, opts); }
+    catch (e) {
+      // New modules wait under "Unassigned DMCs": when a publication nothing has been placed in cannot be laid out, say that, not the PDF engine's words.
+      if (!isS1000dProject(projectId) || !publicationIsEmpty(projectId)) throw e;
+      const why = new HttpError(422, 'The publication has no data modules yet. On the Publication page, drag data modules from “Unassigned DMCs” into a chapter, then build.', 'EMPTY_PM');
+      broadcast(projectId, { type: 'progress', message: why.message, error: true, done: true });
+      throw why;
+    }
     // phase 7: what the next build compares with (the key was taken BEFORE this build, so a change made while it ran is a change next time)
     if (key) {
       const st = lastBuildState(projectId);

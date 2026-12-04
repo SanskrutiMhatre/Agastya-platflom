@@ -3044,3 +3044,39 @@ Read as: in S1000D, JSS and JSG, an author can put a symbol (a character, or a p
   line of its own and is fitted to the width (JSS vendor exception text extended; JSG stylesheet). In a narrow column the row still reserves the chosen height.
 * **ICN:** the Studio's picture chooser and the **Create ICN** dialog offer "Generate the ICN automatically" or "Write the ICN myself"; a written one must start
   with `ICN-`, and Create ICN refuses a number already used.
+
+## Owner request: S1000D publication, SNS Management, ICN, labels, type/code dependency, table symbols (2026-12-04)
+
+1. **Unassigned.** A new data module (new, or copied from the common repository) is never written into the publication module; it waits under
+   "Unassigned DMCs". The automatic placement, its project setting `autoAddToPublication` and the append fast path built for it were removed
+   (parity row `auto-add`). Existing assignments are untouched. Unassigned pane: label filter, "add the shown ones to the chapter". The picker of the
+   other publications marks "Unassigned" / "In this publication".
+2. **SNS Management** (`/projects/:id/sns`; the old `/data-modules` address redirects) replaces the DM Manager: structures (new: empty, CSV, copy,
+   S1000D maintained preset; import CSV/JSON with a check before writing; export), hierarchy with add / edit / delete per entry (project SNS and
+   additional structures), data modules with association, labels, publications and a details dialog. Removing an entry that data modules of an
+   additional structure use is refused (409 IN_USE). A new module is associated with the structure it was numbered from.
+3. **ICN** (Graphics > upload section): model identification code based and CAGE code based (the two forms of BREX-S1-00142 in 4.2, 5.0, 6, 7), parts
+   chosen down the SNS or taken from a data module, shown before saving; a written ICN is checked against that pattern; one ICN names one picture
+   (409 DUPLICATE on the ICN route, also from the Studio's chooser; the plain upload refuses the same ICN as another file type, and still replaces
+   artwork uploaded under the same file name).
+4. **Labels:** details dialog per module (SNS Management and the editor's list), label filter in the editor's list, in SNS Management and over the
+   unassigned pane. Labels never change a module's XML.
+5. **Module type and information code** (`studio/core/dmTypeCodes.ts`): a type lists its own codes (a checkbox shows the others); a code chooses its type;
+   a code of several types keeps the chosen one, else the author chooses; SCO content and wiring data start with no code. The pairing comes from the
+   type defaults, the 4.2 specification evidence and the s1kd-newdm map (advice, not S1000D text), so the server still refuses nothing on it.
+6. **Symbols in tables.** Cause of "cannot insert": in an `<entry/>` with no paragraph "Picture symbol" was disabled, and "Special character" wrote loose
+   text into the entry. Both now go into a paragraph of the cell. In a cell, Figure, paste and drop of a picture mean a symbol. A symbol has a drag corner
+   and a size bar. A symbol larger than its cell is fitted to it in both PDF engines (recorded vendor exception).
+
+* No database change. One new read route: `GET /api/projects/:id/icn/check`. API level raised to 3 (restart the server after updating).
+* Tests: `backend/test/dm-manager.test.js`, `inline-symbol.test.js`, `project-formats.test.js`, `frontend/src/studio/__tests__/dmTypeCodes.test.ts`,
+  e2e `s1000d-manager`, `inline-symbol`, `s1000d-config`, `zz-dmtypes`, `word-and-icn`.
+* Not done: the browser-made PDF of the Studio was not re-checked for cell fitting; the SOP document and its screenshots still show the DM Manager.
+* A build of a publication nothing has been placed in, which used to fail with the PDF engine's own words, now answers 422 EMPTY_PM and says to place
+  modules (a publication that still builds, e.g. front matter only, is not refused).
+* Verification on Linux, 2026-12-04, system Chromium (not Edge): PR gate 135/143; the 8 failing files are fo-guard (path form), project-delete-after-build,
+  wp13-version, wp32-event-loop, jss-cover-isolation, wp33-fo-equivalence and phase7-perf (watcher), which fail the same way at cf9c200, and
+  wp07-jsg-deep-path, which passes when run alone; plus the final-file-busy skip budget. Browser suite: the failures left are collab-jss "undo is per
+  person" and "a structural edit merges" and wp05 FE-005 (intermittent), all three also failing at cf9c200; two collab-jss tests behind them did not
+  run. zz-verify-wizard (84 type x issue) passes. The visual suite and Windows were not run.
+

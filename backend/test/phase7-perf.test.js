@@ -17,7 +17,7 @@ const path = require('path');
 
 process.env.AGASTYA_JOBS = 'inline';                 // the caches under test live in this process
 process.env.AGASTYA_CSDB_LIST_TTL_MS = '150';        // the in-place edit check runs after this
-const { boot } = require('./helpers');
+const { boot, placeAll } = require('./helpers');
 
 const PW = 'Correct-Horse-9!';
 const DM_DESC = 'DMC-S1KSTUDIO-A-29-10-00-00A-040A-D_001-00_EN-US.XML';
@@ -152,6 +152,7 @@ test('schema verdicts: kept verdicts equal verdicts computed with the cache empt
 
 test('build cache: an unchanged rebuild is the same PDF file; a change of content or settings builds again', { timeout: 300000 }, async () => {
   const pdf = path.join(dir, 'jss-output.pdf');
+  await placeAll(author, pid);
   const first = await author.post(`/api/projects/${pid}/publish`, {});
   assert.equal(first.status, 200, JSON.stringify(first.json).slice(0, 600));
   assert.equal(first.json.upToDate, false);

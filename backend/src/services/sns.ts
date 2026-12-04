@@ -318,8 +318,16 @@ function mergeNodes(projectId: string, nodes: Array<{ path: string; title: strin
 
 /** Copy a preset's nodes into the project. Ambiguous systems, "available for projects" ranges, untitled rows and categories are skipped, and reported. */
 export function applyPreset(projectId: string, presetId: string, opts: { systems?: string[]; dryRun?: boolean } = {}): ImportReport {
+  const { take, skipped } = presetEntries(presetId, opts.systems);
+  const rep = mergeNodes(projectId, take, presetId, !!opts.dryRun);
+  rep.skipped.push(...skipped.filter((s) => !s.path.includes('/') || !skipped.some((o) => o.path !== s.path && s.path.startsWith(o.path + '/'))));
+  return rep;
+}
+
+/** The entries of a preset that can be copied into a structure, and the ones that cannot, each with its reason. */
+export function presetEntries(presetId: string, systems?: string[]): { take: Array<{ path: string; title: string }>; skipped: ImportReport['skipped'] } {
   const { nodes } = getPreset(presetId);
-  const want = opts.systems?.length ? new Set(opts.systems.map((s) => String(s).toUpperCase())) : null;
+  const want = systems?.length ? new Set(systems.map((s) => String(s).toUpperCase())) : null;
   const skipped: ImportReport['skipped'] = [];
   const take: Array<{ path: string; title: string }> = [];
   for (const n of nodes) {
@@ -333,9 +341,7 @@ export function applyPreset(projectId: string, presetId: string, opts: { systems
     if (n.level > 2) continue;
     take.push({ path: n.path, title: n.title });
   }
-  const rep = mergeNodes(projectId, take, presetId, !!opts.dryRun);
-  rep.skipped.push(...skipped.filter((s) => !s.path.includes('/') || !skipped.some((o) => o.path !== s.path && s.path.startsWith(o.path + '/'))));
-  return rep;
+  return { take, skipped };
 }
 
 export function exportProject(projectId: string, format: 'json' | 'csv'): { body: string; type: string; name: string } {

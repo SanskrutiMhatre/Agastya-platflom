@@ -590,7 +590,7 @@ export class DocumentEditor {
   pasteFrom(dt: DataTransfer, plainOnly = false) {
     const files = Array.from(dt.files ?? []);
     if (files.length && files.every((f) => f.type.startsWith('image/'))) {
-      this.app.openFigureDialog(this, files[0]);
+      this.app.insertPicture(this, files[0]);
       return;
     }
     const src = readClipboard(dt);
@@ -812,11 +812,33 @@ export class DocumentEditor {
     return !!ops.closestName(this.currentElement(), name);
   }
 
+  /** The table entry the caret or the selection is in, or null. */
+  tableCell(): Element | null {
+    return T.entryOf(this.elementSelection ?? this.currentPos().node) ?? null;
+  }
+
+  /** The entry the caret or the selection is directly on: not inside a paragraph of it (an empty cell, or a click beside its text). */
+  private bareCell(): Element | null {
+    const el = this.elementSelection ?? ops.containerElement(this.currentPos());
+    return el.nodeName === 'entry' ? el : null;
+  }
+
+  /** The paragraph of a cell that content typed "into the cell" goes to: its last one, made when there is none (an entry holds no text of its own). */
+  private cellPara(cell: Element): Element {
+    const kids = elementChildren(cell);
+    const last = kids[kids.length - 1];
+    if (last?.nodeName === 'para') return last;
+    const para = createEl(this.doc.xml, 'para');
+    cell.appendChild(para);
+    return para;
+  }
+
   /** Can `name` be inserted somewhere around the caret? (for ribbon enablement) */
   canInsert(name: string): boolean {
     const g = this.grammar;
     if (!g) return true;
     if (!g.has(name)) return false;
+    if (name === 'symbol' && this.bareCell()) return true;             // the cell gets a paragraph for it (cellPara)
     const pos = this.currentPos();
     const container = ops.containerElement(pos);
     if (ops.allowsText(container, g) && ops.inlineAllowedAt(ops.normalizePos(pos), name, g)) return true;
@@ -1288,18 +1310,40 @@ export class DocumentEditor {
   /** A picture symbol in the line of text (also in a table entry): <symbol infoEntityIdent="ICN-…" reproductionHeight="5mm"/>, with its entity. */
   insertSymbol(o: { icn: string; fileName?: string; heightMm: number }) {
     const g = this.grammar;
+    const cell = this.bareCell();
     this.exec('Insert symbol', (s) => {
       const sym = createEl(this.doc.xml, 'symbol');
       sym.setAttribute('infoEntityIdent', o.icn);
       sym.setAttribute('reproductionHeight', `${o.heightMm}mm`);
-      const pos = this.elementSelection ? ops.after(this.elementSelection) : s.focus;
+      const pos = cell ? ops.endOf(this.cellPara(cell), g) : this.elementSelection ? ops.after(this.elementSelection) : s.focus;
       ops.insertElement(pos, sym, g);
       this.ensureEntity(o.icn, o.fileName);
       return ops.caret(ops.normalizePos(ops.after(sym)));
     });
   }
 
+  /** The height a symbol is reproduced at, in mm (the width follows the picture); the symbol stays selected. One undo step. */
+  resizeSymbol(symbol: Element, heightMm: number) {
+    const mm = Math.round(Math.min(100, Math.max(1, heightMm)) * 2) / 2;
+    this.exec('Resize symbol', () => {
+      removeAttr(symbol, 'reproductionWidth');
+      removeAttr(symbol, 'reproductionScale');
+      setAttr(symbol, 'reproductionHeight', `${mm}mm`);
+      return { anchor: ops.before(symbol), focus: ops.after(symbol), element: symbol };
+    });
+  }
+
+  /** Delete a symbol (its entity stays declared, as for every picture). */
+  removeSymbol(symbol: Element) {
+    this.exec('Delete symbol', () => ops.deleteElement(symbol, this.grammar));
+  }
+
   insertSpecialChar(ch: string) {
+    const cell = this.bareCell();
+    if (cell) {
+      this.exec('Insert character', () => ops.caret(ops.insertText(ops.endOf(this.cellPara(cell), this.grammar), ch, this.grammar)));
+      return;
+    }
     const sel = this.doc.selection ?? ops.caret(this.currentPos());
     this.insertTextAt(sel, ch);
   }

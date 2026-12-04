@@ -40,6 +40,9 @@ test.before(async () => {
   assert.equal(j.status, 201, JSON.stringify(j.json)); jss = j.json.project.id;
   const g = await owner.post('/api/projects', { name: 'Integrity JSG', format: 'jsg', domain: 'land', manualType: 'uhb' });
   assert.equal(g.status, 201, JSON.stringify(g.json)); jsg = g.json.project.id;
+  // a new module is not placed in the publication by itself: place it, so the publication has something to save
+  const pm = (await owner.get(`/api/projects/${pid}/pmc`)).json; const d = pm.pool[0];
+  if (d) assert.equal((await owner.put(`/api/projects/${pid}/pmc`, { meta: pm.meta, baseHash: pm.hash, entries: [...pm.entries, { type: 'dm', title: d.techName || d.dmc, dmCode: d.dmCodeAttrs, techName: d.techName, infoName: d.infoName }] })).status, 200);
   for (const p of [pid, jss, jsg]) assert.equal((await owner.post(`/api/projects/${p}/assign`, { username: 'bea', role: 'editor' })).status, 200);
 });
 test.after(async () => { await h.close(); });

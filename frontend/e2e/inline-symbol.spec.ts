@@ -8,6 +8,7 @@ const ICN = 'ICN-SYM-A-000000-A-00001-00001-A-001-01';
 let page: Page;
 let api: APIRequestContext;
 let errors: string[] = [];
+let sample = '';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -79,6 +80,7 @@ test('JSS: the same in a table of the JSS editor', async () => {
 
 test('S1000D: a picture symbol goes into a table entry, with its entity, and the publication builds', async () => {
   const pid = (await (await api.post('/api/projects/sample')).json()).project.id as string;
+  sample = pid;
   const up = await api.post(`/api/projects/${pid}/graphics`, { multipart: { kind: 'icn', files: { name: `${ICN}.png`, mimeType: 'image/png', buffer: PNG } } });
   expect(up.ok(), await up.text()).toBeTruthy();
   const dms = (await (await api.get(`/api/projects/${pid}/dm-manager`)).json()).dms as Array<{ file: string }>;
@@ -108,6 +110,43 @@ test('S1000D: a picture symbol goes into a table entry, with its entity, and the
   const saved = async () => (await (await api.get(`/api/projects/${pid}/dms/${encodeURIComponent(file)}`)).json()).xml as string;
   await expect.poll(saved, { timeout: 20_000 }).toMatch(new RegExp(`<symbol infoEntityIdent="${ICN}" reproductionHeight="5mm"\\s*/>`));
   expect(await saved()).toMatch(new RegExp(`<!ENTITY ${ICN} SYSTEM "${ICN}\\.png" NDATA png`));
+  // selected, it can be resized from its size bar; it stays where it is
+  await page.locator('.x-symbol-img').click();
+  const bar = page.locator('.x-symbol-chip.x-selected .x-symbol-bar');
+  await expect(bar).toBeVisible();
+  await bar.getByRole('button', { name: 'Height 10 mm' }).click();
+  await page.locator('.x-symbol-chip.x-selected').getByRole('button', { name: 'Larger by 1 mm' }).click();
+  const corner = (await page.locator('.x-symbol-chip.x-selected .x-symbol-handle').boundingBox())!;
+  await page.mouse.move(corner.x + 5, corner.y + 5); await page.mouse.down(); await page.mouse.move(corner.x + 25, corner.y + 25, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.press('Control+s');
+  await expect.poll(saved, { timeout: 20_000 }).toMatch(/reproductionHeight="(1[5-9]|2\d)(\.5)?mm"/);
   const built = await api.post(`/api/projects/${pid}/publish`, { data: {} });
   expect(built.status(), await built.text()).toBe(200);
+});
+
+test('S1000D: an empty table cell takes a picture symbol and a character, and Figure there means a symbol', async () => {
+  const pid = sample;
+  const dms = (await (await api.get(`/api/projects/${pid}/dm-manager`)).json()).dms as Array<{ file: string }>;
+  const file = dms.find((d) => d.file.includes('040A'))!.file;
+  const read = async () => (await (await api.get(`/api/projects/${pid}/dms/${encodeURIComponent(file)}`)).json()) as { xml: string; hash: string };
+  const data = await read();
+  const table = '<table><tgroup cols="2"><tbody><row><entry/><entry><para>Beside</para></entry></row></tbody></tgroup></table>';
+  const at = data.xml.lastIndexOf('</levelledPara>');
+  const put = await api.put(`/api/projects/${pid}/dms/${encodeURIComponent(file)}`, { data: { xml: data.xml.slice(0, at) + table + data.xml.slice(at), baseHash: data.hash } });
+  expect(put.ok(), await put.text()).toBeTruthy();
+  await page.goto(`/projects/${pid}/editor?file=${encodeURIComponent(file)}`);
+  const cell = page.getByTestId('studio-host').locator('table').last().locator('td').first();
+  await expect(page.getByTestId('studio-host').getByText('Beside')).toBeVisible();
+  await page.waitForLoadState('networkidle');                          // the live document has settled: the page is not redrawn under the click
+  await cell.click();
+  await page.getByTestId('toolbar-symbol').click();
+  await expect(page.getByRole('menuitem', { name: 'Picture symbol…' })).toBeEnabled();
+  await page.getByRole('menuitem', { name: 'Special character…' }).click();
+  await page.getByRole('button', { name: 'Ω', exact: true }).click();
+  await cell.click();
+  await page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: /^Figure/ }).click();
+  await expect(page.locator('.modal').filter({ hasText: 'Picture symbol' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => (await read()).xml, { timeout: 20_000 }).toMatch(/<entry>\s*<para>Ω<\/para>\s*<\/entry>/);
 });

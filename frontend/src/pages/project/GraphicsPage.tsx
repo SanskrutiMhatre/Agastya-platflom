@@ -23,12 +23,15 @@ export function ProjectGraphicsPage() {
   const [del, setDel] = useState<Graphic | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const writable = canWrite(can);
-  const [icn, setIcn] = useState(false);
+  const [icn, setIcn] = useState<{ file?: File } | null>(null);
+
   const s1000d = (summary.project.format ?? 's1000d') === 's1000d' && summary.project.type !== 'CIR';
 
   const upload = async (files: FileList | File[] | null) => {
     const f = files ? [...files] : [];
     if (!f.length) return;
+    // one picture added as ICN artwork that has no ICN yet: give it one here instead of refusing the name
+    if (s1000d && kind === 'icn' && f.length === 1 && !/^ICN-/i.test(f[0].name)) { if (input.current) input.current.value = ''; setIcn({ file: f[0] }); return; }
     setBusy(true); setProblems([]);
     try {
       const r = await graphicsApi.upload(id, f, kind === 'auto' ? undefined : kind);
@@ -51,7 +54,6 @@ export function ProjectGraphicsPage() {
     <div className="v2-page pp">
       <PageHeader icon="image" title="Graphics" sub={`ICN artwork and symbols of ${summary.project.name}.`}
         actions={writable ? <>
-          {s1000d ? <button type="button" className="btn" onClick={() => setIcn(true)} data-testid="graphics-icn"><Icon name="hash" size={16} />Create ICN</button> : null}
           <button className="btn primary" disabled={busy} onClick={() => input.current?.click()} data-testid="graphics-add">{busy ? <Spinner /> : <Icon name="upload" size={16} />}Add graphics…</button>
         </> : null}
         stats={[{ label: 'ICNs', value: all.filter((g) => g.kind === 'icn').length }, { label: 'Symbols', value: all.filter((g) => g.kind === 'symbol').length }, { label: 'Not used', value: all.filter((g) => !g.usedBy.length).length, tone: all.some((g) => !g.usedBy.length) ? 'warn' : undefined }]} />
@@ -68,6 +70,13 @@ export function ProjectGraphicsPage() {
                 </select>
               </label>
             </div>
+            {s1000d ? (
+              <div className="v2-drop-row v2-drop-icn">
+                <Icon name="hash" size={18} />
+                <span>A picture without an ICN gets one here: choose its coding and place in the SNS, see the number, then save.</span>
+                <button type="button" className="btn" onClick={() => setIcn({})} data-testid="graphics-icn"><Icon name="hash" size={14} />Create ICN</button>
+              </div>
+            ) : null}
             <p className="pp-note">An ICN is named <b>ICN-…</b> and sits beside the data modules, where the figure's entity finds it. A symbol is any other image and is kept in the project's media folder.</p>
           </div>
         </section>
@@ -80,7 +89,7 @@ export function ProjectGraphicsPage() {
           {list.loading && !list.data ? <Loading /> : <GraphicsView projectId={id} graphics={all} onDelete={writable ? setDel : undefined} empty="This project has no graphics yet." />}
         </div>
       </section>
-      {icn ? <IcnDialog projectId={id} onClose={() => setIcn(false)} onCreated={() => list.reload()} /> : null}
+      {icn ? <IcnDialog projectId={id} initialFile={icn.file} onClose={() => setIcn(null)} onCreated={() => list.reload()} /> : null}
       {del ? (
         <ConfirmModal title="Delete graphic?" danger icon="trash" confirmLabel={del.usedBy.length ? 'Delete anyway' : 'Delete'} onClose={() => setDel(null)}
           body={<><p><strong>{del.name}</strong> is removed from this project.</p>{del.usedBy.length ? <p className="v2-error">It is used by {del.usedBy.length} data module{del.usedBy.length === 1 ? '' : 's'} ({del.usedBy.slice(0, 3).join(', ')}{del.usedBy.length > 3 ? ', …' : ''}); those figures will be blank.</p> : null}</>}

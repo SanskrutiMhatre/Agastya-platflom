@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { boot, DM21, tmp } = require('./helpers');
+const { boot, DM21, tmp, placeAll } = require('./helpers');
 const { pdfText, pdfImageCount } = require('./pdftools');
 
 const PW = 'Correct-Horse-9!';
@@ -25,7 +25,8 @@ test.before(async () => {
   const pr = await w.post('/api/projects', { name: 'Furniture', pipeline: 's1000dtofo', s1000d: { mic: 'EXAMPLE', issue: '5.0', responsiblePartner: { code: '00000', name: 'Example Company' } } });
   U = `/api/projects/${pr.json.project.id}`; dir = path.join(h.ws, 'projects', pr.json.project.id);
   const f = fs.readdirSync(FIX).find((x) => /-040A-D_/.test(x));
-  assert.equal((await w.post(`${U}/dms`, { file: f, xml: fs.readFileSync(path.join(FIX, f), 'utf8') })).status, 201);   // joins the publication by itself
+  assert.equal((await w.post(`${U}/dms`, { file: f, xml: fs.readFileSync(path.join(FIX, f), 'utf8') })).status, 201);
+  await placeAll(w, pr.json.project.id);
 });
 test.after(async () => { await h.close(); });
 const build = async () => { const b = await w.post(`${U}/publish`, {}); assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 400)); return pdf((await w.get(`${U}/publish/pdf`)).buf); };

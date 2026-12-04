@@ -250,6 +250,10 @@
                     </xsl:otherwise>
                 </xsl:choose>
             </xsl:attribute>
+            <!-- in a table cell, a symbol given by its height is kept within the width of the cell (jsstofo figures.xsl) -->
+            <xsl:if test="ancestor::entry and @reproductionHeight and not(@reproductionWidth | @width)">
+                <xsl:attribute name="fit-cell">yes</xsl:attribute>
+            </xsl:if>
             <xsl:variable name="w" select="normalize-space(concat(@reproductionWidth, @width))"/>
             <xsl:variable name="h" select="normalize-space(concat(@reproductionHeight, @height))"/>
             <xsl:choose>

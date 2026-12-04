@@ -36,17 +36,16 @@ function General() {
   const p = summary.project;
   const [name, setName] = useState(p.name);
   const [folder, setFolder] = useState(p.folder);
-  const [auto, setAuto] = useState(p.autoAddToPublication !== false);
   const [side, setSide] = useState(p.sideText ?? { enabled: true, publisher: '', draftNote: true });
   const [logo, setLogo] = useState(p.headerLogo !== false);
   const [style, setStyle] = useState(p.templateRef);
   const [busy, setBusy] = useState(false);
   const owner = may(can, 'project.rename');   // the PATCH route's capability (owner)
-  const dirty = name !== p.name || folder !== p.folder || auto !== (p.autoAddToPublication !== false) || JSON.stringify(side) !== JSON.stringify(p.sideText ?? { enabled: true, publisher: '', draftNote: true }) || logo !== (p.headerLogo !== false) || style !== p.templateRef;
+  const dirty = name !== p.name || folder !== p.folder || JSON.stringify(side) !== JSON.stringify(p.sideText ?? { enabled: true, publisher: '', draftNote: true }) || logo !== (p.headerLogo !== false) || style !== p.templateRef;
 
   const save = async () => {
     setBusy(true);
-    try { await workspaceApi.updateProject(id, { name, folder, autoAddToPublication: auto, ...(p.format === 's1000d' ? { sideText: side, headerLogo: logo } : {}), ...(style !== p.templateRef ? { templateRef: style } : {}) }); toast('Project updated', 'success'); reload(); }
+    try { await workspaceApi.updateProject(id, { name, folder, ...(p.format === 's1000d' ? { sideText: side, headerLogo: logo } : {}), ...(style !== p.templateRef ? { templateRef: style } : {}) }); toast('Project updated', 'success'); reload(); }
     catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
   };
 
@@ -62,7 +61,6 @@ function General() {
               <datalist id="v2-pfolders">{(ws.data?.folders ?? []).map((f) => <option key={f.key} value={f.name} />)}</datalist>
             </Field>
           </div>
-          <label className="check"><input type="checkbox" checked={auto} disabled={!owner} onChange={(e) => setAuto(e.target.checked)} data-testid="auto-add" />Add new data modules to the publication automatically</label>
           {p.format === 's1000d' ? (
             <div className="pp-form" data-testid="page-furniture">
               <div className="sec-h">Page furniture</div>

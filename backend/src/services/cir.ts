@@ -16,7 +16,6 @@
 // `cir_modules` keeps what the files cannot say: who added a module and why.
 // =============================================================================
 
-import { placeNewDm } from './pm';
 import fs from 'fs';
 import path from 'path';
 import { config, nowIso } from '../config';
@@ -157,7 +156,6 @@ export async function copyToProject(actor: Actor, file: string, projectId: strin
   }
   updateProjectJson(projectId, (pj) => { pj.cirSources = { ...(pj.cirSources || {}), [file]: { copiedAt: nowIso(), by: actor.username } }; });
   void readProjectJson;
-  placeNewDm(projectId, file);                          // the copy joins the publication, like any new module
   // a LINKED copy: which CIR content it was taken from, so a later change in the repository can be noticed and, when a Project Manager approves, taken over
   repos.cirLinks.put({ project_id: projectId, file, cir_file: file, cir_issue: issueOf(xml), cir_hash: csdb.sha(xml), local_hash: csdb.sha(xml), linked_at: nowIso(), linked_by: actor.id, approved_issue: issueOf(xml), approved_by: actor.id, approved_at: nowIso() });
   return { file, linked: true };

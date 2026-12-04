@@ -505,7 +505,10 @@ test('graphics: a project lists only its own ICNs and symbols; the main page lis
   // an ICN must be named ICN-...
   await page.getByLabel('Add as').selectOption('icn');
   await page.getByTestId('graphics-file').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
-  await expect(page.getByText(/must be named ICN-/)).toBeVisible();
+  // an S1000D project offers to give such a picture its ICN instead of refusing the name
+  const give = page.getByRole('dialog', { name: 'Create an ICN' });
+  await expect(give).toContainText('logo.png');
+  await give.getByRole('button', { name: 'Cancel' }).click();
   await page.getByLabel('Add as').selectOption('auto');
 
   // another project does not see this project's symbol; the main page shows a card per project, each opening that project's graphics
@@ -999,8 +1002,8 @@ test.describe('roles: administrator -> Project Manager -> Author', () => {
     await page.goto('/overview');
     await expect(page.getByTestId('project-status')).toContainText('Managed Manual');
     await expect(page.getByTestId('status-row').filter({ hasText: 'Managed Manual' })).toContainText('Released');
-    // a data module created after the release joins the publication on its own (placeNewDm), so this project now reads "Changed since release"
-    await expect(page.getByTestId('status-row').filter({ hasText: 'Hydraulic Pump Manual' })).toContainText('Changed since release');
+    // a data module created after the release waits under Unassigned: the released publication is unchanged
+    await expect(page.getByTestId('status-row').filter({ hasText: 'Hydraulic Pump Manual' })).toContainText('Released');
     await page.getByRole('button', { name: 'Not released' }).click();
     await expect(page.getByTestId('status-row').filter({ hasText: 'Managed Manual' })).toHaveCount(0);
     await shot(page, '31-admin-overview');

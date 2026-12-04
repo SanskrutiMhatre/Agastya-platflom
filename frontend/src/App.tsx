@@ -31,7 +31,7 @@ const ProjectGraphicsPage = page(() => import('./pages/project/GraphicsPage'), '
 const ExploreRoute = page(() => import('./pages/project/ExploreRoute'), 'ExploreRoute');
 const PublicationRoute = page(() => import('./pages/project/PublicationRoute'), 'PublicationRoute');
 const ValidationPage = page(() => import('./pages/project/ValidationPage'), 'ValidationPage');
-const DataModulesPage = page(() => import('./pages/project/DataModulesPage'), 'DataModulesPage');
+const SnsPage = page(() => import('./pages/project/SnsPage'), 'SnsPage');
 const PublicationsPage = page(() => import('./pages/project/PublicationsPage'), 'PublicationsPage');
 const ReleasePage = page(() => import('./pages/project/ReleasePage'), 'ReleasePage');
 const PdfReviewPage = page(() => import('./pages/project/PdfReviewPage'), 'PdfReviewPage');   // Phase 3 (P3-4): the full-page PDF review
@@ -114,7 +114,8 @@ export function App() {
         <Route path="graphics" element={lazyEl(<ProjectGraphicsPage />)} />
         <Route path="ancillary" element={lazyEl(<AncillaryRoute />)} />
         <Route path="release" element={lazyEl(<ReleasePage />)} />
-        <Route path="data-modules" element={lazyEl(<DataModulesPage />)} />
+        <Route path="sns" element={lazyEl(<SnsPage />)} />
+        <Route path="data-modules" element={<Navigate to="../sns" replace />} />   {/* the Data Module Manager became SNS Management */}
         <Route path="publications" element={lazyEl(<PublicationsPage />)} />
         <Route path="review-pdf" element={lazyEl(<PdfReviewPage />)} />
         <Route path="repository" element={lazyEl(<RepositoryPage />)} />

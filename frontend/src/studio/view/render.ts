@@ -353,7 +353,28 @@ export class Renderer {
           const ss = parseFloat(el.getAttribute('reproductionScale') ?? '');
           if (sw || sh) { img.style.maxHeight = 'none'; img.style.width = sw ? `${sw}px` : 'auto'; img.style.height = sh ? `${sh}px` : 'auto'; }
           else if (ss > 0) { img.style.maxHeight = 'none'; img.style.width = 'auto'; img.style.height = `${(10 * 96 / 25.4) * (ss / 100)}px`; }
-          d.appendChild(img);
+          img.draggable = false;
+          d.classList.add('x-symbol-chip');
+          // the picture, a corner to drag its size and, while it is selected, a small size bar
+          const box = document.createElement('span');
+          box.className = 'x-symbol-box';
+          const handle = this.gen('span', 'x-symbol-handle');
+          handle.dataset.symbolResize = '1';
+          handle.title = 'Drag to resize the symbol';
+          const bar = this.gen('span', 'x-symbol-bar');
+          bar.setAttribute('role', 'toolbar');
+          bar.setAttribute('aria-label', 'Symbol size');
+          const tool = (act: string, text: string, name: string) => {
+            const b = this.gen('span', 'x-symbol-tool', text);
+            b.dataset.symbolAct = act;
+            b.title = name;
+            b.setAttribute('role', 'button');
+            b.setAttribute('aria-label', name);
+            return b;
+          };
+          bar.append(tool('-1', '−', 'Smaller by 1 mm'), tool('+1', '+', 'Larger by 1 mm'), ...[5, 10, 20].map((mm) => tool(`=${mm}`, `${mm} mm`, `Height ${mm} mm`)), tool('delete', '✕', 'Delete this symbol'));
+          box.append(img, handle, bar);
+          d.appendChild(box);
           return this.finishAtomic(el, d, label);
         }
         text = '◈ ' + icn;

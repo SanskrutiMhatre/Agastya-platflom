@@ -17,7 +17,7 @@ import { bad, conflict } from './http';
 import { sha } from './csdbIndex';
 import { readProjectJson, csdbRel, pmRel } from './projects';
 import { assertS1000dPublication } from './projectRecord';
-import { listDms, dmSummaryOf, type DmSummary } from './csdb';
+import { listDms, type DmSummary } from './csdb';
 import { parsePmComplete } from './importer/pmComplete';
 import { RECONSTRUCTED_MARKER } from './importer/package';
 import { completePmStatus } from './pmHeader';
@@ -108,105 +108,13 @@ export function readPm(projectId: string, known?: DmSummary[]) {
   return { ...model, counts: pmc.countEntries(model.entries), pool: unplaced(model.entries, dms), dms };
 }
 
-// pmc.parsePm of a publication file, kept per file version (size, times, file id); frozen and shared (phase 7): placeNewDm appends to a
-// new entries array instead of changing the kept one
-const pmParseMemo = new FileMemo<{ meta?: unknown; entries: PmEntry[] }>(64);
-const parsedPm = (abs: string) => pmParseMemo.get(abs, fs.statSync(abs), () => deepFreeze(pmc.parsePm(fs.readFileSync(abs, 'utf8'))));
-
-const NOT_PRINTED = new Set(['022', '00W', '00Q', '00P']);   // BREX and the applicability tables are project data, not pages of the book
-
-/**
- * A data module that is created (or copied in from the repository) joins the publication at the end, so the author sees it in the book without a second step.
- * The CSDB holds every module; the publication module decides which of them are printed. Off for a project whose `autoAddToPublication` is false; BREX and the
- * applicability tables are never added; a module that is already referenced is left where it is. Never fails the caller: the module exists either way.
- */
-export function placeNewDm(projectId: string, file: string): boolean {
-  try {
-    if (readProjectJson(projectId).autoAddToPublication === false || !fs.existsSync(pmPath(projectId))) return false;
-    const kept = parsedPm(pmPath(projectId));                         // WP-17: the kept parse of this file version (frozen, shared)
-    const d = dmSummaryOf(projectId, file);                         // WP-17 (PERF-005): this module, not a listing of all of them
-    if (!d || NOT_PRINTED.has(d.dmCodeAttrs.infoCode)) return false;
-    if (!unplaced(kept.entries, [d]).length) return false;
-    const entry: PmEntry = { type: 'dm', title: d.techName || d.dmc, dmCode: d.dmCodeAttrs, techName: d.techName, infoName: d.infoName };
-    if (appendPmEntry(projectId, kept, entry)) { placeStats.appended++; return true; }   // phase 8: the one entry appended (same bytes as below)
-    const model = { ...kept, entries: [...kept.entries, entry] };
-    writePm(projectId, model, true);
-    placeStats.rewritten++;
-    return true;
-  } catch { return false; }
-}
-
-/*
-  Phase 8 (docs/phase3/cleanup-backend.md, item 3): a module created at 1,000 modules rewrote the whole publication (serialise 1,000 entries,
-  parse them all back to check, about 70 ms of synchronous work per create). `appendPmEntry` writes the SAME bytes as
-  `writePm({ ...kept, entries: [...kept.entries, entry] }, true)` without touching the other entries:
-
-    * the file on disk must be one `writePm` (or this function) wrote, unchanged since (`canonical`: its text, and the frozen model whose
-      serialisation is exactly that text's <content> - checked once, when writePm wrote it, by serialising the read-back again);
-    * the serialiser writes the top-level entries one after another and the <content> close last, so the full rewrite's text is the old text
-      with the new entry's lines inserted before `  </content>` - the lines come from the vendored serialiser itself (a publication of this
-      one entry, under the same header), so they are the lines the full rewrite would write;
-    * the header the full rewrite would write (the importer's mark carried over, completePmStatus against the file on disk) is computed from
-      the serialised header and must equal the file's header; the new entry being a dmRef, the XInclude namespace does not change;
-    * read-back check, as in writePm: the new entry's text parses back to exactly one entry, which serialises to the same lines again, and the
-      count of the whole publication is the old count plus one.
-  Anything unexpected (a file edited by hand, another layout, a header the full path would change, the importer's mark inside the content)
-  answers false and the caller does the full rewrite. `test/phase8-cleanup.test.js` compares both paths byte for byte on several real PMs.
-*/
-/** How placeNewDm wrote the publication (tests and diagnostics). */
-export const placeStats = { appended: 0, rewritten: 0 };
-interface Canonical { size: number; mtimeMs: number; ctimeMs: number; ino: number; text: string; model: { meta?: unknown; entries: PmEntry[]; warnings?: string[] } }
-const canonical = new Map<string, Canonical>();
-const CONTENT_OPEN = '\n  <content>\n';
-const CONTENT_TAIL = '  </content>\n</pm>\n';
-const XI_NS = ' xmlns:xi="http://www.w3.org/2001/XInclude"';
-const usesInclude = (list: PmEntry[] | undefined): boolean => (list ?? []).some((e) => e.type === 'include' || usesInclude(e.children));
-function rememberCanonical(abs: string, text: string, model: Canonical['model']): void {
-  try {
-    const st = fs.statSync(abs);
-    canonical.delete(abs); canonical.set(abs, { size: st.size, mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, ino: st.ino, text, model });
-    if (canonical.size > 64) { const first = canonical.keys().next().value; if (first !== undefined) canonical.delete(first); }
-  } catch { canonical.delete(abs); }
-}
-
-/** The text the append path would write, or null when only the full rewrite can be trusted to give the same bytes. Exported for the tests. */
-export function appendedPmText(existing: string, kept: { meta?: unknown; entries: PmEntry[] }, entry: PmEntry): { text: string; entry: PmEntry } | null {
-  if (entry.type !== 'dm' || !existing.endsWith(CONTENT_TAIL)) return null;
-  const one: string = pmc.serialisePm({ meta: kept.meta, entries: [entry] });
-  const at = one.indexOf(CONTENT_OPEN); if (at < 0 || !one.endsWith(CONTENT_TAIL)) return null;
-  const lines = one.slice(at + CONTENT_OPEN.length, one.length - CONTENT_TAIL.length);
-  let head = one.slice(0, at);
-  if (usesInclude(kept.entries)) { if (!head.includes('<pm xmlns:xsi=')) return null; head = head.replace('<pm xmlns:xsi=', `<pm${XI_NS} xmlns:xsi=`); }
-  // the importer's mark: the full path carries it over unless the new text has it; inside the content it would change that decision
-  if (existing.indexOf(RECONSTRUCTED_MARKER, head.length) >= 0 || lines.includes(RECONSTRUCTED_MARKER)) return null;
-  head = completePmStatus(carryReconstructedMarker(existing, head), existing, { enterpriseCode: (kept.meta as { rpc?: { enterpriseCode?: string } } | undefined)?.rpc?.enterpriseCode });
-  if (!existing.startsWith(head + CONTENT_OPEN)) return null;
-  // read-back of what is added: one entry, serialising to the same lines again
-  const back = pmc.parsePm(one);
-  if (back.entries.length !== 1 || back.warnings.length) return null;
-  const again: string = pmc.serialisePm({ meta: kept.meta, entries: back.entries });
-  if (again !== one) return null;
-  return { text: existing.slice(0, existing.length - CONTENT_TAIL.length) + lines + CONTENT_TAIL, entry: back.entries[0] };
-}
-
-function appendPmEntry(projectId: string, kept: { meta?: unknown; entries: PmEntry[]; warnings?: string[] }, entry: PmEntry): boolean {
+/** A publication module that can be read and names nothing at all (no data module, include or other publication). Unreadable: false. */
+export function publicationIsEmpty(projectId: string): boolean {
   const abs = pmPath(projectId);
-  const c = canonical.get(abs);
-  if (!c || c.model !== kept) return false;
-  let st: fs.Stats; try { st = fs.statSync(abs); } catch { return false; }
-  if (st.size !== c.size || st.mtimeMs !== c.mtimeMs || st.ctimeMs !== c.ctimeMs || st.ino !== c.ino) { canonical.delete(abs); return false; }
-  const got = appendedPmText(c.text, kept, entry); if (!got) return false;
-  assertS1000dPublication(projectId);
-  const before = pmc.countEntries(kept.entries);
-  const entries = [...kept.entries, got.entry];
-  const after = pmc.countEntries(entries);
-  if (after.total !== before.total + 1 || after.dms !== before.dms + 1) return false;
-  fs.copyFileSync(abs, abs + '.bak');
-  content.writeText(projectId, abs, got.text);
-  const model = deepFreeze({ ...kept, entries });
-  try { pmParseMemo.get(abs, fs.statSync(abs), () => model); } catch { /* the memo is a convenience */ }
-  rememberCanonical(abs, got.text, model);
-  return true;
+  if (!fs.existsSync(abs)) return false;
+  const names = (list: PmEntry[]): boolean => list.some((e) => (e.type === 'folder' ? names(e.children ?? []) : true));
+  try { const raw = rawPmKeys(fs.readFileSync(abs, 'utf8')); return !names(readModel(abs).entries) && !raw.codes.length && !raw.files.length; }
+  catch { return false; }
 }
 
 /** Modules in csdb/ that no entry references, whichever style the entry uses. */
@@ -269,37 +177,11 @@ export function writePm(projectId: string, model: { meta?: unknown; entries: PmE
   // so a save from the Explorer must not silently take it away.
   const existing = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
   if (existing !== null && baseHash !== undefined && sha(existing) !== baseHash) throw conflict('The publication was changed by someone else since you opened it. Reload it to see their changes.', 'EDIT_CONFLICT', { currentHash: sha(existing) });
-  const written = xml;
   if (existing !== null) xml = carryReconstructedMarker(existing, xml);
   // WP-15 (PUB-015): the writer does not write the header's applicability and BREX reference (pm.xsd requires both): the saved file keeps the ones it had
   xml = completePmStatus(xml, existing, { enterpriseCode: (model.meta as { rpc?: { enterpriseCode?: string } } | undefined)?.rpc?.enterpriseCode });
   if (fs.existsSync(abs)) fs.copyFileSync(abs, abs + '.bak');
   content.writeText(projectId, abs, xml);
-  // WP-17 (PERF-005): the read-back just made IS the parse of the file as written (when nothing was added to the text after it), so the next
-  // module created does not parse the whole publication again
-  // Phase 7: when the header was completed (completePmStatus) or the importer's mark carried over, the text differs from `written` only in
-  // the identification and status section and a leading comment: the entries (everything under <content>) are the ones just read back, and
-  // the header is read from the written text with its <content> left out (a few hundred bytes instead of the whole publication). Before,
-  // every create paid a second full parse here (the next placeNewDm missed the memo).
-  canonical.delete(abs);
-  try {
-    const st = fs.statSync(abs);
-    let kept: Canonical['model'] | null = null;
-    if (xml === written) kept = pmParseMemo.get(abs, st, () => deepFreeze(reread));
-    else {
-      const head = xml.replace(/<content\b[\s\S]*<\/content>/, '');
-      if (head.length < xml.length) {
-        const h = pmc.parsePm(head);
-        if (h.entries.length === 0) kept = pmParseMemo.get(abs, st, () => deepFreeze({ meta: h.meta, entries: reread.entries, warnings: reread.warnings }));
-      }
-    }
-    // phase 8 (item 3): the append path may build on this file when the kept model serialises to exactly its content (checked once, here)
-    if (kept) {
-      const again: string = pmc.serialisePm(kept);
-      const a = again.indexOf(CONTENT_OPEN); const b = xml.indexOf(CONTENT_OPEN);
-      if (a >= 0 && b >= 0 && again.slice(a) === xml.slice(b)) rememberCanonical(abs, xml, kept);
-    }
-  } catch { /* the memo is a convenience */ }
   return { counts, backup: path.basename(abs) + '.bak', hash: sha(xml) };
 }
 

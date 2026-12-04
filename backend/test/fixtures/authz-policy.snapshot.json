@@ -134,6 +134,7 @@
   "GET /api/projects/:id/gitlab/remote-projects": "requireProject(manager,param) :: 401 403 403 404 404 ok 403 | 403 403 403 ok ok",
   "GET /api/projects/:id/gitlab/reviewers": "requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
   "GET /api/projects/:id/graphics": "requireProject(viewer,param) :: 401 403 403 404 404 ok ok | ok ok ok ok ok",
+  "GET /api/projects/:id/icn/check": "requireProject(viewer,param) :: 401 403 403 404 404 ok ok | ok ok ok ok ok",
   "GET /api/projects/:id/icn/next": "requireProject(viewer,param) :: 401 403 403 404 404 ok ok | ok ok ok ok ok",
   "GET /api/projects/:id/identity": "requireProject(viewer,param) :: 401 403 403 404 404 ok ok | ok ok ok ok ok",
   "GET /api/projects/:id/import/report": "requireProject(viewer,param) :: 401 403 403 404 404 ok ok | ok ok ok ok ok",

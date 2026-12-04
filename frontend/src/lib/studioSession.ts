@@ -19,7 +19,7 @@
 // =============================================================================
 
 import { create } from 'zustand';
-import { contentApi, graphicsApi, referenceApi, s1000dApi, type DmSummary } from '../api';
+import { contentApi, referenceApi, s1000dApi, type DmSummary } from '../api';
 import { dmManagerApi } from '../api/dmManager';
 import { csdbApi } from '../api/csdb';
 import type { ProjectRefs, ReferenceData } from '../studio/core/reference';
@@ -132,11 +132,11 @@ class StudioSession {
         return { icn: made.icn, fileName: made.name };
       },
       storeIcn: async (icn, file) => {
-        const name = `${icn}.${file.name.split('.').pop()!.toLowerCase()}`;
-        const out = await graphicsApi.upload(this.requireProject(), [new File([file], name, { type: file.type })], 'icn');
+        const made = await dmManagerApi.createIcn(this.requireProject(), icn, file);
         await this.refreshProjectData();
-        return { icn, fileName: out.added[0] ?? name };
+        return { icn: made.icn, fileName: made.name };
       },
+      chooseSns: (ed, setId) => { this.chosenSns.set(ed.doc, setId); },
       modelIdent: () => this.modelIdent(),
       identityTaken: (key) => this.identityTaken(key),
       changed: () => this.publish(),
@@ -205,6 +205,8 @@ class StudioSession {
   /** The Administrator's lists for the New data module wizard (languages, countries, DM types, enterprises ...); refreshed each time the wizard opens. */
   private reference: ReferenceData | null = null;
   private projectRefs: ProjectRefs | null = null;
+  /** The SNS structure picked for a new, not yet saved data module. */
+  private chosenSns = new WeakMap<object, string>();
   private async loadReference(): Promise<void> {
     const id = this.projectId;
     try { const ref = await referenceApi.get(); if (this.projectId === id) this.reference = ref; } catch { /* keep the last lists (or none): the wizard falls back to text boxes */ }
@@ -483,7 +485,8 @@ class StudioSession {
           this.notify('Give this data module a data module code first (File → Properties) so it can be named DMC-….XML.', 'error');
           return false;
         }
-        const out = await contentApi.createDm(id, suggested, text);
+        const out = await contentApi.createDm(id, suggested, text, this.chosenSns.get(ed.doc));
+        if (out.unassigned) this.notify('Data module saved. It is under “Unassigned DMCs” on the Publication page until you place it in a chapter.', 'success');
         this.refs.set(ed.doc, { file: suggested, hash: out.hash, base: text });
         ed.doc.fileName = suggested;
       }

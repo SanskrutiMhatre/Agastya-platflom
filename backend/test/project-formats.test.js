@@ -122,19 +122,27 @@ test('importing a data module of ANOTHER model code is a choice, not a dead end:
   assert.match(fs.readFileSync(path.join(dir, nf), 'utf8'), /<dmIdent>[\s\S]*?modelIdentCode="EXAMPLE"/);
 });
 
-test('a new data module joins the publication automatically (BREX and applicability tables do not); the project can switch that off', async () => {
+test('a new data module is not placed in the publication: it waits under Unassigned until someone drags it into a chapter', async () => {
   const FIX = path.join(DM21, '5-0');
-  const pr = await w.post('/api/projects', { name: 'Auto add', format: 's1000d', s1000d: { mic: 'EXAMPLE', issue: '5.0', responsiblePartner: { code: '00000', name: 'Example Company' } } });
-  const id = pr.json.project.id; const U = `/api/projects/${id}`; assert.equal(pr.json.project.autoAddToPublication, true);
+  const pr = await w.post('/api/projects', { name: 'Unassigned', format: 's1000d', s1000d: { mic: 'EXAMPLE', issue: '5.0', responsiblePartner: { code: '00000', name: 'Example Company' } } });
+  const id = pr.json.project.id; const U = `/api/projects/${id}`;
   const pick = (c) => fs.readdirSync(FIX).find((x) => new RegExp(`-${c}A-D_`).test(x));
-  // module references of the publication's content; the header's <brexDmRef> (which pm.xsd requires, written since WP-15 PUB-015) is not a page
-  const refs = () => (fs.readFileSync(path.join(h.ws, 'projects', id, 'publication.xml'), 'utf8').replace(/<brexDmRef>[\s\S]*?<\/brexDmRef>/g, '').match(/<dmRef\b/g) ?? []).length;
-  assert.equal(refs(), 0);
-  assert.equal((await w.post(`${U}/dms`, { file: pick('040'), xml: fs.readFileSync(path.join(FIX, pick('040')), 'utf8') })).status, 201);
-  assert.equal(refs(), 1, 'the new module is in the publication');
+  const file = path.join(h.ws, 'projects', id, 'publication.xml');
+  const before = fs.readFileSync(file, 'utf8');
+  for (const c of ['040', '520']) assert.equal((await w.post(`${U}/dms`, { file: pick(c), xml: fs.readFileSync(path.join(FIX, pick(c)), 'utf8') })).status, 201);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'creating a data module leaves the publication module byte for byte as it was');
+  const pmc = await w.get(`${U}/pmc`);
+  assert.equal(pmc.json.counts.dms, 0);
+  assert.equal(pmc.json.pool.length, 2, 'both are unassigned');
+  const empty = await w.post(`${U}/publish`, {});
+  assert.equal(empty.status, 422, JSON.stringify(empty.json).slice(0, 300)); assert.equal(empty.json.code, 'EMPTY_PM');
+  assert.match(empty.json.error, /Unassigned DMCs/);
+  // placing one is the author's act; the next new module does not disturb it
+  const d = pmc.json.pool[0];
+  const entries = [{ type: 'folder', title: 'Chapter 1', children: [{ type: 'dm', title: d.techName, dmCode: d.dmCodeAttrs, techName: d.techName, infoName: d.infoName }] }];
+  assert.equal((await w.put(`${U}/pmc`, { meta: pmc.json.meta, entries, baseHash: pmc.json.hash })).status, 200);
+  const placed = fs.readFileSync(file, 'utf8');
   assert.equal((await w.post(`${U}/dms`, { file: pick('022'), xml: fs.readFileSync(path.join(FIX, pick('022')), 'utf8') })).status, 201);
-  assert.equal(refs(), 1, 'a BREX is project data, not a page of the book');
-  assert.equal((await w.patch(`${U}`, { autoAddToPublication: false })).status, 200);
-  assert.equal((await w.post(`${U}/dms`, { file: pick('520'), xml: fs.readFileSync(path.join(FIX, pick('520')), 'utf8') })).status, 201);
-  assert.equal(refs(), 1, 'switched off: the module stays in the CSDB only');
+  assert.equal(fs.readFileSync(file, 'utf8'), placed, 'existing assignments are preserved');
+  assert.equal((await w.get(`${U}/pmc`)).json.pool.length, 2);
 });

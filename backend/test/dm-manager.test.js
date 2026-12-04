@@ -1,5 +1,5 @@
 'use strict';
-// The Data Module Manager of an S1000D project (owner request of 2026-12-03): labels on reusable data modules, additional SNS
+// SNS Management of an S1000D project (the former Data Module Manager; owner requests of 2026-12-03 and 2026-12-04): labels on reusable data modules, additional SNS
 // structures, ICN numbers from the hierarchy, the project's procedural template, and publications besides the main one.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,6 +76,56 @@ test('ICN numbers are built from the hierarchy and never repeat', async () => {
   assert.equal(up.status, 201, JSON.stringify(up.json)); assert.equal(up.json.name, `${first.icn}.svg`);
   assert.equal((await admin.get(`${base()}/icn/next?${q}`)).json.sequence, '00003');
   assert.equal((await admin.get(`${base()}/icn/next?${q.replace('system=29', 'system=%3F')}`)).status, 400);
+});
+
+test('SNS structures: started from a preset, checked before an import writes, and an entry in use stays', async () => {
+  const presets = (await admin.get('/api/s1000d/presets')).json.presets;
+  const from = await admin.post(`${base()}/sns-sets`, { name: 'From preset', presetId: presets[0].id });
+  assert.equal(from.status, 201, JSON.stringify(from.json)); assert.ok(from.json.set.nodes.length > 0);
+  const count = async () => (await admin.get(`${base()}/dm-manager`)).json.snsSets.length;
+  const before = await count();
+  const dry = await admin.post(`${base()}/sns-sets`, { name: 'Dry', format: 'csv', text: 'system,subsystem,assembly,title\n72,,,Engine', dryRun: true });
+  assert.equal(dry.status, 200, JSON.stringify(dry.json)); assert.equal(dry.json.set.nodes.length, 1); assert.equal(await count(), before, 'a check writes nothing');
+  assert.equal((await admin.post(`${base()}/sns-sets`, { name: 'Bad', format: 'csv', text: 'nonsense', dryRun: true })).status, 400);
+  const mine = (await admin.post(`${base()}/sns-sets`, { name: 'In use', format: 'csv', text: 'system,subsystem,assembly,title\n29,,,Hydraulic\n29,10,,Main\n30,,,Ice' })).json.set.id;
+  assert.equal((await admin.post(`${base()}/dm-assign`, { dmcs: [dms[0].dmc], snsSet: mine })).status, 200);
+  const refused = await admin.patch(`${base()}/sns-sets/${mine}`, { nodes: [{ path: '29', title: 'Hydraulic' }, { path: '30', title: 'Ice' }] });
+  assert.equal(refused.status, 409, JSON.stringify(refused.json)); assert.equal(refused.json.code, 'IN_USE');
+  assert.equal((await admin.patch(`${base()}/sns-sets/${mine}`, { nodes: [{ path: '29', title: 'Hydraulic' }, { path: '29/10', title: 'Main' }] })).status, 200, 'an unused entry goes');
+});
+
+test('a new data module is associated with the SNS structure it was numbered from, and waits unassigned', async () => {
+  const set = (await admin.get(`${base()}/dm-manager`)).json.snsSets.find((s) => s.name === 'In use').id;
+  const file = 'DMC-S1KSTUDIO-A-29-10-00-01A-040A-D_001-00_EN-US.XML';
+  const xml = h.sample('DMC-S1KSTUDIO-A-29-10-00-00A-040A-D_001-00_EN-US.XML').replace('disassyCode="00"', 'disassyCode="01"');
+  assert.equal((await admin.post(`${base()}/dms`, { file, xml, snsSet: 'nope' })).status, 400);
+  assert.ok(!(await admin.get(`${base()}/dm-manager`)).json.dms.some((d) => d.file === file), 'an unknown structure refuses the module before it is written');
+  const made = await admin.post(`${base()}/dms`, { file, xml, snsSet: set });
+  assert.equal(made.status, 201, JSON.stringify(made.json)); assert.equal(made.json.unassigned, true);
+  const d = (await admin.get(`${base()}/dm-manager`)).json.dms.find((x) => x.file === file);
+  assert.equal(d.snsSet, set); assert.deepEqual(d.publications, []);
+  assert.equal((await admin.del(`${base()}/dms/${file}`)).status, 200);
+});
+
+test('ICN: both S1000D codings, a written one checked, and one ICN names one picture', async () => {
+  const cage = (await admin.get(`${base()}/icn/next?method=cage&originator=00009&issue=001&security=01`)).json;
+  assert.equal(cage.icn, 'ICN-00009-00001-001-01');
+  const send = (fields, name = 'x.png') => { const f = new FormData(); for (const [k, v] of Object.entries(fields)) f.append(k, v); f.append('file', new Blob([Buffer.from('x')], { type: 'image/png' }), name); return admin.req('POST', `${base()}/icn`, f); };
+  const made = await send({ method: 'cage', originator: '00009', issue: '001', security: '01' });
+  assert.equal(made.status, 201, JSON.stringify(made.json)); assert.equal(made.json.name, 'ICN-00009-00001-001-01.png');
+  assert.equal((await admin.get(`${base()}/icn/next?method=cage&originator=00009&issue=001&security=01`)).json.sequence, '00002');
+  const used = (await admin.get(`${base()}/icn/check?icn=icn-00009-00001-001-01`)).json;
+  assert.equal(used.usedBy, 'ICN-00009-00001-001-01.png'); assert.equal(used.problem, null);
+  assert.match((await admin.get(`${base()}/icn/check?icn=ICN-HELLO`)).json.problem, /Not a valid S1000D ICN/);
+  assert.equal((await send({ icn: 'ICN-HELLO' })).json.code, 'BAD_ICN');
+  const twice = await send({ icn: 'ICN-00009-00001-001-01' }, 'y.svg.png');
+  assert.equal(twice.status, 409); assert.equal(twice.json.code, 'DUPLICATE');
+  assert.equal((await send({ icn: 'ICN-S1KSTUDIO-A-291000-A-00001-09999-A-001-01' })).status, 201);
+  // the plain upload: the same file name replaces its artwork, the same ICN as another file type is refused
+  const upload = (name) => { const f = new FormData(); f.append('kind', 'icn'); f.append('files', new Blob([Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')]), name); return admin.req('POST', `${base()}/graphics`, f); };
+  assert.equal((await upload('ICN-00009-00001-001-01.png')).status, 201);
+  const twin = await upload('ICN-00009-00001-001-01.svg');
+  assert.equal(twin.status, 400); assert.match(twin.json.problems[0], /already used/);
 });
 
 test('the procedural template is the project\'s own, checked, and can be reset', async () => {

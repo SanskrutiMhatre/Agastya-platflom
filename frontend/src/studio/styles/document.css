@@ -111,6 +111,20 @@
 .x-flash { animation: xflash 1.2s ease-out; }
 @keyframes xflash { 0%, 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--sel) 35%, transparent); background-color: color-mix(in srgb, var(--sel) 8%, transparent); } }
 
+/* a picture symbol in the text or a table cell: no chip around it; it never widens its cell; selected, it shows a drag corner and a size bar */
+.x-chip.x-symbol-chip { padding: 0 1px; border-color: transparent; background: none; vertical-align: middle; max-width: 100%; }
+.x-chip.x-symbol-chip:hover { border-color: var(--sel); }
+.x-symbol-box { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
+.x-symbol-box .x-symbol-img { display: block; max-width: 100%; object-fit: contain; }
+.x-symbol-handle { position: absolute; right: -6px; bottom: -6px; width: 10px; height: 10px; background: var(--sel); border: 1.5px solid var(--image-backdrop); border-radius: 2px; cursor: nwse-resize; opacity: 0; z-index: 6; }
+.x-symbol-chip:hover .x-symbol-handle, .x-symbol-chip.x-selected .x-symbol-handle, .x-symbol-resizing .x-symbol-handle { opacity: 1; }
+.x-symbol-bar { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); gap: 2px; padding: 3px; background: var(--page-bg); color: var(--page-text); border: 1px solid var(--page-rule); border-radius: 6px; box-shadow: 0 4px 14px color-mix(in srgb, var(--page-text) 22%, transparent); font: 12px/1.4 Arial, sans-serif; white-space: nowrap; z-index: 8; }
+.x-symbol-chip.x-selected .x-symbol-bar { display: inline-flex; }
+.x-symbol-tool { display: inline-grid; place-items: center; white-space: nowrap; min-width: 26px; height: 24px; padding: 0 6px; border-radius: 4px; cursor: pointer; user-select: none; }
+.x-symbol-tool:hover { background: color-mix(in srgb, var(--sel) 16%, transparent); }
+.x-symbol-resizing::after { content: attr(data-size); margin-left: 8px; font: 11px Arial, sans-serif; color: var(--page-muted); }
+@media print { .x-symbol-handle, .x-symbol-bar { display: none !important; } }
+
 /* admonitions */
 .x-warning, .x-caution, .x-note { margin: 0.9em 0; padding: 0.5em 0.9em 0.6em; border-radius: 4px; position: relative; }
 .x-warning { border: 2px solid var(--warn-c); background: color-mix(in srgb, var(--warn-c) 6%, var(--page-bg)); }

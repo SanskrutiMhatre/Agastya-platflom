@@ -1,4 +1,5 @@
 /** Modal dialogs, quick pickers and the command palette. */
+import { codeForType, pairing, typeForCode, typesOfCode, type PairedType } from '../core/dmTypeCodes';
 import { countryList, languageList } from '../core/isoCodes';
 import type { App } from './app';
 import type { DocumentEditor } from './editor';
@@ -320,25 +321,61 @@ export class Dialogs {
     let infoSel: HTMLSelectElement | null = null;
     if (pr && pr.codes.infoCode.length) { infoSel = h('select', { class: 'input' }) as HTMLSelectElement; f.info = infoSel; }
     const infoTitle = new Map((pr?.codes.infoCode ?? []).map((c) => [c.code, c.title]));
-    const fillInfo = (t: (typeof TEMPLATES)[number]) => {
+    // Module type <-> information code (core/dmTypeCodes.ts): each narrows or determines the other.
+    const paired: PairedType[] = TEMPLATES.map((t) => {
+      const adv = pr?.dmTypes.find((d) => d.schema === t.schema);
+      return { schema: t.schema, defaultCode: t.infoCode, recommended: [adv?.unresolved ? '' : adv?.defaultCode ?? '', ...(adv?.recommended ?? [])].filter(Boolean), // the host knows which defaults the specification confirms; without one, a template that asks for the code to be set is a placeholder
+        unresolved: adv ? adv.unresolved : /set the information code/i.test(t.infoName) ? t.infoName : null };
+    });
+    const enabledSet = new Set(infoTitle.keys());
+    const fullPairing = pairing(paired, enabledSet);
+    const offeredPairing = new Map([...fullPairing].filter(([k]) => types.some((t) => t.schema === k)));
+    const nameOfType = (s: string) => { const t = TEMPLATES.find((x) => x.schema === s); return t ? typeName(t) : s; };
+    const allInfo = h('input', { type: 'checkbox', 'data-testid': 'newdm-all-info' }) as HTMLInputElement;
+    const allInfoRow = h('label', { class: 'check newdm-allinfo' }, allInfo, h('span', null, 'Also list the information codes of other module types'));
+    const infoLabel = (code: string) => `${code} – ${infoTitle.get(code)?.slice(0, 70) ?? 'not enabled for this project'}`;
+    /** The information codes offered now: those of the chosen type; every enabled code when asked for, or when the type is paired with none. */
+    const fillInfo = (value: string) => {
       const sel = infoSel!;
-      const adv = pr!.dmTypes.find((d) => d.schema === t.schema);
-      // the type's own default is always shown (flagged when the project has not enabled it); other suggestions only when enabled
-      const suggested = [...new Set([t.infoCode, ...[adv?.defaultCode ?? '', ...(adv?.recommended ?? [])].filter((c) => infoTitle.has(c))].filter(Boolean))];
+      const own = schema ? fullPairing.get(schema) ?? [] : [];
+      const everything = allInfo.checked || !own.length;
       clear(sel);
-      const label = (c: string) => `${c} – ${infoTitle.get(c)?.slice(0, 70) ?? (c === t.infoCode ? t.infoName + ' (not enabled for this project)' : 'not enabled for this project')}`;
-      sel.appendChild(h('optgroup', { label: 'Suggested for this type' }, ...suggested.map((c) => h('option', { value: c }, label(c)))));
-      const others = [...infoTitle.keys()].filter((c) => !suggested.includes(c));
-      if (others.length) sel.appendChild(h('optgroup', { label: 'Every code enabled for this project' }, ...others.map((c) => h('option', { value: c }, label(c)))));
-      sel.value = t.infoCode;
+      if (!value) sel.appendChild(h('option', { value: '' }, '— choose —'));
+      if (own.length) sel.appendChild(h('optgroup', { label: `Information codes of ${nameOfType(schema)}` }, ...own.map((c) => h('option', { value: c }, infoLabel(c)))));
+      const others = everything ? [...infoTitle.keys()].filter((c) => !own.includes(c)) : value && !own.includes(value) ? [value] : [];
+      if (others.length) sel.appendChild(h('optgroup', { label: own.length ? 'Other information codes' : 'Information codes of this project' }, ...others.map((c) => h('option', { value: c }, infoLabel(c)))));
+      sel.value = value;
+    };
+    /** The types the list offers: all of them, or, while an information code leaves the choice open, those that use it first. */
+    const drawTypes = (candidates: string[] | null) => {
+      const opt = (t: (typeof TEMPLATES)[number]) => h('option', { value: t.schema }, typeName(t));
+      clear(typeSel);
+      if (!candidates) { for (const t of types) typeSel.appendChild(opt(t)); }
+      else typeSel.append(
+        h('option', { value: '' }, '— choose a module type —'),
+        h('optgroup', { label: `Valid for information code ${f.info.value}` }, ...types.filter((t) => candidates.includes(t.schema)).map(opt)),
+        h('optgroup', { label: 'Other types (changes the information code)' }, ...types.filter((t) => !candidates.includes(t.schema)).map(opt)),
+      );
+      typeSel.value = schema;
     };
     const showInfoNote = () => {
-      const t = TEMPLATES.find((x) => x.schema === schema);
-      const adv = pr?.dmTypes.find((d) => d.schema === schema);
       infoNote.textContent = '';
-      if (!infoSel || !t) return;
-      if (adv?.unresolved && infoSel.value === t.infoCode) infoNote.textContent = `Unconfirmed default: ${adv.unresolved} Change it if you know the right code.`;
-      else infoNote.textContent = infoTitle.get(infoSel.value) ?? '';
+      const code = f.info.value.toUpperCase();
+      const adv = pr?.dmTypes.find((d) => d.schema === schema);
+      const t = TEMPLATES.find((x) => x.schema === schema);
+      const users = typesOfCode(offeredPairing, code);
+      const parts: string[] = [];
+      if (!schema) parts.push(`Information code ${code} is used by ${users.map(nameOfType).join(' and ')}. Choose the module type.`);
+      else if (!code) parts.push(`${nameOfType(schema)} has no confirmed default information code: choose one.`);
+      else if (!fullPairing.get(schema)?.length) parts.push(`S1000D names no information code for ${nameOfType(schema)}: the one you choose is kept.`);
+      else if (!users.length) {
+        const elsewhere = typesOfCode(fullPairing, code);
+        parts.push(elsewhere.length ? `Information code ${code} belongs to ${elsewhere.map(nameOfType).join(', ')}, which this project does not offer.` : `S1000D pairs no module type with information code ${code}: the type stays as chosen.`);
+      } else if (!users.includes(schema)) parts.push(`Information code ${code} is not one of ${nameOfType(schema)}’s codes.`);
+      else if (users.length > 1) parts.push(`Also used by ${users.filter((s) => s !== schema).map(nameOfType).join(', ')}.`);
+      if (adv?.unresolved && t && code === t.infoCode) parts.push(`Unconfirmed default: ${adv.unresolved}`);
+      if (infoSel && infoTitle.get(code)) parts.push(infoTitle.get(code)!);
+      infoNote.textContent = parts.join(' ');
     };
     // SNS: system -> subsystem (sub + sub-sub) -> assembly suggestions
     let snsSub: HTMLSelectElement | null = null;
@@ -394,8 +431,9 @@ export class Dialogs {
       const code = f.info.value.toUpperCase();
       f.infoName.value = infoNameOf(code) || (t && code === t.infoCode ? t.infoName : f.infoName.value);
     };
-    f.info.addEventListener('input', () => { fillName(); showInfoNote(); update(); });
-    f.info.addEventListener('change', () => { fillName(); showInfoNote(); update(); });
+    let onInfo = () => { /* set below, once the type controls exist */ };
+    f.info.addEventListener('input', () => onInfo());
+    f.info.addEventListener('change', () => onInfo());
     const read = (): NewDmOptions => ({
       ...o,
       issue: f.issue.value,
@@ -429,6 +467,7 @@ export class Dialogs {
     };
     const errs = (v: NewDmOptions) => {
       const e = validateDmcParts(v.code);
+      if (!v.schema) e.unshift(`Choose the module type: information code ${v.code.infoCode} is used by more than one.`);
       const clash = host?.identityTaken?.(keyOf(v));
       if (clash) e.push(`Already in this project: ${clash}. A data module exists once per project - change the code, issue or language.`);
       if (!/^[a-z]{2,3}$/.test(v.language)) e.push('Language: ISO 639 code (e.g. en)');
@@ -438,7 +477,7 @@ export class Dialogs {
       if (!v.techName.trim()) e.push('Technical name is required');
       if (!/^[A-Z0-9]{5}$/.test(v.enterpriseCode)) e.push('Enterprise code: 5 characters (CAGE / NCAGE)');
       if (!v.enterpriseName.trim()) e.push('Enterprise name is required');
-      if (pr && pr.codes.infoCode.length && !infoTitle.has(v.code.infoCode)) e.push(`Information code ${v.code.infoCode} is not enabled for this project (Project configuration → Information codes).`);
+      if (pr && pr.codes.infoCode.length && v.code.infoCode && !infoTitle.has(v.code.infoCode)) e.push(`Information code ${v.code.infoCode} is not enabled for this project (Project configuration → Information codes).`);
       if (snsOn && pr!.snsEnforced && v.schema !== 'brex' && !/applic|condcross|prdcross/i.test(v.schema)) {
         const sub = `${v.code.subSystemCode}${v.code.subSubSystemCode}`;
         const has = (path: string) => structures.some((x) => x.nodes.some((n) => n.path === path));
@@ -454,24 +493,41 @@ export class Dialogs {
       clear(errors);
       if (e.length) errors.appendChild(h('ul', null, ...e.map((x) => h('li', null, x))));
     };
-    // Choosing a type fills in its own information code and name.
-    const applyType = () => {
-      const t = TEMPLATES.find((x) => x.schema === typeSel.value) ?? TEMPLATES[0];
-      schema = t.schema;
-      if (infoSel) fillInfo(t); else setValue(f.info, t.infoCode, `${t.infoCode} – ${t.infoName}`);
-      nameEdited = false;
-      f.infoName.value = t.infoName;
+    // A newly chosen type fills in an information code it is paired with; `fromCode` keeps the code that determined the type.
+    const applyType = (fromCode = false) => {
+      schema = typeSel.value;
+      const t = TEMPLATES.find((x) => x.schema === schema);
+      drawTypes(null);
+      learnRow.style.display = schema === 'learning' ? '' : 'none';
+      if (!t) { typeHint.textContent = ''; showInfoNote(); update(); return; }
+      if (!fromCode) {
+        const code = codeForType(fullPairing, paired.find((x) => x.schema === schema)!, f.info.value.toUpperCase());
+        if (infoSel) fillInfo(code); else f.info.value = code;
+        nameEdited = false;
+        f.infoName.value = t.infoName;
+      } else if (infoSel) fillInfo(f.info.value);
       fillName();
-      learnRow.style.display = t.schema === 'learning' ? '' : 'none';
       showInfoNote();
-      typeHint.textContent = `${t.description} · ${t.schema}.xsd · info code ${t.infoCode}`;
+      typeHint.textContent = `${t.description} · ${t.schema}.xsd`;
       // A free-code suggestion made for the PREVIOUS type must not carry over: start from the code the wizard opened with (or the
       // author typed), then move on only if THIS type's identity is taken. (A BREX data module, for one, must keep assembly 00.)
       if (!assyEdited) f.assy.value = assyBase;
       suggestFree();
       update();
     };
-    typeSel.addEventListener('change', applyType);
+    onInfo = () => {
+      const code = f.info.value.toUpperCase();
+      const choice = code.length === 3 ? typeForCode(offeredPairing, code, schema) : null;
+      if (choice?.kind === 'type' && choice.schema !== schema) { schema = choice.schema; typeSel.value = schema; applyType(true); return; }
+      if (choice?.kind === 'ambiguous') { schema = ''; drawTypes(choice.candidates); typeHint.textContent = ''; learnRow.style.display = 'none'; if (infoSel) fillInfo(code); }
+      else if (!schema && choice) { schema = (types.find((t) => t.schema === 'descript') ?? types[0]).schema; applyType(true); return; }
+      fillName(); showInfoNote();
+      // the code is part of the identity: move off a taken one, unless the author set the assembly code themselves
+      if (!assyEdited) { f.assy.value = assyBase; suggestFree(); }
+      update();
+    };
+    allInfo.addEventListener('change', () => { fillInfo(f.info.value); showInfoNote(); });
+    typeSel.addEventListener('change', () => applyType());
     Object.values(f).forEach((c) => c.addEventListener('input', update));
     const dmcRow = h('div', { class: 'dmc-row' },
       field('Model ident', f.mic, undefined, 'w-mic'), field('Sys diff', f.sdc, undefined, 'w-s'), field('System', f.sys, undefined, 'w-s'),
@@ -484,7 +540,7 @@ export class Dialogs {
       h('div', { class: 'form-section' }, 'Data module type'),
       h('div', { class: 'form-grid' }, field('Type', typeSel), field('S1000D issue', f.issue)),
       typeHint,
-      h('div', { class: 'form-section' }, 'Data module code'), snsStructure ? h('div', { class: 'form-grid' }, field('SNS structure', snsStructure)) : null, dmcRow, snsOn ? assyList : null, infoNote, learnRow, preview,
+      h('div', { class: 'form-section' }, 'Data module code'), snsStructure ? h('div', { class: 'form-grid' }, field('SNS structure', snsStructure, 'The new data module is associated with it.')) : null, dmcRow, snsOn ? assyList : null, infoSel ? allInfoRow : null, infoNote, learnRow, preview,
       h('div', { class: 'form-section' }, 'Identification'),
       h('div', { class: 'form-grid' }, field('Technical name', f.tech), field('Information name', f.infoName), field('Language', f.lang), field('Country', f.country), field('Issue number', f.issueNo), field('In work', f.inWork), field('Security classification', f.sec), applicField),
       h('div', { class: 'form-section' }, 'Responsible partner company / originator'),
@@ -493,6 +549,8 @@ export class Dialogs {
         ...(f.orgCode ? [field('Originator', f.orgCode), field('Originator name', f.orgName)] : [])),
       errors,
     );
+    if (infoSel) fillInfo(TEMPLATES.find((x) => x.schema === schema)?.infoCode ?? '');
+    f.info.value = TEMPLATES.find((x) => x.schema === schema)?.infoCode ?? f.info.value;
     applyType();
     modal('New data module', body, [
       { label: 'Cancel' },
@@ -508,7 +566,8 @@ export class Dialogs {
           this.app.saveSettings();
           const xml = buildDataModule(v);
           const name = preview.textContent!;
-          await this.app.openText(xml, name, null, { isNew: true });
+          const opened = await this.app.openText(xml, name, null, { isNew: true });
+          if (opened && snsStructure) this.app.host?.chooseSns?.(opened, snsStructure.value);
         },
       },
     ], { width: '880px' });
@@ -979,11 +1038,14 @@ export class Dialogs {
     ], { width: '560px' });
   }
 
-  symbolPicture(ed: DocumentEditor) {
-    const chooser = graphicChooser(this.app, ed);
+  symbolPicture(ed: DocumentEditor, file?: File) {
+    const chooser = graphicChooser(this.app, ed, file ? { file } : {});
+    const inCell = !!ed.tableCell();
     const height = input('5', { type: 'number', min: '1', max: '100', step: '0.5' });
     const err = h('div', { class: 'form-errors', role: 'alert' });
-    const body = h('div', null, chooser.el, field('Height (mm)', height), err);
+    const body = h('div', null,
+      inCell ? h('p', { class: 'confirm-text' }, 'A picture in a table cell is a symbol. Click it afterwards to change its size.') : null,
+      chooser.el, field('Height (mm)', height, 'The width follows the picture. 1 to 100 mm.'), err);
     modal('Picture symbol', body, [
       { label: 'Cancel' },
       {

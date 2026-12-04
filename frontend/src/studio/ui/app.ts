@@ -75,6 +75,8 @@ export interface StudioHost {
   nextIcn?(parts: IcnParts): Promise<string>;
   createIcn?(parts: IcnParts, file: File): Promise<{ icn: string; fileName: string }>;
   storeIcn?(icn: string, file: File): Promise<{ icn: string; fileName: string }>;
+  /** The SNS structure the author numbered a new data module from: it is associated with it when the module is first saved. */
+  chooseSns?(ed: DocumentEditor, setId: string): void;
   /** The file (or label) already holding this identity - "CODE|ISSUE-INWORK|LANG-COUNTRY", upper case - or null when it is free. */
   identityTaken?(key: string): string | null;
   /** What the PDF engine formats a quick preview with (title, classification...): owned by the project's settings. */
@@ -1023,7 +1025,7 @@ export class App {
     const images = list.filter(isImage);
     const xmls = list.filter((f) => !isImage(f) && (/\.xml$/i.test(f.name) || f.type.includes('xml')));
     for (const f of xmls) await this.openText(await readXmlFile(f), f.name, null);
-    if (images.length && (ed ?? this.active)) this.openFigureDialog((ed ?? this.active)!, images[0]);
+    if (images.length && (ed ?? this.active)) this.insertPicture((ed ?? this.active)!, images[0]);
     else if (images.length) {
       for (const f of images) await this.images.add(f, ImageStore.icnName(f.name));
       this.toast(`Linked ${images.length} image(s)`, 'info');
@@ -1375,6 +1377,12 @@ export class App {
     this.setRightTab('attributes');
     if (ed.currentElement() !== el) ed.selectElement(el);
     setTimeout(() => this.attributes.focusFirst(), 50);
+  }
+
+  /** A picture at the caret: in a table cell it is a symbol (S1000D has no figure there), anywhere else a figure. */
+  insertPicture(ed: DocumentEditor, file?: File) {
+    if (ed.tableCell()) this.dialogs.symbolPicture(ed, file);
+    else this.openFigureDialog(ed, file);
   }
 
   openFigureDialog(ed: DocumentEditor, file?: File) {

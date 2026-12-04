@@ -75,3 +75,34 @@ test('JSG: a symbol in a table cell is valid, counted as used, kept by the seria
   assert.ok(pdf.n >= 1); assert.match(pdf.text, /Ω/);
   assert.match(fs.readFileSync(path.join(p.dir, 'jsg-output.fo'), 'utf8'), /lamp\.png[^>]*content-height="6mm"/);
 });
+
+test('S1000D: a symbol in a table entry prints in both engines, and one wider than its cell is fitted to it', { timeout: 600000 }, async () => {
+  const m = new h.Client('admin'); await m.post('/api/auth/login', { username: 'admin', password: PW });
+  const made = await m.post('/api/team/users', { username: 'symp', fullName: 'Sym PM', role: 'project_manager' });
+  const p = new h.Client('symp'); await p.post('/api/auth/login', { username: 'symp', password: made.json.tempPassword }); await p.post('/api/auth/onboarding', { username: 'symp', password: PW });
+  const pid = (await p.post('/api/projects/sample')).json.project.id; const U = `/api/projects/${pid}`;
+  const ICN = 'ICN-SYM-A-000000-A-00001-00001-A-001-01';
+  const form = new FormData(); form.append('kind', 'icn'); form.append('files', new Blob([PNG], { type: 'image/png' }), `${ICN}.png`);
+  assert.equal((await p.req('POST', `${U}/graphics`, form)).status, 201);
+  const file = 'DMC-S1KSTUDIO-A-29-10-00-00A-040A-D_001-00_EN-US.XML';
+  const d = (await p.get(`${U}/dms/${file}`)).json;
+  const sym = (mm) => `<symbol infoEntityIdent="${ICN}" reproductionHeight="${mm}mm"/>`;
+  const table = `<table><tgroup cols="3"><tbody><row><entry><para>Lampcell ${sym(7)}</para></entry><entry><para>${sym(100)}</para></entry><entry><para>c</para></entry></row></tbody></tgroup></table>`;
+  const at = d.xml.lastIndexOf('</levelledPara>');
+  let xml = d.xml.slice(0, at) + table + d.xml.slice(at);
+  xml = xml.replace(/(<!DOCTYPE dmodule \[)/, `$1\n<!NOTATION png SYSTEM "png">\n<!ENTITY ${ICN} SYSTEM "${ICN}.png" NDATA png>`);
+  if (!xml.includes(`<!ENTITY ${ICN}`)) xml = xml.replace(/(<dmodule[\s>])/, `<!DOCTYPE dmodule [\n<!NOTATION png SYSTEM "png">\n<!ENTITY ${ICN} SYSTEM "${ICN}.png" NDATA png>\n]>\n$1`);
+  const saved = await p.put(`${U}/dms/${file}`, { xml, baseHash: d.hash });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  const dir = require('../dist/context').projectDirFor(pid);
+  const walk = (x) => fs.readdirSync(x, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(x, e.name)) : e.name.endsWith('.fo') ? [path.join(x, e.name)] : []));
+  for (const pipeline of ['s1000dtofo', 's1000dtojss']) {
+    assert.equal((await p.patch(U, { pipeline })).status, 200);
+    const built = await p.post(`${U}/publish`, {}); assert.equal(built.status, 200, `${pipeline}: ${JSON.stringify(built.json).slice(0, 600)}`);
+    const newest = walk(dir).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+    const graphics = fs.readFileSync(newest, 'utf8').match(/<fo:external-graphic[^>]*ICN-SYM[^>]*>/g) ?? [];
+    const big = graphics.find((g) => /content-height="100mm"/.test(g));
+    assert.ok(big, `${pipeline}: ${graphics.join('\n')}`);
+    assert.match(big, /width="100%"/, `${pipeline}: fitted to the cell`); assert.match(big, /content-width="scale-down-to-fit"/);
+  }
+});

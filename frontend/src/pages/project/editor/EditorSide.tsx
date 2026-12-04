@@ -8,6 +8,8 @@ import { Icon } from '../../../components/Icon';
 import { ConfirmModal, Modal, errText, useAsync } from '../../../components/ui';
 import { canWrite, type ProjectCtx } from '../../../layouts/ProjectShell';
 import { CirPicker } from '../../../components/CirPicker';
+import { DmDetailsFor } from '../../../components/DmLabels';
+import { dmManagerApi } from '../../../api/dmManager';
 import { canImportPackage } from '../../../lib/roles';
 import { ImportPackageDialog } from './ImportPackageDialog';
 import { studio, useStudio } from '../../../lib/studioSession';
@@ -53,11 +55,19 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
     return n;
   });
 
+  // labels (the manuals a module belongs to): read only once the author asks for the label filter, so opening the editor costs nothing more
+  const [labelBar, setLabelBar] = useState(false);
+  const [label, setLabel] = useState('');
+  const [details, setDetails] = useState<string | null>(null);
+  const [labelTick, setLabelTick] = useState(0);
+  const labelled = useAsync(() => (labelBar ? dmManagerApi.overview(ctx.id) : Promise.resolve(null)), [ctx.id, labelBar, labelTick, refreshKey]);
+  const labelFiles = useMemo(() => (label && labelled.data ? new Set(labelled.data.dms.filter((d) => d.labels.includes(label)).map((d) => d.file)) : null), [label, labelled.data]);
+
   const openMap = useMemo(() => new Map(docs.filter((d) => d.file).map((d) => [d.file!, d])), [docs]);
   const untitled = docs.filter((d) => !d.file);
   const byFile = useMemo(() => new Map((list.data ?? []).map((d) => [d.file, d])), [list.data]);
   const match = (d: { file: string; title?: string; dmc?: string; techName?: string; infoName?: string }) =>
-    !q || `${d.file} ${d.title ?? ''} ${d.techName ?? ''} ${d.infoName ?? ''} ${d.dmc ?? ''}`.toLowerCase().includes(q.toLowerCase());
+    (!labelFiles || labelFiles.has(d.file)) && (!q || `${d.file} ${d.title ?? ''} ${d.techName ?? ''} ${d.infoName ?? ''} ${d.dmc ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
   const open = (file: string) => { studio.openDm(file).catch((e) => toast(errText(e), 'error')); };
 
@@ -161,6 +171,7 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
           </span>
         ) : null}
         {locked ? <Icon name="lock" size={13} className="ico sm" /> : null}
+        {isCir ? null : <button className="icon-btn ed-node-del" aria-label={`Labels and details of ${file}`} title="Labels and details" data-testid="dm-row-details" onClick={() => setDetails(file)}><Icon name="flag" size={13} /></button>}
         {writable && mayDelete ? <button className="icon-btn ed-node-del" aria-label={`Delete ${file}`} title="Delete" onClick={() => setDel(file)}><Icon name="trash" size={13} /></button> : null}
       </div>
     );
@@ -169,7 +180,7 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
   const rowTitle = (techName: string | undefined, infoName: string | undefined, fallback: string) => techName ? (infoName ? `${techName} - ${infoName}` : techName) : fallback;
 
   const matchNode = (n: Extract<ExploreNode, { kind: 'dm' }>) => match({ file: n.file, title: n.title, dmc: n.dmc, infoName: n.infoName, techName: byFile.get(n.file)?.techName });
-  const treeOpts = { closed, q, match: matchNode };
+  const treeOpts = { closed, q: labelFiles ? q || ' ' : q, match: matchNode };   // any filter opens the chapters and hides the empty ones
 
   /** Draws the laid-out tree (publicationTree.ts): chapters with their modules, in publication order. */
   const renderItems = (items: TreeItem[]): React.ReactNode[] => items.map((it) => {
@@ -213,6 +224,7 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
                 <div className="menu-label">Show</div>
                 <button type="button" className="item" aria-pressed={view === 'tree'} onClick={menuAct(() => setView('tree'))} data-testid="view-tree"><Icon name="book" size={16} className="ico" />Publication<span className="k faint">{view === 'tree' ? '✓' : ''}</span></button>
                 <button type="button" className="item" aria-pressed={view === 'all'} onClick={menuAct(() => setView('all'))} data-testid="view-all" title={`${total} data modules`}><Icon name="file" size={16} className="ico" />All<span className="k faint">{view === 'all' ? '✓' : ''}</span></button>
+                <button type="button" className="item" aria-pressed={labelBar} onClick={menuAct(() => { setLabelBar((v) => !v); setLabel(''); })} data-testid="filter-labels"><Icon name="flag" size={16} className="ico" />Filter by label<span className="k faint">{labelBar ? '✓' : ''}</span></button>
                 <div className="sep" />
               </>}
               {writable ? <>
@@ -236,6 +248,14 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
       <div className="search-box">
         <input className="input search" placeholder="Filter by title, code or file…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }} aria-label="Filter data modules" />
       </div>
+      {labelBar ? (
+        <div className="search-box">
+          <select className="select" aria-label="Filter data modules by label" data-testid="explorer-label" value={label} disabled={!labelled.data} onChange={(e) => setLabel(e.target.value)}>
+            <option value="">{labelled.error || (!labelled.data ? 'Loading labels…' : labelled.data.labels.length ? 'All labels' : 'No labels yet')}</option>
+            {(labelled.data?.labels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name} ({l.count})</option>)}
+          </select>
+        </div>
+      ) : null}
       <div className="tree-scroll" data-testid="dm-list" ref={listBox}>
         <div className="tree focused" role="tree" aria-label={view === 'tree' ? 'Data modules by publication chapter' : 'All data modules'}>
           {untitled.map((d) => (
@@ -253,7 +273,7 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
               {tree}
               {unplaced.length ? (
                 <div data-testid="unplaced-group" role="group">
-                  <div className="v2-chap static node group" title="Not placed in the publication yet. Add them from the Publication tab."><span className="twist" /><Icon name="folder" size={16} className="ico" /><span className="label trunc">Not in the publication</span><span className="meta">{unplaced.length}</span></div>
+                  <div className="v2-chap static node group" title="Unassigned: not in the publication yet. Drag them into a chapter on the Publication page."><span className="twist" /><Icon name="folder" size={16} className="ico" /><span className="label trunc">Not in the publication</span><span className="meta">{unplaced.length}</span></div>
                   {unplacedShown.map((d) => row({ file: d.file, title: rowTitle(d.techName, d.infoName, d.dmc), sub: d.infoName || d.dmc, indent: 1 }))}
                 </div>
               ) : null}
@@ -269,11 +289,12 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
         </div>
       </div>
       <div className="tree-foot" aria-live="polite">
-        <span>{q ? `${view === 'all' ? rows.length : treeTotal} of ${total} match` : `${total} module${total === 1 ? '' : 's'}`}</span>
+        <span>{q || labelFiles ? `${view === 'all' ? rows.length : treeTotal} of ${total} match` : `${total} module${total === 1 ? '' : 's'}`}</span>
         {errorsTotal ? <span className="ed-foot-bad">{errorsTotal} error{errorsTotal === 1 ? '' : 's'}</span> : null}
         {drafts ? <span className="ed-foot-warn">{drafts} draft{drafts === 1 ? '' : 's'}</span> : null}
         {unsaved ? <span className="ed-foot-warn">{unsaved} unsaved</span> : null}
       </div>
+      {details ? <DmDetailsFor projectId={ctx.id} file={details} can={writable} onClose={() => setDetails(null)} onChanged={() => setLabelTick((t) => t + 1)} /> : null}
       {picking ? <CirPicker projectId={ctx.id} existing={new Set((list.data ?? []).map((d) => d.file))} onClose={() => setPicking(false)} onAdded={() => { list.reload(); explore.reload(); void studio.refreshProjectData(); ctx.reload(); }} /> : null}
       {packageOpen ? <ImportPackageDialog projectId={ctx.id} can={ctx.can} onClose={() => setPackageOpen(false)} onChanged={onPackageChanged} /> : null}
       {refused ? (

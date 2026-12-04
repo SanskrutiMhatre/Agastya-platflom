@@ -5,7 +5,6 @@
 //   * the package import's grouped module writes (csdb.createDms): every module, its revision and its document identity, as before; a
 //     duplicate inside one group rolls the import back;
 //   * deleteDm marks the one document missing, exactly as a full sync of the project would;
-//   * the publication append (pm.ts appendedPmText / placeNewDm) writes the same bytes as the full rewrite, on several real publications;
 //   * BREX and applicability incremental: a validation after an edit equals a validation with every cache emptied.
 
 const test = require('node:test');
@@ -109,82 +108,6 @@ test('deleteDm marks the one document missing, as a full sync of the project wou
   // created again: the same identity comes back
   assert.equal((await author.post(`/api/projects/${pid}/dms`, { file: DM_PROC, xml: h.sample(DM_PROC) })).status, 201);
   const again = docIndex.resolve(pid, rel); assert.equal(again.id, before.id);
-});
-
-function realPms() {
-  const out = [];
-  const ann = path.join(__dirname, 'fixtures', 'importer', 'xignal-annexures');
-  for (const f of fs.readdirSync(ann).filter((x) => /^PMC-.*\.xml$/i.test(x)).slice(0, 6)) out.push([f, fs.readFileSync(path.join(ann, f), 'utf8')]);
-  out.push(['jssdm PMC', fs.readFileSync(path.join(__dirname, 'fixtures', 'jssdm', 'PMC-FIXT-12345-00001-00_001-00_EN-GB.xml'), 'utf8')]);
-  // the bench's 1,000-entry one-line publication (as a package brings it)
-  const refs = []; for (let i = 1; i <= 1000; i++) refs.push(`<pmEntry><pmEntryTitle>M${i}</pmEntryTitle><dmRef><dmRefIdent><dmCode modelIdentCode="EXAMPLE" systemDiffCode="A" systemCode="00" subSystemCode="${Math.floor(i / 1000) % 10}" subSubSystemCode="${Math.floor(i / 100) % 10}" assyCode="${String(i % 100).padStart(2, '0')}" disassyCode="00" disassyCodeVariant="A" infoCode="040" infoCodeVariant="A" itemLocationCode="D"/></dmRefIdent></dmRef></pmEntry>`);
-  out.push(['1000 entries', `<?xml version="1.0"?><pm><identAndStatusSection><pmAddress><pmIdent><pmCode modelIdentCode="EXAMPLE" pmIssuer="00000" pmNumber="00001" pmVolume="00"/><language languageIsoCode="en" countryIsoCode="GB"/><issueInfo issueNumber="001" inWork="00"/></pmIdent><pmAddressItems><issueDate year="2025" month="01" day="01"/><pmTitle>Perf</pmTitle><shortPmTitle>P</shortPmTitle></pmAddressItems></pmAddress><pmStatus><security securityClassification="01"/></pmStatus></identAndStatusSection><content>${refs.join('')}</content></pm>`]);
-  // an empty publication and one with an XInclude entry
-  out.push(['empty', '<?xml version="1.0"?><pm><identAndStatusSection><pmAddress><pmIdent><pmCode modelIdentCode="E" pmIssuer="00000" pmNumber="00002" pmVolume="00"/></pmIdent></pmAddress><pmStatus><security securityClassification="01"/></pmStatus></identAndStatusSection><content></content></pm>']);
-  out.push(['include', '<?xml version="1.0"?><pm xmlns:xi="http://www.w3.org/2001/XInclude"><identAndStatusSection><pmAddress><pmIdent><pmCode modelIdentCode="E" pmIssuer="00000" pmNumber="00003" pmVolume="00"/></pmIdent></pmAddress><pmStatus><security securityClassification="02"/></pmStatus></identAndStatusSection><content><pmEntry><pmEntryTitle>Ch &amp; 1</pmEntryTitle><pmEntry><xi:include href="csdb/DMC-A.xml"/></pmEntry></pmEntry></content></pm>']);
-  return out;
-}
-
-test('the publication append writes exactly the bytes of the full rewrite (several real publications)', async () => {
-  const pm = require('../dist/services/pm');
-  const pmc = require('../vendor/engine/pmc');
-  const abs = pm.pmPath(pid);
-  const entry = { type: 'dm', title: 'New & <module>', dmCode: { modelIdentCode: 'S1KSTUDIO', systemDiffCode: 'A', systemCode: '29', subSystemCode: '1', subSubSystemCode: '0', assyCode: '00', disassyCode: '00', disassyCodeVariant: 'A', infoCode: '040', infoCodeVariant: 'A', itemLocationCode: 'D' }, techName: 'New & <module>', infoName: 'Description "x"' };
-  let compared = 0;
-  for (const [name, text] of realPms()) {
-    fs.writeFileSync(abs, text);
-    pm.writePm(pid, pmc.parsePm(text), true);                         // the full path: the file is now one writePm wrote
-    let E = fs.readFileSync(abs, 'utf8');
-    let kept = pmc.parsePm(E);
-    let got = pm.appendedPmText(E, kept, entry);
-    if (!got) {
-      // the first rewrite of a foreign file may still change its header the next time (a completed <responsiblePartnerCompany> is read
-      // back with an <enterpriseName>): then the append refuses, correctly, and the full rewrite after it is a fixed point
-      pm.writePm(pid, kept, true);
-      E = fs.readFileSync(abs, 'utf8'); kept = pmc.parsePm(E);
-      got = pm.appendedPmText(E, kept, entry);
-    }
-    assert.ok(got, `${name}: the append path applies`);
-    pm.writePm(pid, { ...kept, entries: [...kept.entries, entry] }, true);
-    const F = fs.readFileSync(abs, 'utf8');
-    assert.equal(got.text, F, `${name}: appended text = full rewrite`);
-    assert.deepEqual(JSON.parse(JSON.stringify(got.entry)), JSON.parse(JSON.stringify(pmc.parsePm(F).entries.at(-1))), `${name}: the kept entry = a fresh parse`);
-    compared++;
-  }
-  assert.ok(compared >= 9);
-  // a file not written by writePm (edited by hand): no append, the full path
-  const E = fs.readFileSync(abs, 'utf8');
-  assert.equal(pm.appendedPmText(E.replace('</pm>\n', '</pm>\n\n'), pmc.parsePm(E), entry), null);
-});
-
-test('placeNewDm appends (same bytes as the full rewrite) and the kept model equals a fresh parse', async () => {
-  const pm = require('../dist/services/pm');
-  const pmc = require('../vendor/engine/pmc');
-  const csdb = require('../dist/services/csdb');
-  const abs = pm.pmPath(pid);
-  // a publication the full path wrote, with the module already there
-  fs.writeFileSync(abs, realPms().find(([n]) => n === '1000 entries')[1]);
-  pm.writePm(pid, pmc.parsePm(fs.readFileSync(abs, 'utf8')), true);
-  pm.writePm(pid, pmc.parsePm(fs.readFileSync(abs, 'utf8')), true);   // the fixed point (see the test above)
-  const E = fs.readFileSync(abs, 'utf8');
-  await csdb.deleteDm(pid, DM_PROC, { id: 'x', username: 'x', role: 'admin' }, 'owner');
-  const stats = { ...pm.placeStats };
-  assert.equal((await author.post(`/api/projects/${pid}/dms`, { file: DM_PROC, xml: h.sample(DM_PROC) })).status, 201);
-  assert.equal(pm.placeStats.appended, stats.appended + 1, 'placed by the append path');
-  const G = fs.readFileSync(abs, 'utf8');
-  const kept = pm.readPm(pid);
-  // the full rewrite from the same starting file
-  const d = csdb.dmSummaryOf(pid, DM_PROC);
-  fs.writeFileSync(abs, E);
-  pm.writePm(pid, { ...pmc.parsePm(E), entries: [...pmc.parsePm(E).entries, { type: 'dm', title: d.techName || d.dmc, dmCode: d.dmCodeAttrs, techName: d.techName, infoName: d.infoName }] }, true);
-  assert.equal(G, fs.readFileSync(abs, 'utf8'));
-  assert.equal(kept.counts.dms, 1001);
-  fs.writeFileSync(abs, G);
-  assert.deepEqual(JSON.parse(JSON.stringify(pm.readPm(pid).entries)), JSON.parse(JSON.stringify(pm.parseModel(G).entries)));
-  // a second create appends again on top of the first
-  await csdb.deleteDm(pid, DM_IPD, { id: 'x', username: 'x', role: 'admin' }, 'owner').catch(() => undefined);
-  assert.equal((await author.post(`/api/projects/${pid}/dms`, { file: DM_IPD, xml: h.sample(DM_IPD) })).status, 201);
-  assert.equal(pmc.countEntries(pmc.parsePm(fs.readFileSync(abs, 'utf8')).entries).dms, 1002);
 });
 
 test('BREX and applicability incremental: a validation after an edit equals one with every cache emptied', async () => {

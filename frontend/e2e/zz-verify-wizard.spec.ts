@@ -84,10 +84,13 @@ for (const issue of ISSUES) {
       // the default information code of this type is pre-filled, and the issue is the chosen one
       const model = page.getByLabel('Model ident', { exact: true });
       if (first) await model.fill('WIZ');                        // an empty project asks for its model code once
-      expect(await page.getByLabel('Info code', { exact: true }).inputValue(), `${schema}: default info code`).toBe(infoCode);
+      // SCO content and wiring data have no confirmed default: nothing is chosen for the author, who picks it
+      const code = page.getByLabel('Info code', { exact: true });
+      if (schema === 'scocontent' || schema === 'wrngdata') { expect(await code.inputValue(), `${schema}: nothing is chosen`).toBe(''); await code.selectOption(schema === 'wrngdata' ? '031' : infoCode); }
+      expect(await code.inputValue(), `${schema}: info code`).toBe(schema === 'wrngdata' ? '031' : infoCode);
       expect(await issueSel.inputValue()).toBe(issue);
       // the assembly code belongs to THIS type: 00 unless another type already holds this identity (never left over from the previous type)
-      const wantAssy = String(infoCode === '000' ? placeholdersMade++ : 0).padStart(2, '0');
+      const wantAssy = String(infoCode === '000' && schema !== 'wrngdata' ? placeholdersMade++ : 0).padStart(2, '0');
       expect(await page.getByLabel('Assy', { exact: true }).inputValue(), `${schema} ${issue}: assembly code`).toBe(wantAssy);
       await page.getByRole('button', { name: 'Create', exact: true }).click();
       first = false;
@@ -106,8 +109,8 @@ for (const issue of ISSUES) {
       expect(doc.root).toBe('dmodule');
       expect(doc.body, `${schema} ${issue}: root element of the content`).toBe(root);
       expect(doc.url).toBe(`http://www.s1000d.org/S1000D_${issue}/xml_schema_flat/${schema}.xsd`);
-      expect(doc.info, `${schema}: info code in the generated module`).toBe(infoCode);
-      R.wizardOffered = true; R.wizardSchema = schema; R.wizardRoot = root; R.wizardInfoCode = infoCode;
+      expect(doc.info, `${schema}: info code in the generated module`).toBe(schema === 'wrngdata' ? '031' : infoCode);
+      R.wizardOffered = true; R.wizardSchema = schema; R.wizardRoot = root; R.wizardInfoCode = doc.info;
 
       // valid in the Studio, then saved
       await page.evaluate(async () => { const s = (window as any).studio; await s.validate(s.active, { live: false, xsd: true, brex: false }); });

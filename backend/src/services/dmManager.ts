@@ -5,7 +5,7 @@
 import crypto from 'crypto';
 import { bad, conflict, notFound } from './http';
 import { listDms, type DmSummary } from './csdb';
-import { listProjectSns, normalisePath, parseImport } from './sns';
+import { listProjectSns, normalisePath, parseImport, presetEntries } from './sns';
 import { readManager, writeManager, type Label, type LabelColor, type ManagerData, type SnsNodeLite, type SnsSet } from './dmManagerStore';
 import { publicationIndex } from './publications';
 
@@ -90,6 +90,10 @@ function known(projectId: string, v: unknown): string[] {
   return out;
 }
 
+export function assertSnsSet(projectId: string, setId: string): void {
+  if (setId !== MAIN_SET && !readManager(projectId).snsSets.some((s) => s.id === setId)) throw bad('No such SNS structure.', 'NO_SUCH_SET');
+}
+
 /** Add and remove labels on several modules, and/or set their SNS structure ('' = decide from the code again). */
 export function assign(projectId: string, body: Record<string, unknown>): { changed: number } {
   const data = readManager(projectId);
@@ -102,7 +106,7 @@ export function assign(projectId: string, body: Record<string, unknown>): { chan
   };
   const add = ids(body.add); const remove = ids(body.remove);
   const set = body.snsSet === undefined ? undefined : String(body.snsSet);
-  if (set && set !== MAIN_SET && !data.snsSets.some((s) => s.id === set)) throw bad('No such SNS structure.', 'NO_SUCH_SET');
+  if (set) assertSnsSet(projectId, set);
   for (const c of dmcs) {
     const next = [...new Set([...(data.assigned[c] ?? []), ...add])].filter((x) => !remove.includes(x));
     if (next.length) data.assigned[c] = next; else delete data.assigned[c];
@@ -130,7 +134,17 @@ function imported(body: Record<string, unknown>): Array<{ path: string; title: s
   if (r.errors.length) throw bad(`The SNS was not imported: ${r.errors.slice(0, 3).map((e) => `${e.line}: ${e.message}`).join('; ')}`, 'BAD_SNS_FILE');
   return r.nodes;
 }
-/** A new structure: empty, imported from CSV/JSON text, or a copy of the project's SNS or of another structure. */
+/** The entries of a preset as a structure holds them: those whose parent is there too. */
+function fromPreset(presetId: string): SnsNodeLite[] {
+  const { take } = presetEntries(presetId);
+  const paths = new Set(take.map((n) => normalisePath(n.path).path));
+  return cleanNodes(take.filter((n) => { const p = normalisePath(n.path); return p.level === 1 || paths.has(p.path.slice(0, p.path.lastIndexOf('/'))); }));
+}
+
+/**
+ * A new structure: empty, imported from CSV/JSON text, copied from a preset, the project's SNS or another structure.
+ * `dryRun` checks and answers what would be created, writing nothing.
+ */
 export function createSet(projectId: string, body: Record<string, unknown>): SnsSet {
   const data = readManager(projectId);
   if (data.snsSets.length >= 30) throw bad('A project holds at most 30 additional SNS structures.');
@@ -138,6 +152,7 @@ export function createSet(projectId: string, body: Record<string, unknown>): Sns
   if (n.toLowerCase() === 'project sns' || data.snsSets.some((s) => s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
   let nodes: SnsNodeLite[] = [];
   if (typeof body.text === 'string' && body.text.trim()) nodes = cleanNodes(imported(body));
+  else if (body.presetId) nodes = fromPreset(String(body.presetId));
   else if (body.copyOf === MAIN_SET) nodes = cleanNodes(listProjectSns(projectId));
   else if (body.copyOf) {
     const from = data.snsSets.find((s) => s.id === body.copyOf);
@@ -145,22 +160,40 @@ export function createSet(projectId: string, body: Record<string, unknown>): Sns
     nodes = from.nodes.map((x) => ({ ...x }));
   }
   const set = { id: id(), name: n, description: typeof body.description === 'string' ? body.description.trim().slice(0, 300) : '', nodes };
+  if (body.dryRun === true) return set;
   data.snsSets.push(set); writeManager(projectId, data);
   return set;
 }
-/** Rename, describe, replace the entries, or merge an imported file into a structure. */
+
+/** An entry that data modules of this structure are numbered from stays: removing it (or changing its code) would leave them outside it. */
+function assertUnused(projectId: string, data: ManagerData, set: SnsSet, next: SnsNodeLite[]): void {
+  const kept = new Set(next.map((x) => x.path));
+  const gone = set.nodes.filter((x) => !kept.has(x.path));
+  if (!gone.length) return;
+  const main = listProjectSns(projectId);
+  const mine = listDms(projectId).filter((d) => setOf(d, data, main) === set.id);
+  for (const g of gone) {
+    const used = mine.filter((d) => pathsOf(d)[g.level - 1] === g.path).length;
+    if (used) throw conflict(`${g.path} is used by ${used} data module${used === 1 ? '' : 's'} of this structure. Associate them with another structure first.`, 'IN_USE');
+  }
+}
+
+/** Rename, describe, replace the entries, or merge an imported file into a structure (`dryRun`: answer the result, write nothing). */
 export function updateSet(projectId: string, setId: string, body: Record<string, unknown>): SnsSet {
   const data = readManager(projectId);
   const set = data.snsSets.find((s) => s.id === setId);
   if (!set) throw notFound('No such SNS structure.');
   if (body.name !== undefined) {
     const n = name(body.name, 'The structure name');
-    if (data.snsSets.some((s) => s !== set && s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
+    if (n.toLowerCase() === 'project sns' || data.snsSets.some((s) => s !== set && s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
     set.name = n;
   }
   if (body.description !== undefined) set.description = String(body.description).trim().slice(0, 300);
-  if (Array.isArray(body.nodes)) set.nodes = cleanNodes(body.nodes as Array<{ path: string; title: string }>);
-  else if (typeof body.text === 'string' && body.text.trim()) set.nodes = cleanNodes([...set.nodes, ...imported(body)]);
+  let next: SnsNodeLite[] | null = null;
+  if (Array.isArray(body.nodes)) next = cleanNodes(body.nodes as Array<{ path: string; title: string }>);
+  else if (typeof body.text === 'string' && body.text.trim()) next = cleanNodes([...set.nodes, ...imported(body)]);
+  if (next) { assertUnused(projectId, data, set, next); set.nodes = next; }
+  if (body.dryRun === true) return set;
   writeManager(projectId, data);
   return set;
 }

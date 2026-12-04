@@ -142,6 +142,9 @@ test('wizard: all 21 types can be created from scratch, are valid in the Studio,
     const model = page.getByLabel('Model ident', { exact: true });
     if (i === 0) await model.fill('WIZ');                                   // an empty project asks for its model code once
     await page.getByLabel('Type', { exact: true }).selectOption(schema);
+    // SCO content and wiring data have no information code the specification names: nothing is chosen for the author
+    const code = page.getByLabel('Info code', { exact: true });
+    if (schema === 'scocontent' || schema === 'wrngdata') { await expect(code).toHaveValue(''); await code.selectOption(schema === 'wrngdata' ? '031' : '000'); }
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByTestId('dm-list').getByText('New, not saved to the project yet')).toBeVisible();
 

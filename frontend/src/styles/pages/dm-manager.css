@@ -1,7 +1,30 @@
-/* Data Module Manager, publications and the procedural template. Colours are tokens only. */
-.dmm-layout { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-@media (max-width: 960px) { .dmm-layout { grid-template-columns: minmax(0, 1fr); } }
-.dmm-nodes { display: flex; flex-direction: column; max-height: 60vh; overflow: auto; }
+/* SNS Management, data module labels and details, publications and the procedural template. Colours are tokens only. */
+.dmm-layout { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 1100px) { .dmm-layout { grid-template-columns: minmax(0, 1fr); } }
+.dmm-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.dmm-nodes { display: flex; flex-direction: column; gap: 1px; }
+.dmm-scroll { max-height: 52vh; overflow: auto; }
+.dmm-structure { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.dmm-structure:hover { background: var(--surface-hover); }
+.dmm-structure[aria-pressed="true"] { background: var(--surface-selected); border-color: var(--border-default); }
+.dmm-structure .dmm-dm { min-width: 0; }
+.dmm-structure .faint { font-size: var(--fs-2xs); }
+.dmm-entry { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.dmm-entry .dmm-node { flex: 1; min-width: 0; justify-content: flex-start; }
+.dmm-entry .dmm-node .count { margin-left: auto; }
+.dmm-twist { width: 22px; flex: none; }
+.dmm-code { flex: none; min-width: 3ch; font-size: var(--fs-2xs); }
+.dmm-entry-actions { display: flex; flex: none; visibility: hidden; }
+.dmm-entry:hover .dmm-entry-actions, .dmm-entry:focus-within .dmm-entry-actions { visibility: visible; }
+@media (hover: none) { .dmm-entry-actions { visibility: visible; } }
+.dmm-row-actions { white-space: nowrap; text-align: right; }
+.dmm-tags { gap: var(--space-1); }
+.dmm-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: var(--space-1) var(--space-3); border: 1px dashed var(--border-default); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
+.dmm-chip.on { border-style: solid; }
+.dmm-chip:disabled { cursor: default; opacity: 0.7; }
+.dmm-publist { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
+.dmm-problems { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+.dmm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .dmm-node { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 30px; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; white-space: pre; }
 .dmm-node:hover { background: var(--surface-hover); }
 .dmm-node[aria-pressed="true"] { background: var(--surface-selected); color: var(--text-link); }
@@ -20,3 +43,12 @@ textarea.input.dmm-text { height: auto; padding: var(--space-2) var(--space-3); 
 .dmm-meta { margin-top: var(--space-3); }
 .dmm-pm { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .dmm-pm .dmm-pm { margin: var(--space-2) 0 0 var(--space-6); }
+.dmm-group { margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--border-default); border-radius: var(--radius-md); min-width: 0; }
+.dmm-group legend { padding: 0 var(--space-2); color: var(--text-secondary); font-size: var(--fs-2xs); }
+.dmm-icn-result { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
+.dmm-icn-result > :first-child { flex: 1 1 320px; min-width: 0; }
+.dmm-icn-number { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.dmm-segments { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0; }
+.dmm-segments dt { color: var(--text-secondary); font-size: var(--fs-2xs); }
+.dmm-segments dd { margin: 0; }
+.dmm-icn-view { max-width: 160px; max-height: 120px; object-fit: contain; background: var(--image-backdrop); border: 1px solid var(--border-default); border-radius: var(--radius-md); }

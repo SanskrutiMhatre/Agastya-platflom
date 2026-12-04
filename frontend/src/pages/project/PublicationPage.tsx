@@ -24,6 +24,8 @@ import { useLeaveGuard } from '../../lib/leaveGuard';
 import { useProgress } from '../../lib/progress';
 import { countOf, dropTarget, getAt, insertAt, moveTo, removeAt, shiftBy, updateAt, type DropWhere, type Path, type PmEntry } from '../../lib/pmcTree';
 import { pmcApi, poolToEntry } from '../../api/pmc';
+import { dmManagerApi } from '../../api/dmManager';
+import { LabelTags } from '../../components/DmLabels';
 import { refusalOf, type Refusal } from '../../lib/waivers';
 import { PublishWaivers } from './PublishWaivers';
 import { useUi } from '../../store/ui';
@@ -62,6 +64,10 @@ export function PublicationPage() {
   const toast = useUi((s) => s.toast);
   const progress = useProgress(id);
   const data = useAsync(async () => ({ pm: await contentApi.pmc(id), dms: await contentApi.dms(id) }), [id]);
+  // the labels (which manuals a module is meant for): the unassigned list can be narrowed to one of them
+  const marks = useAsync(() => dmManagerApi.overview(id), [id]);
+  const [label, setLabel] = useState('');
+  const labelsOf = useMemo(() => new Map((marks.data?.dms ?? []).map((d) => [d.file, d.labels])), [marks.data]);
   const writable = canWrite(can);
   const ownerSettings = !!can['project.rename'];
 
@@ -106,8 +112,8 @@ export function PublicationPage() {
     (function walk(list: PmEntry[]) { for (const e of list) { if (e.type === 'folder') walk(e.children ?? []); else { const d = describe(e, byFile, byCode); if (d.file) files.add(d.file); } } })(entries);
     return files;
   }, [entries, byFile, byCode]);
-  const pool = useMemo(() => dms.filter((d) => !placed.has(d.file)).filter((d) => !q || `${d.techName} ${d.infoName} ${d.dmc} ${d.file}`.toLowerCase().includes(q.toLowerCase())), [dms, placed, q]);
-  const poolDrawn = useProgressive(pool.length, q);       // WP-18 (FE-030): a large pool draws its first rows, more on scroll
+  const pool = useMemo(() => dms.filter((d) => !placed.has(d.file)).filter((d) => (!label || labelsOf.get(d.file)?.includes(label)) && (!q || `${d.techName} ${d.infoName} ${d.dmc} ${d.file}`.toLowerCase().includes(q.toLowerCase()))), [dms, placed, q, label, labelsOf]);
+  const poolDrawn = useProgressive(pool.length, `${q}|${label}`);       // WP-18 (FE-030): a large pool draws its first rows, more on scroll
   const counts = useMemo(() => countOf(entries), [entries]);
   const missing = useMemo(() => { let n = 0; (function walk(list: PmEntry[]) { for (const e of list) { if (e.type === 'folder') walk(e.children ?? []); else if (!describe(e, byFile, byCode).found) n++; } })(entries); return n; }, [entries, byFile, byCode]);
   // the page each chapter and module starts on in the built PDF (its bookmarks), shown at the right of the row as the mockup does ("p.19")
@@ -128,11 +134,13 @@ export function PublicationPage() {
     const node = sel ? getAt(entries, sel) : undefined;
     return node?.type === 'folder' ? { parentPath: sel!, index: (node.children ?? []).length } : { parentPath: [], index: entries.length };
   };
-  const addModule = (d: DmSummary) => {
+  const entryOf = (d: DmSummary) => poolToEntry({ file: d.file, techName: d.techName, infoName: d.infoName, dmCode: d.dmCodeAttrs, identExtension: d.identExtension, issueInfo: d.issueInfoAttrs, language: d.languageAttrs });
+  const addModules = (list: DmSummary[]) => {
     if (entries.length === 0) { setError('Add a chapter first, then place data modules in it.'); return; }
     const { parentPath, index } = target();
-    apply(insertAt(entries, parentPath, index, poolToEntry({ file: d.file, techName: d.techName, infoName: d.infoName, dmCode: d.dmCodeAttrs, identExtension: d.identExtension, issueInfo: d.issueInfoAttrs, language: d.languageAttrs })));
+    apply(list.reduce((next, d, i) => insertAt(next, parentPath, index + i, entryOf(d)), entries));
   };
+  const addModule = (d: DmSummary) => addModules([d]);
   const remove = (k: string) => { apply(removeAt(entries, pathOf(k)).entries); if (selected === k) setSelected(null); };
   const shift = (k: string, delta: -1 | 1) => { const next = shiftBy(entries, pathOf(k), delta); if (next !== entries) apply(next); };
   const toggleOpen = (k: string) => setClosed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -140,7 +148,7 @@ export function PublicationPage() {
     if (!drag) return;
     const to = pathOf(key);
     const { parentPath, index } = dropTarget(entries, to, where);
-    if (drag.pool) apply(insertAt(entries, parentPath, index, poolToEntry({ file: drag.pool.file, techName: drag.pool.techName, infoName: drag.pool.infoName, dmCode: drag.pool.dmCodeAttrs, identExtension: drag.pool.identExtension, issueInfo: drag.pool.issueInfoAttrs, language: drag.pool.languageAttrs })));
+    if (drag.pool) apply(insertAt(entries, parentPath, index, entryOf(drag.pool)));
     else if (drag.from) { const next = moveTo(entries, pathOf(drag.from), parentPath, index); if (next !== entries) apply(next); }
     setDrag(null);
   };
@@ -345,9 +353,11 @@ export function PublicationPage() {
         <div className="pane-head">
           <span className="trunc">Unassigned DMCs</span>
           <span className="grow" />
-          <span className="badge">{notPlaced}</span>
+          <span className={`badge${notPlaced ? ' warning' : ' success'}`} title={`${notPlaced} data module${notPlaced === 1 ? '' : 's'} not in this publication`}>{notPlaced}</span>
         </div>
         {notPlaced > 6 || q ? <div className="pub-pool-search"><input className="input search" placeholder="Search data modules…" aria-label="Search unassigned data modules" value={q} onChange={(e) => setQ(e.target.value)} /></div> : null}
+        {marks.data?.labels.length && notPlaced ? <div className="pub-pool-search"><select className="select" aria-label="Show unassigned data modules with a label" data-testid="pool-label" value={label} onChange={(e) => setLabel(e.target.value)}><option value="">All labels</option>{marks.data.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div> : null}
+        {writable && selTitle && pool.length > 1 && (q || label) ? <div className="pub-pool-search"><button type="button" className="btn sm" data-testid="pool-add-shown" onClick={() => addModules(pool)}><Icon name="plus" size={14} />Add the {pool.length} shown to “{selTitle}”</button></div> : null}
         <div className="scroll">
           <div className="tree focused">
             {notPlaced === 0 && !q ? <div className="pub-pool-none">{dms.length ? 'Every data module is in a chapter.' : 'This project has no data modules yet.'}</div>
@@ -358,6 +368,7 @@ export function PublicationPage() {
                   <span className="label pub-pool-text">
                     <span className="trunc"><span className="v2-mod-title">{d.techName || d.file}</span>{d.infoName ? <span className="pub-sub"> · {d.infoName}</span> : null}</span>
                     <span className="trunc pub-pool-code">{d.dmc}</span>
+                    {labelsOf.get(d.file)?.length ? <LabelTags ids={labelsOf.get(d.file)!} labels={marks.data!.labels} /> : null}
                   </span>
                   <span className="meta">{d.issueNumber ? `${d.issueNumber}-${d.inWork}` : ''}</span>
                   {writable ? actions(<button className="icon-btn" onClick={() => addModule(d)} aria-label={`Add ${d.techName || d.file} to the selected chapter`} title={`Add to ${selTitle ? `“${selTitle}”` : 'the selected chapter'}`}><Icon name="plus" size={14} /></button>) : null}

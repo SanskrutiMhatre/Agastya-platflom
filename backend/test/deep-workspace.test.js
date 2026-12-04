@@ -13,7 +13,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { boot, DM21 } = require('./helpers');     // reads TEMP only when boot() runs, so it may load before TEMP is moved below
+const { boot, DM21, placeAll } = require('./helpers');     // reads TEMP only when boot() runs, so it may load before TEMP is moved below
 
 const PW = 'Correct-Horse-9!';
 const FIX = path.join(DM21, '5-0');
@@ -44,6 +44,7 @@ async function project(name) {
   assert.equal(pr.status, 201, JSON.stringify(pr.json));
   const id = pr.json.project.id; const U = `/api/projects/${id}`;
   assert.equal((await w.post(`${U}/dms`, { file: DM, xml: fs.readFileSync(path.join(FIX, DM), 'utf8') })).status, 201);
+  await placeAll(w, id);
   return { id, U, dir: path.join(h.ws, 'projects', id) };
 }
 

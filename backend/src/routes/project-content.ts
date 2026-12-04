@@ -10,7 +10,6 @@
 // =============================================================================
 
 import { rewriteCodes } from '../services/modelCode';
-import { placeNewDm } from '../services/pm';
 import type { Express, Request, RequestHandler } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -24,6 +23,7 @@ import { getConfig, getConfigRow, newDmProblems } from '../services/projectConfi
 import { ISSUE_LABEL } from '../services/s1000dRef';
 import * as csdb from '../services/csdb';
 import * as pm from '../services/pm';
+import { assign as assignDms, assertSnsSet } from '../services/dmManager';
 import * as release from '../services/release';
 import * as lifecycle from '../services/lifecycle';
 import { publicationSources } from '../services/pm';
@@ -131,11 +131,15 @@ export function registerProjectContentRoutes(app: Express): void {
   }));
 
   app.post(`${base}/dms`, view('editor', 'dm.write'), wrap(async (req, res) => {
+    const shared = isCirProject(req.project.id);
+    const snsSet = !shared && req.body?.snsSet ? String(req.body.snsSet) : '';
+    if (snsSet) assertSnsSet(req.project.id, snsSet);                              // refused before anything is written
     const out = await csdb.createDm(req.project.id, String(req.body?.file ?? ''), String(req.body?.xml ?? ''), actor(req));
-    if (isCirProject(req.project.id)) cir.noteAdded(out.file, actor(req).id);       // who put it in the shared repository
-    else placeNewDm(req.project.id, out.file);                                     // a new module joins the publication (the CSDB holds it either way)
+    if (shared) cir.noteAdded(out.file, actor(req).id);                            // who put it in the shared repository
+    // The publication module is not touched: a new module waits under "Unassigned DMCs" until someone places it in a chapter.
+    if (snsSet) { const d = csdb.dmSummaryOf(req.project.id, out.file); if (d) assignDms(req.project.id, { dmcs: [d.dmc], snsSet }); }
     log(req, 'dm.created', { file: out.file });
-    res.status(201).json(out);
+    res.status(201).json({ ...out, ...(shared ? {} : { unassigned: true }) });
   }));
 
   app.delete(`${base}/dms/:file`, view('editor', 'dm.delete'), wrap(async (req, res) => {

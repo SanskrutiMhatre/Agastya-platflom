@@ -15,6 +15,7 @@ import { diskUpload, discard, tooLarge } from '../services/uploads';
 import { audit, requireAuth, requireProject } from '../context';
 import { wrap, param, bad, HttpError } from '../services/http';
 import * as graphics from '../services/graphics';
+import { icnHolder } from '../services/icn';
 import { svgProblem } from '../services/assets';
 import { listProjectsFor } from '../services/projects';
 
@@ -46,6 +47,13 @@ export function registerGraphicsRoutes(app: Express): void {
         const kind = forced ?? graphics.kindOf(f.originalname);
         if (/\.svg$/i.test(f.originalname)) { const bad1 = svgProblem(fs.readFileSync(f.path, 'utf8').slice(0, 8 * 1024 * 1024)); if (bad1) throw bad(`${f.originalname}: SVG refused - ${bad1}.`, 'UNSAFE_SVG'); }
         const p = graphics.placeGraphic(req.project.id, f.originalname, kind);
+        if (kind === 'icn') {
+          // one ICN, one picture: the same file name replaces its artwork; the same ICN as another file type is a second picture under one number
+          const stem = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
+          const other = icnHolder(req.project.id, p.name.replace(/\.[^.]+$/, ''));
+          const twin = placed.find((x) => stem(x.name) === stem(p.name));
+          if (twin || (other && other.toLowerCase() !== p.name.toLowerCase())) throw bad(`${f.originalname}: its ICN is already used by ${twin?.name ?? other}.`, 'DUPLICATE_ICN');
+        }
         placed.push({ ...p, src: f.path });
       } catch (e) { problems.push((e as Error).message); }
     }

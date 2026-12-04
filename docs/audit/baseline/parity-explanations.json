@@ -260,6 +260,16 @@
       "decision": "Owner request 2026-11-30",
       "batch": "owner changes 2026-11-30",
       "date": "2026-11-30"
+    },
+    {
+      "category": "testids",
+      "key": "auto-add",
+      "reason": "The owner asked (2026-12-04) that a new S1000D data module is never added to the publication by itself: it waits under Unassigned DMCs until an author places it, so the setting that switched automatic placing on and off has nothing left to switch",
+      "newHome": "Removed. Placing is done on the Publication page: Unassigned DMCs (data-testid pub-pool), drag or tick into a chapter",
+      "checklistRow": "General: manual type, house style, page furniture, side text, header logo, auto-add",
+      "decision": "Owner request 2026-12-04, item 1",
+      "batch": "S1000D enhancements",
+      "date": "2026-12-04"
     }
   ]
 }
