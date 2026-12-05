@@ -153,6 +153,7 @@ export class App {
   readonly problems: ProblemsPanel;
   readonly pdf: PdfPanel;
   private ribbonButtons: { el: HTMLButtonElement; cmd: Command }[] = [];
+  private ribbonMenus: { el: HTMLButtonElement; ids: string[] }[] = [];
   private selChrome = debounce(() => this.selectionChrome(), 40);
   private outlineSoon = debounce(() => this.outline.render(), 300);
   private elementsSoon = debounce(() => this.elements.render(), 120);
@@ -323,6 +324,10 @@ export class App {
       menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>('.ctx-item:not(:disabled)')));
       menu.querySelector<HTMLElement>('.ctx-item:not(:disabled)')?.focus();
     } } }, icon('symbol', 14), icon('chevronDown', 14));
+    // the three kinds of reference in one menu: to something in this module, to another data module, to a publication outside S1000D
+    const REFS = ['insert.internalRef', 'insert.dmRef', 'insert.externalPubRef'];
+    const references = h('button', { class: 'btn sm subtle', type: 'button', 'data-testid': 'toolbar-reference', title: 'Insert a reference: internal, to another data module, or to an outside publication', 'aria-label': 'Reference', 'aria-haspopup': 'menu',
+      on: { mousedown: (e: Event) => e.preventDefault(), click: (e: Event) => { e.stopPropagation(); this.openCommandMenu(e.currentTarget as HTMLElement, 'Reference', REFS); } } }, icon('link', 14), icon('chevronDown', 14));
     const views = h('div', { class: 'seg', role: 'group', 'aria-label': 'View mode' }, ...['view.design', 'view.tags', 'view.xml'].map((id) => {
       const cmd = this.byId.get(id)!;
       const b = h('button', { type: 'button', class: 'vs-btn', title: tooltip(cmd), 'aria-label': cmd.label, on: { click: () => this.run(id) } }, cmd.label.replace(' view', ''));
@@ -333,7 +338,7 @@ export class App {
     return h('div', { class: 'toolbar studio-toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
       btn('file.save'), btn('edit.undo'), btn('edit.redo'), vsep(),
       sel, btn('format.bold'), btn('format.italic'), btn('format.superscript'), vsep(),
-      btn('insert.randomList'), btn('insert.sequentialList'), btn('insert.table'), btn('insert.internalRef'), btn('insert.figure'), symbols, safety,
+      btn('insert.randomList'), btn('insert.sequentialList'), btn('insert.table'), references, btn('insert.figure'), symbols, safety,
       h('span', { class: 'grow' }), views, this.ribbonToggle);
   }
 
@@ -388,7 +393,14 @@ export class App {
         const large = new Set(g.large ?? []);
         const smalls: HTMLElement[] = [];
         for (const it of g.items) {
-          if (typeof it !== 'string') continue;
+          if (typeof it !== 'string') {
+            // a drop-down of commands (a large button with a small arrow); it is greyed when none of its commands applies
+            const m = h('button', { class: 'rb rb-large', title: it.label, 'aria-label': it.label, 'aria-haspopup': 'menu', 'data-menu': it.menu, on: { click: (e: Event) => { e.stopPropagation(); this.openCommandMenu(e.currentTarget as HTMLElement, it.label, it.items); } } },
+              icon(it.icon, 22), h('span', { class: 'rb-label' }, it.label, icon('chevronDown', 11))) as HTMLButtonElement;
+            this.ribbonMenus.push({ el: m, ids: it.items });
+            items.appendChild(m);
+            continue;
+          }
           const cmd = this.byId.get(it);
           if (!cmd) continue;
           const isLarge = large.has(it);
@@ -407,6 +419,23 @@ export class App {
     }
     this.selectRibbonTab(this.layout.ribbonTab);
     this.applyRibbon();
+  }
+
+  /** A drop-down of commands under `anchor`: each entry is greyed when its command does not apply at the caret (the same rule as the ribbon). */
+  openCommandMenu(anchor: HTMLElement, label: string, ids: string[]) {
+    if (this.ctxMenu) { this.closeContextMenu(); return; }
+    const r = anchor.getBoundingClientRect();
+    const item = (id: string) => {
+      const c = this.byId.get(id)!; const ed = this.active;
+      const ok = !!ed && (!c.enabled || safe(() => c.enabled!(this, ed)));
+      return h('button', { class: 'ctx-item', role: 'menuitem', disabled: !ok, 'data-cmd': id, on: { click: () => { this.closeContextMenu(); this.endRibbonPeek(); this.run(id); } } },
+        icon(c.icon ?? 'dot', 15), h('span', null, c.label), h('span', { class: 'ctx-key' }, c.keys?.[0] ? shortcutLabel(c.keys[0]) : ''));
+    };
+    const menu = h('div', { class: 'ctx-menu', role: 'menu', 'aria-label': label }, ...ids.map(item));
+    menu.style.left = `${Math.round(r.left)}px`; menu.style.top = `${Math.round(r.bottom + 4)}px`;
+    document.body.appendChild(menu); this.ctxMenu = menu;
+    menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>('.ctx-item:not(:disabled)')));
+    menu.querySelector<HTMLElement>('.ctx-item:not(:disabled)')?.focus();
   }
 
   /** Whether the ribbon shows only its tab strip (the author's choice; by default folded inside the platform, open standalone). */
@@ -789,6 +818,9 @@ export class App {
       const checked = cmd.checked ? safe(() => cmd.checked!(this, ed)) : false;
       el.classList.toggle('pressed', !!checked);
       if (cmd.checked) el.setAttribute('aria-pressed', String(!!checked));
+    }
+    for (const { el, ids } of this.ribbonMenus) {
+      el.disabled = !ed || !ids.some((id) => { const c = this.byId.get(id); return !!c && (!c.enabled || safe(() => c.enabled!(this, ed))); });
     }
     // contextual tabs
     for (const tab of RIBBON) {

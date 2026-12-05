@@ -213,7 +213,7 @@ export const RIBBON: RibbonTab[] = [
       { label: 'Sections', items: ['insert.levelledPara', 'insert.subLevelledPara', 'insert.para', 'insert.step', 'insert.substep'], large: ['insert.levelledPara'] },
       { label: 'Safety', items: ['insert.warning', 'insert.caution', 'insert.note'], large: ['insert.warning', 'insert.caution', 'insert.note'] },
       { label: 'Objects', items: ['insert.table', 'insert.figure', 'insert.randomList', 'insert.sequentialList', 'insert.definitionList'], large: ['insert.table', 'insert.figure'] },
-      { label: 'References', items: ['insert.internalRef', 'insert.dmRef', 'insert.externalPubRef'], large: ['insert.internalRef', 'insert.dmRef'] },
+      { label: 'References', items: [{ menu: 'reference', label: 'Reference', icon: 'link', items: ['insert.internalRef', 'insert.dmRef', 'insert.externalPubRef'] }] },
       { label: 'Inline', items: ['insert.acronym', 'insert.specialChar', 'insert.symbol'] },
     ],
   },
