@@ -14,6 +14,7 @@ import { csvRow } from '../services/csv';
 import * as REF from '../services/s1000dRef';
 import * as SNS from '../services/sns';
 import * as PC from '../services/projectConfig';
+import { actorFor } from './dmManager';
 import * as MC from '../services/modelCode';
 import { listItems } from '../services/adminConfig';
 import * as APP from '../services/applicability';
@@ -173,7 +174,7 @@ export function registerS1000dRoutes(app: Express): void {
   // ── Project configuration ───────────────────────────────────────────────
   const base = '/api/projects/:id';
   app.get(`${base}/s1000d`, projView('viewer', 'project.read'), wrap((req, res) => {
-    res.json(PC.authoringBundle(req.project.id));
+    res.json(PC.authoringBundle(req.project.id, actorFor(req)));
   }));
   app.put(`${base}/s1000d`, projView('manager', 'config.write'), wrap((req, res) => {
     const patch = (req.body?.config ?? req.body ?? {}) as Record<string, any>;
@@ -181,7 +182,7 @@ export function registerS1000dRoutes(app: Express): void {
     if (req.body?.expectedVersion !== undefined && cur && Number(req.body.expectedVersion) !== cur.version) throw conflict('The configuration was changed by someone else. Reload it and apply your change again.', 'CONFIG_VERSION');
     const row = PC.updateConfig(req.project.id, patch, req.auth.user.id);
     pLog(req, 'project.config.updated', { fields: Object.keys(patch), version: row.version });
-    res.json(PC.authoringBundle(req.project.id));
+    res.json(PC.authoringBundle(req.project.id, actorFor(req)));
   }));
   // Change the model identification code of a project that already has data modules: a preview (apply: false) and then the change (apply: true).
   app.post(`${base}/model-code`, projView('manager', 'config.write'), wrap(async (req, res) => {
@@ -195,13 +196,13 @@ export function registerS1000dRoutes(app: Express): void {
     PC.setSelectedCodes(req.project.id, kind, req.body.codes);
     if (req.body?.codeMode) PC.updateConfig(req.project.id, { codeMode: req.body.codeMode }, req.auth.user.id);
     pLog(req, 'project.config.codes', { kind, count: req.body.codes.length, codeMode: req.body?.codeMode });
-    res.json(PC.authoringBundle(req.project.id));
+    res.json(PC.authoringBundle(req.project.id, actorFor(req)));
   }));
   app.put(`${base}/s1000d/dm-types`, projView('manager', 'config.write'), wrap((req, res) => {
     if (!Array.isArray(req.body?.enabled)) throw bad('enabled: a list of DM type schemas.', 'BAD_TYPES');
     PC.setDmTypes(req.project.id, req.body.enabled);
     pLog(req, 'project.config.dm-types', { enabled: req.body.enabled.length });
-    res.json(PC.authoringBundle(req.project.id));
+    res.json(PC.authoringBundle(req.project.id, actorFor(req)));
   }));
 
   // ── Project SNS ─────────────────────────────────────────────────────────

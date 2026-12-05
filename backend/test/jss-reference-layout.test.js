@@ -41,7 +41,8 @@ test('both systems: one title page and its back, the running head and foot, and 
     const b = await build(domain, type); const P = b.pages;
     // pages 1-2: the title page, once, and its back with only the legend; page 3 is the first prelim page, with a running head
     assert.ok(/USER HANDBOOK/.test(textOf(P[0])) && /Code No\./.test(textOf(P[0])) && /Rev No\./.test(textOf(P[0])), `${domain}: page 1 is the cover`);
-    assert.equal(textOf(P[1]), 'This page is intentionally left blank.', `${domain}: its back carries only the legend`);
+    // an unreleased build also stamps its watermark on this page, as on every page (owner's request of 2026-12-04)
+    assert.equal(textOf(P[1]), 'NOT RELEASED This page is intentionally left blank.', `${domain}: its back carries only the legend, and the watermark`);
     assert.notEqual(textOf(P[2]), textOf(P[0]), `${domain}: the title page is not printed a second time`);
     // the cover: classification 12 pt at the top and the foot, the title 16 pt, the date and authority in the foot, the owner's logo
     const cover = P[0].items; const rest = cover.filter((i) => i.s === 'RESTRICTED');

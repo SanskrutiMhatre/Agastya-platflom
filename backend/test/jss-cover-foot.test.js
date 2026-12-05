@@ -54,7 +54,9 @@ test('a JSS-authored UHB: page 1 is one page, with the date and authority block 
   const pdf = (await w.get(`/api/projects/${id}/publish/pdf`)).buf;
   const fo = fs.readFileSync(path.join(h.ws, 'projects', id, 'jss-output.fo'), 'utf8');
   assert.match(fo, /master-reference="cover-lref"/, 'the build used the L&T reference cover master, whose foot region holds the block (cover-foot is the master of the old layout)');
-  const p1 = await pageText(pdf, 1); const lines = p1.split('\n').map((l) => l.trim()).filter(Boolean);
+  // the build is unreleased, so the watermark is on every page, the cover too (owner's request of 2026-12-04); the layout is judged without it
+  const p1 = await pageText(pdf, 1); const lines = p1.split('\n').map((l) => l.trim()).filter((l) => l && l !== 'NOT RELEASED');
+  assert.match(p1, /NOT RELEASED/);
   const authority = lines.findIndex((l) => /Under the Authority of/.test(l));
   assert.ok(authority > 0, 'page 1 has the authority block: ' + p1.slice(0, 600));
   const block = `${lines[authority]} ${lines[authority + 1]}`;
@@ -64,5 +66,5 @@ test('a JSS-authored UHB: page 1 is one page, with the date and authority block 
   assert.equal(authority + 2, lines.length - 1, 'and the block is the line pair just above it');
   // what the body ends with is the publisher, not the block: the block comes after the publisher and the gap between them is the cover's free space
   assert.ok(lines.findIndex((l) => /Prepared & Published by/.test(l)) < authority);
-  assert.equal((await pageText(pdf, 2)).trim(), 'This page is intentionally left blank.', 'the cover is one page: page 2 is its back, with only the legend');
+  assert.equal((await pageText(pdf, 2)).replace('NOT RELEASED', '').trim(), 'This page is intentionally left blank.', 'the cover is one page: page 2 is its back, with only the legend');
 });

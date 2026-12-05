@@ -10,6 +10,8 @@
  *  - text nodes map 1:1 to model text nodes.
  */
 import type { Grammar } from '../core/grammar';
+import { isCatalog, renderCatalog } from './ipd';
+import { isRequirementSection, procedureFooter, procedureHead, renderRequirementSection, stepControls } from './procedure';
 import { ATOMIC, ATOMIC_BLOCK, HIDDEN, elementDisplay } from '../core/display';
 import { allowsText } from '../core/ops';
 import { buildGrid } from '../core/table';
@@ -27,6 +29,10 @@ export interface RenderOptions {
   showTags: boolean;
   images: ImageResolver;
   identCollapsed: boolean;
+  /** the editor's procedure tools (view/procedure.ts): requirement tables, step controls, add buttons */
+  procControls?: boolean;
+  /** present when this person may set the project's start of new procedural modules; `custom`: the project has one of its own */
+  procedureTemplate?: { custom: boolean } | null;
 }
 
 const REFLECTED_ATTRS = ['emphasisType', 'listItemPrefix', 'changeMark', 'changeType', 'verbatimStyle', 'frame', 'warningType', 'vitalWarningFlag', 'internalRefTargetType', 'pgwide'];
@@ -84,12 +90,18 @@ export class Renderer {
     }
   }
 
-  private map(x: Node, d: Node) {
+  /** Whether the schema lets `parent` hold `name` (unknown structures: yes). */
+  allows(parent: string, name: string): boolean {
+    const g = this.opts.grammar;
+    return !g || !g.has(parent) || g.childCandidates(parent).includes(name);
+  }
+
+  map(x: Node, d: Node) {
     this.domOf.set(x, d);
     this.xmlOf.set(d, x);
   }
 
-  private gen(tag: string, cls: string, text?: string): HTMLElement {
+  gen(tag: string, cls: string, text?: string): HTMLElement {
     const e = document.createElement(tag);
     e.className = 'x-gen ' + cls;
     e.setAttribute('data-gen', '');
@@ -129,7 +141,7 @@ export class Renderer {
     return null;
   }
 
-  private baseEl(tag: string, el: Element, display: string): HTMLElement {
+  baseEl(tag: string, el: Element, display: string): HTMLElement {
     const d = document.createElement(tag);
     d.className = `x x-${display} x-${el.nodeName.replace(':', '_')}`;
     d.setAttribute('data-x', el.nodeName);
@@ -199,6 +211,9 @@ export class Renderer {
     if (ATOMIC.has(name)) return this.renderAtomic(el);
     if (ATOMIC_BLOCK.has(name)) return this.renderAtomicBlock(el);
     if (name === 'table') return this.renderTable(el);
+    const proc = !!this.opts.procControls && !this.opts.showTags;
+    if (proc && isRequirementSection(el)) return renderRequirementSection(this, el, SECTION_LABELS[name]);
+    if (proc && isCatalog(el)) return renderCatalog(this, el);
     const display = elementDisplay(el, g);
     const block = display !== 'inline';
     let tag = block ? 'div' : 'span';
@@ -208,8 +223,10 @@ export class Renderer {
     const tags = this.opts.showTags;
     if (tags) d.appendChild(this.tagStart(el, block));
     this.decorateStart(el, d);
+    if (proc) for (const extra of [procedureHead(this, el), stepControls(this, el)]) if (extra) d.appendChild(extra);
     this.appendChildren(el, d);
     this.placeholder(el, d, block);
+    if (proc) { const foot = procedureFooter(this, el); if (foot) d.appendChild(foot); }
     if (tags) d.appendChild(this.tagEnd(el, block));
     return d;
   }

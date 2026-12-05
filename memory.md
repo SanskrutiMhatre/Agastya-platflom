@@ -78,6 +78,10 @@ ICN, DME = enterprise code before the DMC in the footer) and "Add a publication 
 (`/projects/:id/sns`); ICN creation (model based and CAGE based) sits in the Graphics upload section; module type and information code determine each
 other; symbols work in every table cell and are resizable. Details and limits: the log's last section.
 
+**Owner request 2026-12-04 (five phases): done, not committed.** Watermark choices (Automatic/Not Released/Draft/None, all pages),
+`<pmRef>` publication references, procedure editor in the Studio (Settings template screen removed), SNS ownership + tree page, reserved ICNs and
+numbered uploads, illustrated parts list as figure + table. Details and limits: the log's last section. 031 is used; next free migration: 032.
+
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by
 Phase 3 (027 default accounts, 028 PDF annotations, 029 GitLab, 030 collaboration documents). Next free: 031. The server

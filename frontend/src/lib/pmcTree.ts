@@ -25,7 +25,9 @@ export interface PmDm {
   extra?: string[];
 }
 export interface PmInclude { type: 'include'; title?: string; href: string; hasFallback?: boolean; extra?: string[] }
-export type PmEntry = PmFolder | PmDm | PmInclude;
+/** A publication printed inside this one (<pmRef>). */
+export interface PmPublicationRef { type: 'pmRef'; title?: string; pmCode: Record<string, string>; issueInfo?: Record<string, string>; language?: Record<string, string>; pmTitle?: string; extra?: string[] }
+export type PmEntry = PmFolder | PmDm | PmInclude | PmPublicationRef;
 
 export type Path = number[];
 export type DropWhere = 'before' | 'after' | 'inside';

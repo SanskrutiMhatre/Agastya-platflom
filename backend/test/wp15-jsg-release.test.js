@@ -27,7 +27,7 @@ const marked = (fo) => [...fo.matchAll(/<fo:simple-page-master\b[^>]*master-name
 
 let jsgId;
 
-test('a JSG build: a job on the warm renderer, with its report; NOT RELEASED on every page but the cover; document properties', { timeout: 300000 }, async () => {
+test('a JSG build: a job on the warm renderer, with its report; NOT RELEASED on every page, the cover too; document properties', { timeout: 300000 }, async () => {
   const r = await w.post('/api/projects', { name: 'Jsg release', format: 'jsg', domain: 'land', manualType: 'uhb' }); assert.equal(r.status, 201); jsgId = r.json.project.id;
   const U = `/api/projects/${jsgId}`;
   const g = await w.get(`${U}/jsg`);
@@ -45,7 +45,7 @@ test('a JSG build: a job on the warm renderer, with its report; NOT RELEASED on 
   const fo = fs.readFileSync(path.join(dir, 'jsg-output.fo'), 'utf8');
   const m = marked(fo);
   assert.ok(m.includes('u-page') && m.includes('u-landscape'), `the body pages carry the stamp: ${m}`);
-  assert.ok(!m.includes('u-cover'), 'the cover does not');
+  assert.ok(m.includes('u-cover'), 'the cover too (owner request of 2026-12-04: the watermark is on all pages)');
   const pdf = await w.get(`${U}/jsg/pdf`);
   assert.equal(pdf.headers.get('x-release-state'), 'not-released'); assert.equal(pdf.headers.get('x-pdf-stale'), '0');
   const info = (await readPdf(path.join(dir, 'jsg-output.pdf'))).info;

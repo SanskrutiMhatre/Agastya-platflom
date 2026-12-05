@@ -12,6 +12,7 @@
 // When the room cannot be joined (no live service, an old server) the page edits and saves by version as before.
 
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { markNote } from '../../lib/watermark';
 import { graphicsApi } from '../../api';
 import { jsgApi, type JsgDocument } from '../../api/jsg';
 import { Icon } from '../../components/Icon';
@@ -49,7 +50,7 @@ const ADAPTER: DocAdapter<JsgDocument> = {
   build: (id) => jsgApi.build(id),
   preview: (id, part) => jsgApi.preview(id, part),
   pdfUrl: (id, download) => jsgApi.pdfUrl(id, download),
-  builtNote: (out) => `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s by the JSG engine`,
+  builtNote: (out) => `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s by the JSG engine${out.watermark === undefined ? '' : ` · ${markNote(out.watermark)}`}`,
   findingsWhere: 'listed in the outline',
   parse: (xml) => { parseJsg(xml); },
   normalize: (xml) => serializeJsg(parseJsg(xml)),

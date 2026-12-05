@@ -24,11 +24,14 @@ import { useLeaveGuard } from '../../lib/leaveGuard';
 import { useProgress } from '../../lib/progress';
 import { countOf, dropTarget, getAt, insertAt, moveTo, removeAt, shiftBy, updateAt, type DropWhere, type Path, type PmEntry } from '../../lib/pmcTree';
 import { pmcApi, poolToEntry } from '../../api/pmc';
-import { dmManagerApi } from '../../api/dmManager';
+import { dmManagerApi, type PmRefs } from '../../api/dmManager';
 import { LabelTags } from '../../components/DmLabels';
 import { refusalOf, type Refusal } from '../../lib/waivers';
 import { PublishWaivers } from './PublishWaivers';
 import { useUi } from '../../store/ui';
+import { WatermarkChoice } from '../../components/WatermarkChoice';
+import { ReferencePublication, referenceEntry, referenceName } from '../../components/PublicationRefs';
+import { markNote, type PdfMark } from '../../lib/watermark';
 import { MoreRows, useProgressive } from '../../components/windowing';
 import { BuildList, LastBuildBadge, PubStatus, PubTopbar, pagesFromOutline, paperShort, sheetWidth, useBuilds, type PageNode } from './pubChrome';
 
@@ -40,7 +43,7 @@ const dmcFrom = (a: Record<string, string> = {}) =>
 
 interface Described { title: string; sub: string; code: string; issue: string; found: boolean; file?: string }
 
-function describe(e: PmEntry, byFile: Map<string, DmSummary>, byCode: Map<string, DmSummary>): Described {
+function describe(e: PmEntry, byFile: Map<string, DmSummary>, byCode: Map<string, DmSummary>, refs?: PmRefs): Described {
   if (e.type === 'include') {
     const hit = byFile.get(baseName(e.href ?? ''));
     return hit ? { title: e.title || hit.techName || hit.file, sub: hit.infoName, code: hit.dmc, issue: `${hit.issueNumber}-${hit.inWork}`, found: true, file: hit.file }
@@ -51,7 +54,7 @@ function describe(e: PmEntry, byFile: Map<string, DmSummary>, byCode: Map<string
     const hit = byCode.get(code);
     return { title: e.title || (e as { techName?: string }).techName || hit?.techName || code, sub: (e as { infoName?: string }).infoName ?? hit?.infoName ?? '', code, issue: hit ? `${hit.issueNumber}-${hit.inWork}` : '', found: !!hit, file: hit?.file };
   }
-  return { title: e.title || 'Annexure', sub: 'Another publication', code: '', issue: '', found: true };
+  return referenceName(e as unknown as Record<string, unknown>, refs);
 }
 
 interface DragState { from: string | null; pool: DmSummary | null; over: string | null; where: DropWhere | null }
@@ -92,6 +95,7 @@ export function PublicationPage() {
   const [startW] = useState(sheetWidth);
   const importRef = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
+  const [referring, setReferring] = useState(false);
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -115,15 +119,20 @@ export function PublicationPage() {
   const pool = useMemo(() => dms.filter((d) => !placed.has(d.file)).filter((d) => (!label || labelsOf.get(d.file)?.includes(label)) && (!q || `${d.techName} ${d.infoName} ${d.dmc} ${d.file}`.toLowerCase().includes(q.toLowerCase()))), [dms, placed, q, label, labelsOf]);
   const poolDrawn = useProgressive(pool.length, `${q}|${label}`);       // WP-18 (FE-030): a large pool draws its first rows, more on scroll
   const counts = useMemo(() => countOf(entries), [entries]);
-  const missing = useMemo(() => { let n = 0; (function walk(list: PmEntry[]) { for (const e of list) { if (e.type === 'folder') walk(e.children ?? []); else if (!describe(e, byFile, byCode).found) n++; } })(entries); return n; }, [entries, byFile, byCode]);
+  const missing = useMemo(() => { let n = 0; (function walk(list: PmEntry[]) { for (const e of list) { if (e.type === 'folder') walk(e.children ?? []); else if (e.type !== 'pmRef' && !describe(e, byFile, byCode).found) n++; } })(entries); return n; }, [entries, byFile, byCode]);
+  // where the publication's references lead, and what it may refer to
+  const hasRefs = useMemo(() => (function any(list: PmEntry[]): boolean { return list.some((e) => e.type === 'pmRef' || (e.type === 'folder' && any(e.children ?? []))); })(entries), [entries]);
+  const refData = useAsync(() => (hasRefs ? dmManagerApi.publicationRefs(id, 'main') : Promise.resolve(undefined)), [id, hasRefs, data.data?.pm.hash]);
+  const refs = refData.data ?? undefined;
+  const brokenRefs = useMemo(() => { let n = 0; (function walk(list: PmEntry[]) { for (const e of list) { if (e.type === 'folder') walk(e.children ?? []); else if (e.type === 'pmRef' && !referenceName(e as unknown as Record<string, unknown>, refs).found) n++; } })(entries); return n; }, [entries, refs]);
   // the page each chapter and module starts on in the built PDF (its bookmarks), shown at the right of the row as the mockup does ("p.19")
   const pages = useMemo(() => {
     const nodes = (list: PmEntry[], path: Path): PageNode[] => list.map((e, i) => {
       const p = [...path, i];
-      return e.type === 'folder' ? { key: keyOf(p), title: e.title || '', kids: nodes(e.children ?? [], p) } : { key: keyOf(p), title: describe(e, byFile, byCode).title };
+      return e.type === 'folder' ? { key: keyOf(p), title: e.title || '', kids: nodes(e.children ?? [], p) } : { key: keyOf(p), title: describe(e, byFile, byCode, refs).title };
     });
     return pagesFromOutline(outline, nodes(entries, []));
-  }, [outline, entries, byFile, byCode]);
+  }, [outline, entries, byFile, byCode, refs]);
 
   const apply = useCallback((next: PmEntry[]) => { setUndo(entries); setEntries(next); setDirty(true); setError(''); }, [entries]);
 
@@ -173,10 +182,11 @@ export function PublicationPage() {
     } catch (e) { setError(errText(e)); return false; } finally { setBusy(null); }
   };
   const [rulesOnly, setRulesOnly] = useState(false);
+  const [watermark, setWatermark] = useState<PdfMark | undefined>(undefined);   // this build's; undefined: the project's setting
   const build = async (allowRuleBreaks = false) => {
     if (dirty && !(await save())) return;
     setBusy('build'); progress.clear(); setError(''); setRulesOnly(false); setRefusal(null);
-    try { const r = await contentApi.build(id, undefined, allowRuleBreaks); setView('pdf'); toast(`Publication built in ${((r.totalMs ?? 0) / 1000).toFixed(1)} s${r.ruleBreaks?.length ? `, with ${r.ruleBreaks.length} business rule break${r.ruleBreaks.length === 1 ? '' : 's'} not fixed` : ''}`, 'success'); reload(); }
+    try { const r = await contentApi.build(id, undefined, allowRuleBreaks, watermark); setView('pdf'); toast(`Publication built in ${((r.totalMs ?? 0) / 1000).toFixed(1)} s${r.watermark === undefined ? '' : `, ${markNote(r.watermark)}`}${r.ruleBreaks?.length ? `, with ${r.ruleBreaks.length} business rule break${r.ruleBreaks.length === 1 ? '' : 's'} not fixed` : ''}`, 'success'); reload(); }
     catch (e) {
       // only broken business rules: the author may generate anyway. Any other gate refusal: list the findings, and offer the waiver for a missing BREX.
       const only = onlyRuleBreaks(e);
@@ -258,7 +268,7 @@ export function PublicationPage() {
         </section>
       );
     }
-    const d = describe(e, byFile, byCode);
+    const d = describe(e, byFile, byCode, refs);
     const pg = pages.get(k);
     return (
       <div key={k} className={`node v2-mod ${!d.found ? 'missing' : ''} ${hint === 'before' ? 'drop-before' : ''} ${hint === 'after' ? 'drop-after' : ''}`} data-testid="pub-module" draggable={writable}
@@ -318,7 +328,8 @@ export function PublicationPage() {
               <div className="menu" role="menu">
                 <a className="item" role="menuitem" href={pmcApi.exportUrl(id, 'pdf')} onClick={() => setMore(false)}><Icon name="download" />Export PM</a>
                 {writable ? <button type="button" className="item" role="menuitem" style={{ width: '100%', border: 0, background: 'none', textAlign: 'left' }} onClick={() => { setMore(false); importRef.current?.click(); }}><Icon name="upload" />Import PM…</button> : null}
-                {writable ? <button type="button" className="item" role="menuitem" data-testid="add-publication" style={{ width: '100%', border: 0, background: 'none', textAlign: 'left' }} onClick={() => { setMore(false); setAdding(true); }}><Icon name="plus" />Add a publication (PMC)…</button> : null}
+                {writable ? <button type="button" className="item" role="menuitem" data-testid="reference-publication" style={{ width: '100%', border: 0, background: 'none', textAlign: 'left' }} onClick={() => { setMore(false); setReferring(true); }}><Icon name="link" />Reference a publication…</button> : null}
+                {writable ? <button type="button" className="item" role="menuitem" data-testid="add-publication" style={{ width: '100%', border: 0, background: 'none', textAlign: 'left' }} onClick={() => { setMore(false); setAdding(true); }}><Icon name="plus" />Copy a publication in (PMC)…</button> : null}
               </div>
             ) : null}
           </span>
@@ -340,6 +351,7 @@ export function PublicationPage() {
 
           </div>
         </div>
+        {brokenRefs > 0 ? <div className="alert warning pub-note" data-testid="broken-refs"><Icon name="warn" /><div>{brokenRefs} publication reference{brokenRefs === 1 ? ' leads' : 's lead'} nowhere. Nothing is printed for {brokenRefs === 1 ? 'it' : 'them'}.</div></div> : null}
         {missing > 0 ? <div className="alert warning pub-note"><Icon name="warn" /><div>{missing} entr{missing === 1 ? 'y points' : 'ies point'} at data modules this project does not have. Nothing is published for {missing === 1 ? 'it' : 'them'} until you import the module or remove the entry.</div></div>
           : notPlaced > 0 ? <div className="alert warning pub-note"><Icon name="warn" /><div>{notPlaced} data module{notPlaced === 1 ? ' is' : 's are'} not in the publication. {writable ? 'Drag them into a chapter to add them.' : ''}</div></div>
           : entries.length ? <div className="alert success pub-note"><Icon name="ok" /><div>All {counts.dms} data module{counts.dms === 1 ? ' is' : 's are'} in the publication, in {counts.folders} chapter{counts.folders === 1 ? '' : 's'}.</div></div> : null}
@@ -399,10 +411,7 @@ export function PublicationPage() {
                   {layouts.map((r) => <option key={r} value={r}>{LAYOUTS[r] ?? r}{paper ? ` - ${paper}` : ''}</option>)}
                 </select>
               </div>
-              <div className="field"><label htmlFor="pub-wm">Watermark</label>
-                <select className="select" id="pub-wm" value="auto" onChange={() => undefined}><option value="auto">{released ? 'Release settings (project released)' : 'NOT RELEASED (project not released)'}</option></select>
-                <span className="hint">{released ? 'Set on Review and release.' : 'Added automatically until the project is released.'}</span>
-              </div>
+              <WatermarkChoice projectId={id} released={released} value={watermark} onChange={setWatermark} disabled={busy !== null} />
               <div className="field"><label htmlFor="pub-title">Publication title</label>
                 <input className="input" id="pub-title" value={String(meta.pmTitle ?? '')} placeholder={summary.project.name} disabled={!writable}
                   onChange={(e) => { setMeta({ ...meta, pmTitle: e.target.value }); setDirty(true); }} />
@@ -441,6 +450,7 @@ export function PublicationPage() {
 
       {guard}
       {adding ? <AddPublication currentId={id} onClose={() => setAdding(false)} onAdd={(source) => void includePm(source)} /> : null}
+      {referring ? <ReferencePublication projectId={id} publication="main" onClose={() => setReferring(false)} onAdd={(c) => { const { parentPath, index } = target(); apply(insertAt(entries, parentPath, index, referenceEntry(c))); setReferring(false); }} /> : null}
       {naming ? <PromptModal title="New chapter" label="Chapter title" confirmLabel="Add chapter" onClose={() => setNaming(false)} onSubmit={async (t) => { addChapter(t); }} /> : null}
       {rename ? <PromptModal title="Rename" label="Title" initial={rename.title} onClose={() => setRename(null)} onSubmit={async (t) => { apply(updateAt(entries, pathOf(rename.key), (x) => ({ ...x, title: t }) as PmEntry)); }} /> : null}
     </div>
@@ -454,7 +464,7 @@ function AddPublication({ currentId, onClose, onAdd }: { currentId: string; onCl
   const [source, setSource] = useState('');
   const [file, setFile] = useState<File | null>(null);
   return (
-    <Modal title="Add a publication (PMC)" onClose={onClose}
+    <Modal title="Copy a publication in (PMC)" onClose={onClose}
       buttons={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" data-testid="add-publication-go" disabled={!file && !source} onClick={() => onAdd(file ?? source)}>Add</button></>}>
       <p>It becomes a chapter at the end of this publication, and its content is printed with the book. This saves the publication.</p>
       {projects.error ? <Alert tone="bad">{projects.error}</Alert> : null}

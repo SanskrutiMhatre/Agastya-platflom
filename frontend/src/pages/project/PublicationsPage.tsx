@@ -5,11 +5,14 @@ import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { dmManagerApi, type ManagedDm, type Overview, type PmNode, type Publication, type PublicationDetail, type PublicationMeta } from '../../api/dmManager';
 import { LabelTags } from '../../components/DmLabels';
+import { ReferencePublication, referenceEntry, referenceName } from '../../components/PublicationRefs';
 import { Icon } from '../../components/Icon';
 import { IsoSelect } from '../../components/IsoSelect';
 import { PageHeader } from '../../components/PageHeader';
 import { Callout, ConfirmModal, EmptyState, Field, Loading, Modal, Spinner, errText, fmtDate, useAsync } from '../../components/ui';
 import { useProject } from '../../layouts/ProjectShell';
+import { WatermarkChoice } from '../../components/WatermarkChoice';
+import type { PdfMark } from '../../lib/watermark';
 import { may } from '../../lib/roles';
 import { useUi } from '../../store/ui';
 import '../../styles/pages/dm-manager.css';
@@ -26,6 +29,7 @@ export function PublicationsPage() {
   const [confirm, setConfirm] = useState<{ what: 'delete' | 'main'; p: Publication } | null>(null);
   const [busy, setBusy] = useState(''); const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const [watermark, setWatermark] = useState<PdfMark | undefined>(undefined);
   const write = may(can, 'pm.write');
 
   const run = async (key: string, fn: () => Promise<unknown>, done: string) => {
@@ -43,6 +47,7 @@ export function PublicationsPage() {
           <button type="button" className="btn primary" data-testid="pub-new" onClick={() => setCreating({})}><Icon name="plus" size={14} />Create new publication</button>
         </> : null} />
       {error ? <div className="pp-gap"><Callout tone="danger">{error}</Callout></div> : null}
+      {may(can, 'publish.build') && list.data.some((p) => !p.main) ? <div className="pp-gap pp-narrow-wide"><WatermarkChoice projectId={id} released={false} value={watermark} onChange={setWatermark} fieldId="pubs-wm" /></div> : null}
       {list.data.length === 0 ? <EmptyState icon="book" title="No publication yet" /> : list.data.map((p) => (
         <section key={p.id} className="card pp-gap" data-testid="pub-card" aria-label={p.title}>
           <div className="card-body dmm-pub">
@@ -54,7 +59,7 @@ export function PublicationsPage() {
             <div className="row wrap">
               {p.main ? <Link className="btn sm primary" to={`/projects/${id}/publication`}>Edit and build</Link> : <>
                 {write ? <button type="button" className="btn sm" data-testid="pub-edit" onClick={() => setEditing(p.id)}><Icon name="edit" size={14} />Edit</button> : null}
-                {may(can, 'publish.build') ? <button type="button" className="btn sm primary" data-testid="pub-build" disabled={!!busy || !p.modules} onClick={() => void run(`build-${p.id}`, () => dmManagerApi.buildPublication(id, p.id), 'PDF built')}>{busy === `build-${p.id}` ? <Spinner /> : <Icon name="play" size={14} />}Build PDF</button> : null}
+                {may(can, 'publish.build') ? <button type="button" className="btn sm primary" data-testid="pub-build" disabled={!!busy || !p.modules} onClick={() => void run(`build-${p.id}`, () => dmManagerApi.buildPublication(id, p.id, watermark), 'PDF built')}>{busy === `build-${p.id}` ? <Spinner /> : <Icon name="play" size={14} />}Build PDF</button> : null}
                 {p.hasPdf ? <a className="btn sm" data-testid="pub-pdf" href={dmManagerApi.pdfUrl(id, p.id)} target="_blank" rel="noreferrer"><Icon name="eye" size={14} />Open PDF</a> : null}
                 {p.hasPdf ? <a className="btn sm" href={dmManagerApi.pdfUrl(id, p.id, true)}><Icon name="download" size={14} />PDF</a> : null}
               </>}
@@ -123,10 +128,13 @@ function Editor({ id, pub, overview, onClose }: { id: string; pub: PublicationDe
   const [hash, setHash] = useState(pub.hash);
   const [dirty, setDirty] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<number[] | null>(null); const [leaving, setLeaving] = useState(false);
-  const nameOf = useMemo(() => (n: PmNode): { title: string; sub: string } => {
+  const [referring, setReferring] = useState<number[] | null>(null);
+  const refs = useAsync(() => dmManagerApi.publicationRefs(id, pub.id), [id, pub.id, hash]);
+  const nameOf = (n: PmNode): { title: string; sub: string } => {
+    if (n.type === 'pmRef') { const r = referenceName(n as Record<string, unknown>, refs.data ?? undefined); return { title: r.title, sub: `${r.code} · ${r.sub}` }; }
     const d = overview.dms.find((x) => same(n.dmCode, x.code) || (n.href && n.href.endsWith(x.file)));
     return d ? { title: `${d.techName}${d.infoName ? ` – ${d.infoName}` : ''}`, sub: d.dmc } : { title: n.title || n.href || 'Reference outside this project', sub: n.type };
-  }, [overview]);
+  };
   /** Change the list that holds the entry at `path` (indices from the root). */
   const edit = (path: number[], fn: (list: PmNode[], i: number) => void) => {
     const next = structuredClone(entries); let list = next;
@@ -165,6 +173,7 @@ function Editor({ id, pub, overview, onClose }: { id: string; pub: PublicationDe
               {folder ? <input className="input dmm-grow" aria-label="Chapter title" value={n.title ?? ''} onChange={(e) => edit(path, (l, k) => { l[k] = { ...l[k], title: e.target.value }; })} />
                 : <span className="dmm-grow dmm-dm"><span>{t!.title}</span><span className="mono faint">{t!.sub}</span></span>}
               {folder ? <button type="button" className="btn sm" data-testid="pm-add-modules" onClick={() => setAdding(path)}>Add modules</button> : null}
+              {folder ? <button type="button" className="icon-btn" title="Reference a publication in this chapter" aria-label="Reference a publication in this chapter" onClick={() => setReferring(path)}><Icon name="link" size={14} /></button> : null}
               <button type="button" className="icon-btn" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => move(path, -1)}><Icon name="up" size={14} /></button>
               <button type="button" className="icon-btn" title="Move down" aria-label="Move down" disabled={i === list.length - 1} onClick={() => move(path, 1)}><Icon name="down" size={14} /></button>
               <button type="button" className="icon-btn" title="Remove from this publication" aria-label="Remove from this publication" onClick={() => edit(path, (l, k) => { l.splice(k, 1); })}><Icon name="trash" size={14} /></button>
@@ -187,10 +196,16 @@ function Editor({ id, pub, overview, onClose }: { id: string; pub: PublicationDe
           <span className={`badge${unassigned ? ' warning' : ' success'}`} data-testid="pm-unassigned">{unassigned} unassigned</span>
           <button type="button" className="btn sm" data-testid="pm-add-chapter" onClick={() => { setEntries([...entries, { type: 'folder', title: 'New chapter', children: [] }]); setDirty(true); }}><Icon name="folderPlus" size={14} />Add chapter</button>
           <button type="button" className="btn sm" onClick={() => setAdding([])}><Icon name="plus" size={14} />Add modules</button>
+          <button type="button" className="btn sm" data-testid="pm-add-ref" onClick={() => setReferring([])}><Icon name="link" size={14} />Reference a publication</button>
         </div>
         {entries.length ? render(entries, []) : <p className="faint">Empty. Add a chapter or data modules.</p>}
         {error ? <Callout tone="danger">{error}</Callout> : null}
       </div>
+      {referring ? <ReferencePublication projectId={id} publication={pub.id} onClose={() => setReferring(null)} onAdd={(c) => {
+        const next = structuredClone(entries); let list = next;
+        for (const i of referring) list = (list[i].children ??= []);
+        list.push(referenceEntry(c) as PmNode); setEntries(next); setDirty(true); setReferring(null);
+      }} /> : null}
       {adding ? <AddModules overview={overview} inPublication={filesIn(entries)} onClose={() => setAdding(null)} onAdd={add} /> : null}
       {leaving ? <ConfirmModal title="Close without saving?" danger confirmLabel="Close" body={<p>Your changes to this publication are lost.</p>} onClose={() => setLeaving(false)} onConfirm={onClose} /> : null}
     </Modal>

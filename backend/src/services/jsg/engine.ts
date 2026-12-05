@@ -4,9 +4,9 @@
 // (JSG_ENGINE.md section 6), and only JSG parameters are passed. The RUNNING is shared with the other two formats (audit WP-15, PUB-011):
 //   - the build is a job in a worker process (WP-14, kind `jsg`): deadline, cancel, one build per project, its log kept as the build report;
 //   - FOP is the warm renderer of the worker (vendor/engine/fopd), with the cold `java` launch as the fallback, exactly as the S1000D and JSS builds;
-//   - the release decides the watermark (services/release.ts): a document without a current approved release is stamped NOT RELEASED, a released
-//     one carries the project's own watermark if it has one. The stamp is put on the FO's page backgrounds after the stylesheet ran (the JSG
-//     stylesheets have no watermark parameter, and they are not changed for it);
+//   - the watermark is the project's or the build's choice (services/watermarkMark.ts); automatic follows the release: a document without a current
+//     approved release is stamped NOT RELEASED, a released one carries the project's own watermark if it has one. It is put on the FO's page
+//     backgrounds after the stylesheet ran (the JSG stylesheets have no watermark parameter, and they are not changed for it);
 //   - the PDF's document properties (Title, Author, Subject, Keywords) are written into the FO the same way (services/pdfInfo.ts);
 //   - what the build claimed (the fingerprint it rendered and whether it was released) is kept beside the PDF, so GET /jsg/pdf can say when the
 //     PDF on disk no longer matches the document or its release.
@@ -27,6 +27,7 @@ import { assertJsgPublishable, jsgTypeOfProject, JSG_ENGINE_DIR, SOURCE_NAME, re
 import { tempNameFor, commitFile, discardTemp } from '../../storage/atomicWrite';
 import { buildKeys, pdfSignature } from '../buildCache';
 import { markJsgDoc, cutFoFile, type PreviewPart, type Marks } from '../previewPart';
+import { markFor, resolveMarkWatermark, stampFo, type PdfMark } from '../watermarkMark';
 
 const paths = vendor('engine/paths');
 const fontConf = vendor('engine/fontconf');
@@ -41,8 +42,6 @@ export const BUILD_STATE = '.jsg-publish-state.json';
 
 /** The printable width of a JSG portrait page (170 mm in both books, jsg-common.xsl), which the watermark is sized to. */
 const JSG_BOX_MM = { w: 210 - 25 - 15, h: 296.9 - 20 - 20 };
-/** Page masters that carry no watermark: the covers (as the JSS engine leaves its cover alone). */
-const UNMARKED_MASTERS = new Set(['u-cover', 'i-cover']);
 
 const inFlight = new Map<string, Promise<unknown>>();
 function serial<T>(key: string, task: () => Promise<T>): Promise<T> {
@@ -83,24 +82,6 @@ function why(e: any): string {
   return line.replace(/^.*?(SEVERE:|Exception:)\s*/i, '').slice(0, 400);
 }
 
-/**
- * The watermark on the FO: every region-body of a page master that is not a cover gets the picture as its centred background (the same four
- * attributes the JSS stylesheet writes for its watermark). Returns the number of page masters marked.
- */
-export function markFo(foAbs: string, uri: string, repeat: string): number {
-  const fo = fs.readFileSync(foAbs, 'utf8');
-  let n = 0;
-  const attrs = ` background-image="url('${uri.replace(/[&"'<>]/g, '')}')" background-repeat="${repeat === 'repeat' ? 'repeat' : 'no-repeat'}" background-position-horizontal="center" background-position-vertical="center"`;
-  const out = fo.replace(/(<fo:simple-page-master\b[^>]*>)([\s\S]*?)(<\/fo:simple-page-master>)/g, (all, open: string, body: string, close: string) => {
-    const name = /master-name="([^"]*)"/.exec(open)?.[1] ?? '';
-    if (UNMARKED_MASTERS.has(name) || /background-image=/.test(body)) return all;
-    n++;
-    return `${open}${body.replace(/<fo:region-body\b/, `<fo:region-body${attrs}`)}${close}`;
-  });
-  if (n) fs.writeFileSync(foAbs, out, 'utf8');
-  return n;
-}
-
 /** The document properties of a JSG PDF: the document's title and project, the issuing authority, the kind of document, its number. */
 export function jsgPdfInfo(projectId: string, xml: string): PdfInfo {
   const meta = /<meta>[\s\S]*?<\/meta>/.exec(xml)?.[0] ?? '';
@@ -109,16 +90,16 @@ export function jsgPdfInfo(projectId: string, xml: string): PdfInfo {
   return { title, author: lines.join(', ') || undefined, subject: `JSG ${jsgTypeOfProject(projectId)?.label ?? 'document'}`, keywords: [firstText(meta, 'docNo'), firstText(meta, 'nsn')].filter((s) => s && s !== 'DOCUMENT NO.').join(', ') };
 }
 
-export interface JsgBuildState { fingerprint: string; released: boolean; builtAt: string }
+export interface JsgBuildState { fingerprint: string; released: boolean; builtAt: string; /** the watermark choice and the words printed; a state without them was built automatically */ mark?: PdfMark; watermark?: string }
 export function lastJsgBuildState(projectId: string): JsgBuildState | null {
   try { return JSON.parse(fs.readFileSync(path.join(projectDirFor(projectId), BUILD_STATE), 'utf8')); } catch { return null; }
 }
 
-export interface JsgBuild { pdf: string; totalMs: number; pages?: number; warnings: string[]; releaseLabel: string; released: boolean; warmFop: boolean; /** phase 7: the last build's PDF, nothing changed */ upToDate?: boolean }
+export interface JsgBuild { pdf: string; totalMs: number; pages?: number; warnings: string[]; releaseLabel: string; released: boolean; warmFop: boolean; mark?: PdfMark; watermark?: string; /** phase 7: the last build's PDF, nothing changed */ upToDate?: boolean }
 
 // phase 7: the Quick preview's own record (leading underscore: generated, out of a project archive and of every input key)
 const QUICK_PREVIEW_STATE = '_quick-preview.state.json';
-interface KeptBuild { inputKey?: string; pdfSig?: string | null; gateWarnings?: string[]; warnings?: string[]; releaseLabel?: string; released?: boolean; warmFop?: boolean }
+interface KeptBuild { inputKey?: string; pdfSig?: string | null; gateWarnings?: string[]; warnings?: string[]; releaseLabel?: string; released?: boolean; warmFop?: boolean; mark?: PdfMark; watermark?: string }
 function readState(abs: string): KeptBuild | null { try { return JSON.parse(fs.readFileSync(abs, 'utf8')); } catch { return null; } }
 
 /** The JSG editor's Quick preview: the same build, kept beside the document's PDF as a draft (the leading underscore keeps it out of a project archive). */
@@ -130,7 +111,7 @@ const QUICK_PREVIEW_FO = '_quick-preview.fo';
  * draft: into _quick-preview.pdf, never claiming a release (the NOT RELEASED marks), with no build state and no reload of the PDF views, so the
  * document's PDF, its download and the release flow are untouched. It waits in the same queue as a build (the two share the watermark file).
  */
-export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?: PreviewPart } = {}): Promise<JsgBuild> {
+export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?: PreviewPart; watermark?: PdfMark } = {}): Promise<JsgBuild> {
   const preview = !!opts.preview;
   const part = preview ? opts.part : undefined;                 // only a Quick preview is cut to one part
   const PDF_OUT = preview ? QUICK_PREVIEW_PDF : PDF_NAME; const FO_OUT = preview ? QUICK_PREVIEW_FO : FO_NAME;
@@ -140,13 +121,14 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?:
     // Phase 7 (PERF-012, services/buildCache.ts): nothing this build reads changed since the last one of the same kind, and its PDF is still
     // the file it wrote: that PDF is the answer (two FOP passes for a handbook whose certificate cites the page count otherwise)
     const statePath = path.join(projectDirFor(projectId), preview ? QUICK_PREVIEW_STATE : BUILD_STATE);
-    const keys = buildKeys(projectId, preview ? 'jsg-preview' : 'jsg', part ? { part } : {}); const key = keys?.key ?? null;
+    const mark = markFor(readProjectJson(projectId), opts.watermark);
+    const keys = buildKeys(projectId, preview ? 'jsg-preview' : 'jsg', { mark, ...(part ? { part } : {}) }); const key = keys?.key ?? null;
     const kept = readState(statePath);
     const outAbs = path.join(projectDirFor(projectId), PDF_OUT);
     if (key && kept?.inputKey === key && kept.pdfSig && kept.pdfSig === pdfSignature(outAbs)) {
       for (const w of kept.gateWarnings ?? []) log(`Note: ${w}`);
       log(`Done (up to date: nothing changed since the last ${preview ? 'preview' : 'build'})`, { done: true });
-      return { pdf: outAbs, totalMs: 0, warnings: kept.warnings ?? [], releaseLabel: kept.releaseLabel ?? '', released: !!kept.released, warmFop: !!kept.warmFop, upToDate: true };
+      return { pdf: outAbs, totalMs: 0, warnings: kept.warnings ?? [], releaseLabel: kept.releaseLabel ?? '', released: !!kept.released, warmFop: !!kept.warmFop, mark: kept.mark ?? mark, watermark: kept.watermark ?? '', upToDate: true };
     }
     log(preview ? 'Quick preview: validating the JSG document against its schema...' : 'Validating the JSG document against its schema...');
     let gate;
@@ -173,10 +155,14 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?:
     let wm: { uri: string; repeat: string; text: string; style: string } | null = null;
     try {
       const w = project.watermark || {};
-      wm = watermarkEngine.writeWatermark(dir, watermarkEngine.resolveWatermark({ settings: { enabled: !!w.enabled, text: w.text, style: w.style }, released: rendered.released }), JSG_BOX_MM);
+      wm = watermarkEngine.writeWatermark(dir, resolveMarkWatermark(mark, w, rendered.released), JSG_BOX_MM);
       if (rendered.staleRelease) log(`Release ${rendered.approved.release_number} was approved for different content - this build is NOT RELEASED.`);
-      if (wm) log(`Watermark: ${wm.text} (${wm.style})`);
-    } catch (e) { console.error(`[jsg:${projectId}] watermark/release resolution failed:`, (e as Error).message); }
+      log(wm ? `Watermark: ${wm.text} (${wm.style})` : 'Watermark: none');
+    } catch (e) {
+      // never a PDF with a mark other than the one asked for
+      console.error(`[jsg:${projectId}] watermark/release resolution failed:`, (e as Error).message);
+      throw new HttpError(500, `Build failed: the watermark could not be prepared (${(e as Error).message}).`, 'WATERMARK_FAILED');
+    }
     const info = jsgPdfInfo(projectId, sourceXml);
     let warmFop = false;
     // WP-30 (QA-008, found by the chaos suite): FOP writes a temporary sibling, renamed to the PDF only when complete (commitFile): a server
@@ -201,7 +187,7 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?:
         const foAbs = path.join(dir, FO_OUT);
         if (marks) cutFoFile(foAbs, marks);
         { const m = foGuard.formatConfine(foGuard.confineFo(foAbs, { baseDir: dir, roots: [JSG_ENGINE_DIR, path.join(workspaceDir, 'templates')] })); if (m) { log(`Security: ${m}`); warnings.push(m); } }   // WP-02 / SEC-003
-        if (wm) markFo(foAbs, wm.uri, wm.repeat);
+        if (wm) stampFo(foAbs, wm.uri, wm.repeat, JSG_BOX_MM);
         try { injectPdfInfo(foAbs, info); } catch (e) { log(`PDF document properties not written: ${(e as Error).message}`); }
         log('Generating PDF (FOP)...');
         let used = false;
@@ -237,12 +223,12 @@ export function buildJsgPdf(projectId: string, opts: { preview?: boolean; part?:
     if (!fs.existsSync(pdfTmp) || fs.statSync(pdfTmp).size === 0) { discardTemp(pdfTmp); throw new HttpError(500, 'Build failed: FOP wrote no PDF.', 'BUILD_FAILED'); }
     commitFile(pdfTmp, abs);
     // phase 7: the input key (taken before this build) and the PDF's signature, for the next build's "up to date" check
-    const cacheFields = keys ? { inputKey: keys.record(), pdfSig: pdfSignature(abs), gateWarnings: gate.warnings, warnings, releaseLabel, warmFop } : {};
-    if (!preview) try { fs.writeFileSync(path.join(dir, BUILD_STATE), JSON.stringify({ fingerprint: rendered.fingerprint, released: rendered.released, builtAt: new Date().toISOString(), ...cacheFields }), 'utf8'); } catch { /* the PDF is then reported as stale */ }
+    const cacheFields = keys ? { inputKey: keys.record(), pdfSig: pdfSignature(abs), gateWarnings: gate.warnings, warnings, releaseLabel, warmFop, mark, watermark: wm?.text ?? '' } : {};
+    if (!preview) try { fs.writeFileSync(path.join(dir, BUILD_STATE), JSON.stringify({ fingerprint: rendered.fingerprint, released: rendered.released, builtAt: new Date().toISOString(), mark, watermark: wm?.text ?? '', ...cacheFields }), 'utf8'); } catch { /* the PDF is then reported as stale */ }
     else if (key) try { fs.writeFileSync(statePath, JSON.stringify({ released: false, ...cacheFields }), 'utf8'); } catch { /* the next preview renders */ }
     const totalMs = Date.now() - t0;
     log(`Done in ${(totalMs / 1000).toFixed(1)}s (${warmFop ? 'warm FOP' : 'FOP via java'})`, { done: true });
     if (!preview) broadcast(projectId, { type: 'reload', kind: 'pdf' } as any);
-    return { pdf: abs, totalMs, warnings, releaseLabel, released: rendered.released, warmFop };
+    return { pdf: abs, totalMs, warnings, releaseLabel, released: rendered.released, warmFop, mark, watermark: wm?.text ?? '' };
   });
 }

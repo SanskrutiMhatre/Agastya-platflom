@@ -154,7 +154,12 @@ function readEntry(node, warnings, pathLabel) {
             type: 'pmRef',
             title: title || undefined,
             pmCode: child(ident, 'pmCode') ? { ...child(ident, 'pmCode').attrs } : {},
+            // AGASTYA CHANGE (2026-12-04, owner request: publication references): identExtension, language and issueDate are part of a reference
+            // and were dropped on the next save.
+            identExtension: child(ident, 'identExtension') ? { ...child(ident, 'identExtension').attrs } : undefined,
             issueInfo: child(ident, 'issueInfo') ? { ...child(ident, 'issueInfo').attrs } : undefined,
+            language: child(ident, 'language') ? { ...child(ident, 'language').attrs } : undefined,
+            issueDate: child(addr, 'issueDate') ? { ...child(addr, 'issueDate').attrs } : undefined,
             pmTitle: addr ? childText(addr, 'pmTitle') : undefined,
             shortPmTitle: addr ? childText(addr, 'shortPmTitle') : undefined,
             extra: extra.length ? extra.map((e) => nodeToXml(e, 0)) : undefined,
@@ -279,17 +284,22 @@ function writeEntry(entry, depth, out) {
         }
         out.push(`${pad}  </dmRef>`);
     } else if (entry.type === 'pmRef') {
+        // AGASTYA CHANGE (2026-12-04): the order the schema requires (pmRefIdent: identExtension, pmCode, issueInfo, language; then
+        // pmRefAddressItems). The former order was invalid in every issue.
         out.push(`${pad}  <pmRef>`);
-        if (entry.pmTitle !== undefined || entry.shortPmTitle !== undefined) {
+        out.push(`${pad}    <pmRefIdent>`);
+        if (entry.identExtension) out.push(`${pad}      <identExtension${attrStr(entry.identExtension, ['extensionProducer', 'extensionCode'])}/>`);
+        out.push(`${pad}      <pmCode${attrStr(entry.pmCode, ['modelIdentCode', 'pmIssuer', 'pmNumber', 'pmVolume'])}/>`);
+        if (entry.issueInfo) out.push(`${pad}      <issueInfo${attrStr(entry.issueInfo, ['issueNumber', 'inWork'])}/>`);
+        if (entry.language) out.push(`${pad}      <language${attrStr(entry.language, ['languageIsoCode', 'countryIsoCode'])}/>`);
+        out.push(`${pad}    </pmRefIdent>`);
+        if (entry.pmTitle !== undefined || entry.issueDate || entry.shortPmTitle !== undefined) {
             out.push(`${pad}    <pmRefAddressItems>`);
             if (entry.pmTitle !== undefined) out.push(`${pad}      <pmTitle>${escapeText(entry.pmTitle || '')}</pmTitle>`);
+            if (entry.issueDate) out.push(`${pad}      <issueDate${attrStr(entry.issueDate, ['year', 'month', 'day'])}/>`);
             if (entry.shortPmTitle !== undefined) out.push(`${pad}      <shortPmTitle>${escapeText(entry.shortPmTitle || '')}</shortPmTitle>`);
             out.push(`${pad}    </pmRefAddressItems>`);
         }
-        out.push(`${pad}    <pmRefIdent>`);
-        if (entry.issueInfo) out.push(`${pad}      <issueInfo${attrStr(entry.issueInfo, ['issueNumber', 'inWork'])}/>`);
-        out.push(`${pad}      <pmCode${attrStr(entry.pmCode, ['modelIdentCode', 'pmIssuer', 'pmNumber', 'pmVolume'])}/>`);
-        out.push(`${pad}    </pmRefIdent>`);
         out.push(`${pad}  </pmRef>`);
     } else {
         for (const c of entry.children || []) writeEntry(c, depth + 1, out);

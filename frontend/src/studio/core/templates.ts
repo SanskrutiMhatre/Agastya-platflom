@@ -497,7 +497,7 @@ export function buildDataModule(o: NewDmOptions): string {
     </dmStatus>
   </identAndStatusSection>
   <content>
-${indent((o.schema === 'proced' && o.procTemplate ? procedureBody(o.procTemplate, o.enterpriseCode) : t.body).replace('@@YEAR@@', d.year).replace('@@MONTH@@', d.month).replace('@@DAY@@', d.day), '    ')}
+${indent((o.schema === 'proced' && o.procTemplate ? procedureBody(o.procTemplate, o.enterpriseCode, o.issue) : t.body).replace('@@YEAR@@', d.year).replace('@@MONTH@@', d.month).replace('@@DAY@@', d.day), '    ')}
   </content>
 </dmodule>
 `;

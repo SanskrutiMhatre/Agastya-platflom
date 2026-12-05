@@ -3,11 +3,26 @@
 // reused by labelling or referencing it, never by copying it.
 
 import crypto from 'crypto';
-import { bad, conflict, notFound } from './http';
+import { bad, conflict, forbidden, notFound } from './http';
 import { listDms, type DmSummary } from './csdb';
 import { listProjectSns, normalisePath, parseImport, presetEntries } from './sns';
-import { readManager, writeManager, type Label, type LabelColor, type ManagerData, type SnsNodeLite, type SnsSet } from './dmManagerStore';
+import { canSeeSet, readManager, writeManager, type Actor, type Label, type LabelColor, type ManagerData, type SnsNodeLite, type SnsSet } from './dmManagerStore';
 import { publicationIndex } from './publications';
+
+export type { Actor };
+export { canSeeSet };
+export const canChangeSet = (s: SnsSet, who: Actor): boolean => who.manage || (!!s.ownerId && s.ownerId === who.id);
+export const visibleSets = (data: ManagerData, who: Actor): SnsSet[] => data.snsSets.filter((s) => canSeeSet(s, who));
+
+/** The structure with this id, for someone who may see it; a structure they may not see does not exist for them. */
+function setFor(data: ManagerData, setId: string, who: Actor, change = false): SnsSet {
+  const set = data.snsSets.find((s) => s.id === setId);
+  if (!set || !canSeeSet(set, who)) throw notFound('No such SNS structure.');
+  if (change && !canChangeSet(set, who)) throw forbidden('This structure is shared by the project: only a Project Manager, owner or administrator changes it.');
+  return set;
+}
+
+export const setView = (s: SnsSet, who: Actor) => ({ id: s.id, name: s.name, description: s.description, nodes: s.nodes, ownerName: s.ownerName ?? '', shared: !s.ownerId || !!s.shared, mine: s.ownerId === who.id, editable: canChangeSet(s, who) });
 
 const COLORS: LabelColor[] = ['accent', 'info', 'success', 'warning', 'danger'];
 const id = () => crypto.randomBytes(6).toString('hex');
@@ -34,18 +49,29 @@ function setOf(d: DmSummary, data: ManagerData, main: SnsNodeLite[]): string | n
   return (all.find(([, n]) => n.some((x) => x.path === sub)) ?? all.find(([, n]) => n.some((x) => x.path === sys)))?.[0] ?? null;
 }
 
-export function overview(projectId: string) {
+/** The titles of a module's code in a structure: "system / subsystem / assembly", as far as the structure names them. */
+const titlesIn = (d: DmSummary, nodes: SnsNodeLite[]): string => pathsOf(d).map((p) => nodes.find((n) => n.path === p)?.title ?? '').filter(Boolean).join(' / ');
+
+export function overview(projectId: string, who: Actor) {
   const data = readManager(projectId);
   const main = listProjectSns(projectId).map(({ path, level, code, title }) => ({ path, level, code, title }));
   const pubs = publicationIndex(projectId);
-  const dms = listDms(projectId).map((d) => ({
-    file: d.file, dmc: d.dmc, techName: d.techName, infoName: d.infoName, issueNumber: d.issueNumber, inWork: d.inWork, schema: d.schema, code: d.dmCodeAttrs,
-    snsSet: setOf(d, data, main), snsChosen: !!data.dmSns[d.dmc], labels: (data.assigned[d.dmc] ?? []).filter((l) => data.labels.some((x) => x.id === l)),
-    publications: pubs.filter((p) => p.files.includes(d.file)).map((p) => p.id),
-  }));
+  const seen = new Set([MAIN_SET, ...visibleSets(data, who).map((s) => s.id)]);
+  const dms = listDms(projectId).map((d) => {
+    const setId = setOf(d, data, main);
+    const set = data.snsSets.find((s) => s.id === setId);
+    return {
+      file: d.file, dmc: d.dmc, techName: d.techName, infoName: d.infoName, issueNumber: d.issueNumber, inWork: d.inWork, schema: d.schema, code: d.dmCodeAttrs,
+      snsSet: setId, snsChosen: !!data.dmSns[d.dmc], snsTitle: titlesIn(d, set?.nodes ?? (setId === MAIN_SET ? main : [])),
+      // a module numbered from a structure this person may not see: they are told whose it is and read its titles, nothing more
+      snsPrivate: setId && !seen.has(setId) ? { name: set?.name ?? '', owner: set?.ownerName ?? '' } : null,
+      labels: (data.assigned[d.dmc] ?? []).filter((l) => data.labels.some((x) => x.id === l)),
+      publications: pubs.filter((p) => p.files.includes(d.file)).map((p) => p.id),
+    };
+  });
   return {
     dms, labels: data.labels.map((l) => ({ ...l, count: dms.filter((d) => d.labels.includes(l.id)).length })),
-    snsSets: [{ id: MAIN_SET, name: 'Project SNS', description: 'The numbering of the S1000D configuration.', nodes: main }, ...data.snsSets],
+    snsSets: [{ id: MAIN_SET, name: 'Project SNS', description: 'The numbering of the S1000D configuration.', nodes: main, ownerName: '', shared: true, mine: false, editable: who.manage }, ...visibleSets(data, who).map((s) => setView(s, who))],
     publications: pubs.map(({ id: pid, title, main: isMain }) => ({ id: pid, title, main: isMain })),
   };
 }
@@ -90,12 +116,12 @@ function known(projectId: string, v: unknown): string[] {
   return out;
 }
 
-export function assertSnsSet(projectId: string, setId: string): void {
-  if (setId !== MAIN_SET && !readManager(projectId).snsSets.some((s) => s.id === setId)) throw bad('No such SNS structure.', 'NO_SUCH_SET');
+export function assertSnsSet(projectId: string, setId: string, who: Actor): void {
+  if (setId !== MAIN_SET && !visibleSets(readManager(projectId), who).some((s) => s.id === setId)) throw bad('No such SNS structure.', 'NO_SUCH_SET');
 }
 
 /** Add and remove labels on several modules, and/or set their SNS structure ('' = decide from the code again). */
-export function assign(projectId: string, body: Record<string, unknown>): { changed: number } {
+export function assign(projectId: string, body: Record<string, unknown>, who: Actor): { changed: number } {
   const data = readManager(projectId);
   const dmcs = known(projectId, body.dmcs);
   const ids = (v: unknown): string[] => {
@@ -106,7 +132,7 @@ export function assign(projectId: string, body: Record<string, unknown>): { chan
   };
   const add = ids(body.add); const remove = ids(body.remove);
   const set = body.snsSet === undefined ? undefined : String(body.snsSet);
-  if (set) assertSnsSet(projectId, set);
+  if (set) assertSnsSet(projectId, set, who);
   for (const c of dmcs) {
     const next = [...new Set([...(data.assigned[c] ?? []), ...add])].filter((x) => !remove.includes(x));
     if (next.length) data.assigned[c] = next; else delete data.assigned[c];
@@ -145,21 +171,20 @@ function fromPreset(presetId: string): SnsNodeLite[] {
  * A new structure: empty, imported from CSV/JSON text, copied from a preset, the project's SNS or another structure.
  * `dryRun` checks and answers what would be created, writing nothing.
  */
-export function createSet(projectId: string, body: Record<string, unknown>): SnsSet {
+export function createSet(projectId: string, body: Record<string, unknown>, who: Actor): SnsSet {
   const data = readManager(projectId);
-  if (data.snsSets.length >= 30) throw bad('A project holds at most 30 additional SNS structures.');
+  if (data.snsSets.length >= 200) throw bad('A project holds at most 200 additional SNS structures.');
+  if (!who.manage && data.snsSets.filter((s) => s.ownerId === who.id).length >= 30) throw bad('You hold 30 structures of your own in this project: delete one first.');
   const n = name(body.name, 'The structure name');
-  if (n.toLowerCase() === 'project sns' || data.snsSets.some((s) => s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
+  if (n.toLowerCase() === 'project sns' || visibleSets(data, who).some((s) => s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
   let nodes: SnsNodeLite[] = [];
   if (typeof body.text === 'string' && body.text.trim()) nodes = cleanNodes(imported(body));
   else if (body.presetId) nodes = fromPreset(String(body.presetId));
   else if (body.copyOf === MAIN_SET) nodes = cleanNodes(listProjectSns(projectId));
   else if (body.copyOf) {
-    const from = data.snsSets.find((s) => s.id === body.copyOf);
-    if (!from) throw notFound('No such SNS structure to copy.');
-    nodes = from.nodes.map((x) => ({ ...x }));
+    nodes = setFor(data, String(body.copyOf), who).nodes.map((x) => ({ ...x }));
   }
-  const set = { id: id(), name: n, description: typeof body.description === 'string' ? body.description.trim().slice(0, 300) : '', nodes };
+  const set: SnsSet = { id: id(), name: n, description: typeof body.description === 'string' ? body.description.trim().slice(0, 300) : '', nodes, ownerId: who.id, ownerName: who.name, shared: who.manage, createdAt: new Date().toISOString() };
   if (body.dryRun === true) return set;
   data.snsSets.push(set); writeManager(projectId, data);
   return set;
@@ -179,14 +204,18 @@ function assertUnused(projectId: string, data: ManagerData, set: SnsSet, next: S
 }
 
 /** Rename, describe, replace the entries, or merge an imported file into a structure (`dryRun`: answer the result, write nothing). */
-export function updateSet(projectId: string, setId: string, body: Record<string, unknown>): SnsSet {
+export function updateSet(projectId: string, setId: string, body: Record<string, unknown>, who: Actor): SnsSet {
   const data = readManager(projectId);
-  const set = data.snsSets.find((s) => s.id === setId);
-  if (!set) throw notFound('No such SNS structure.');
+  const set = setFor(data, setId, who, true);
   if (body.name !== undefined) {
     const n = name(body.name, 'The structure name');
-    if (n.toLowerCase() === 'project sns' || data.snsSets.some((s) => s !== set && s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
+    if (n.toLowerCase() === 'project sns' || visibleSets(data, who).some((s) => s !== set && s.name.toLowerCase() === n.toLowerCase())) throw conflict(`There is already a structure "${n}".`, 'DUPLICATE');
     set.name = n;
+  }
+  // a Project Manager may offer an author's structure to everyone, or take it back
+  if (body.shared !== undefined) {
+    if (!who.manage) throw forbidden('Only a Project Manager, owner or administrator shares a structure with the project.');
+    set.shared = body.shared === true;
   }
   if (body.description !== undefined) set.description = String(body.description).trim().slice(0, 300);
   let next: SnsNodeLite[] | null = null;
@@ -197,9 +226,9 @@ export function updateSet(projectId: string, setId: string, body: Record<string,
   writeManager(projectId, data);
   return set;
 }
-export function deleteSet(projectId: string, setId: string): void {
+export function deleteSet(projectId: string, setId: string, who: Actor): void {
   const data = readManager(projectId);
-  if (!data.snsSets.some((s) => s.id === setId)) throw notFound('No such SNS structure.');
+  setFor(data, setId, who, true);
   data.snsSets = data.snsSets.filter((s) => s.id !== setId);
   for (const [k, v] of Object.entries(data.dmSns)) if (v === setId) delete data.dmSns[k];
   writeManager(projectId, data);

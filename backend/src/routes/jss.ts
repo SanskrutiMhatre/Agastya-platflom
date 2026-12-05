@@ -29,6 +29,7 @@ import { registerOneFileDocumentRoutes, actorOf } from './documentHistory';
 import * as jobs from '../services/jobs';
 import { registerJssCollab } from '../services/jss/collab';
 import { readPreviewPart } from '../services/previewPart';
+import { readMark } from '../services/watermarkMark';
 
 export function registerJssRoutes(app: Express): void {
   registerJssCollab();   // P3-1: the JSS document is edited live (rooms <projectId>/jss/book, services/jss/collab.ts); the routes below stay the classic flow
@@ -81,7 +82,8 @@ export function registerJssRoutes(app: Express): void {
   app.post(`${base}/preview`, requireProject('reviewer', { from: 'param', cap: 'publish.preview' }), wrap(async (req, res) => {
     needJss(req);
     const part = readPreviewPart(req.body?.part);          // one module, the one the author is in; none: the whole document
-    const out = await jobs.run<{ pdf: string; totalMs?: number; jobId?: string }>({ kind: 'doc-preview', projectId: req.project.id, params: part ? { part } : {}, actor: actorOf(req) });
+    const watermark = readMark(req.body?.watermark);
+    const out = await jobs.run<{ pdf: string; totalMs?: number; jobId?: string }>({ kind: 'doc-preview', projectId: req.project.id, params: { watermark, ...(part ? { part } : {}) }, actor: actorOf(req) });
     res.set('X-Build-Ms', String(out.totalMs ?? '')).set('X-Job-Id', String(out.jobId ?? ''));
     res.type('application/pdf').sendFile(out.pdf);
   }));

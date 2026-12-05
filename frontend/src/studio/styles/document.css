@@ -231,6 +231,47 @@ sub.x, sup.x { font-size: 0.75em; }
 .x-challengeAndResponse { display: grid; grid-template-columns: 1fr auto; gap: 1em; border-bottom: 1px dotted var(--page-rule); }
 .x-response { text-align: right; font-weight: 700; }
 
+/* the procedure editor (view/procedure.ts): requirement tables, add buttons, step controls, the end of the data module */
+.x-proc-section > .x-section-label { text-align: left; }
+.x-proc-table { width: 100%; border-collapse: collapse; margin: 0.2em 0; font-size: 0.95em; table-layout: auto; }
+.x-proc-table th { text-align: left; font-weight: 700; font-size: 0.85em; border-top: 1px solid var(--page-text); border-bottom: 1px solid var(--page-text); padding: 0.3em 0.5em; user-select: none; }
+.x-proc-table td { border-bottom: 1px solid var(--page-rule); padding: 0.3em 0.5em; vertical-align: top; }
+.x-proc-table .x-proc-tools-col, .x-proc-table td.x-proc-row-tools { width: 1%; white-space: nowrap; text-align: right; }
+.x-proc-field { display: block; min-height: 1.4em; border-radius: var(--radius-sm); }
+.x-proc-field:hover { outline: 1px dashed var(--page-rule); }
+.x-proc-field[data-label]::before { content: attr(data-label) ': '; color: var(--page-muted); font-size: 0.8em; user-select: none; }
+.x-proc-field.x-empty::after { content: 'Type here'; color: var(--page-muted); opacity: 0.5; font-style: italic; pointer-events: none; }
+.x-proc-none, .x-proc-empty-row td { color: var(--page-muted); font-style: italic; }
+.x-proc-safety-item { position: relative; }
+.x-proc-safety .x-proc-row-tools { position: absolute; top: 0.2em; right: 0.2em; }
+.x-proc-btn { font: inherit; cursor: pointer; border-radius: var(--radius-sm); user-select: none; }
+.x-proc-add { display: block; margin: 0.35em auto 0.6em; font-size: 0.8em; font-weight: 600; padding: 0.2em 0.9em; border: 1px solid var(--accent); background: var(--accent); color: var(--text-on-accent); }
+.x-proc-missing { font-size: 0.8em; border: 1px dashed var(--page-rule); background: transparent; color: var(--page-muted); padding: 0 0.5em; }
+.x-proc-missing:hover { color: var(--page-text); border-color: var(--page-muted); }
+.x-proc-icon { font-size: 0.8em; line-height: 1.4; min-width: 1.8em; margin-left: 0.15em; border: 1px solid var(--page-rule); background: var(--page-bg); color: var(--page-muted); padding: 0; }
+.x-proc-icon:hover { color: var(--page-text); border-color: var(--page-muted); }
+.x-proc-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.x-proc-row-tools, .x-proc-step-tools { opacity: 0; transition: none; }
+.x-proc-row:hover > .x-proc-row-tools, .x-proc-row:focus-within > .x-proc-row-tools, .x-proc-safety-item:hover .x-proc-row-tools, .x-proc-safety-item:focus-within .x-proc-row-tools { opacity: 1; }
+.x-proc-step-tools { position: absolute; right: 0; top: -0.2em; z-index: 1; white-space: nowrap; }
+.x-proceduralStep:hover > .x-proc-step-tools, .x-proceduralStep:focus-within > .x-proc-step-tools { opacity: 1; }
+.x-proc-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; user-select: none; }
+.x-proc-bar > .x-proc-add { margin: 0.35em 0 0.6em; }
+.x-proc-end { margin-top: 1.2em; user-select: none; }
+.x-proc-end-bar { text-align: center; font-size: 0.8em; font-weight: 600; color: var(--page-muted); border-top: 3px double var(--page-muted); padding-top: 0.35em; }
+.is-locked .x-proc-btn { display: none; }
+@media (hover: none) { .x-proc-row-tools, .x-proc-step-tools { opacity: 1; } }
+
+/* the illustrated parts catalogue (view/ipd.ts): each illustration with its parts table */
+.x-ipd-figure { margin: 0 0 1.2em; }
+.x-ipd-figure > .x-figure { position: relative; }
+.x-ipd-figure-tools { position: absolute; top: 0; right: 0; white-space: nowrap; opacity: 0; }
+.x-ipd-figure:hover .x-ipd-figure-tools, .x-ipd-figure:focus-within .x-ipd-figure-tools { opacity: 1; }
+.x-ipd-caption { caption-side: top; text-align: left; font-weight: 700; font-size: 0.85em; padding: 0.2em 0; }
+.x-ipd-edit { font-size: 0.95em; text-align: left; border: 1px solid transparent; background: transparent; color: var(--page-text); padding: 0 0.2em; }
+.x-ipd-edit:hover { border-color: var(--page-rule); }
+@media (hover: none) { .x-ipd-figure-tools { opacity: 1; } }
+
 /* BREX */
 .x-structureObjectRule { border: 1px solid var(--page-rule); border-radius: 4px; padding: 0.4em 0.7em; margin: 0.4em 0; }
 .x-objectPath { font-family: var(--font-mono, monospace); font-size: 0.85em; color: var(--chip-text); }

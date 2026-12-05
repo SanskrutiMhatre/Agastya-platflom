@@ -24,10 +24,14 @@ import { ISSUE_LABEL } from '../services/s1000dRef';
 import * as csdb from '../services/csdb';
 import * as pm from '../services/pm';
 import { assign as assignDms, assertSnsSet } from '../services/dmManager';
+import { actorFor } from './dmManager';
 import * as release from '../services/release';
 import * as lifecycle from '../services/lifecycle';
 import { publicationSources } from '../services/pm';
 import { includePublication } from '../services/pmInclude';
+import { assertNoCycle, referenceActor } from '../services/pmNested';
+import { MAIN_PUB } from '../services/publications';
+import { markFor, readMark, type PdfMark } from '../services/watermarkMark';
 import * as review from '../services/review';
 import * as pdfReview from '../services/pdfReview';
 import { createProjectBrex, missingBrex } from '../services/projectBrex';
@@ -80,7 +84,7 @@ const importUpload: RequestHandler = (req, res, next) => {
 
 const view = (min: string, cap = 'project.read'): RequestHandler => requireProject(min, { from: 'param', cap });
 /** What a publish job answers (services/jobs/kinds.ts "publish"). */
-interface Built { pdf: string; totalMs?: number; releaseLabel: string; ruleBreaks?: string[]; upToDate?: boolean }
+interface Built { pdf: string; totalMs?: number; releaseLabel: string; ruleBreaks?: string[]; upToDate?: boolean; mark?: PdfMark; watermark?: string }
 
 export function registerProjectContentRoutes(app: Express): void {
   const base = '/api/projects/:id';
@@ -133,11 +137,11 @@ export function registerProjectContentRoutes(app: Express): void {
   app.post(`${base}/dms`, view('editor', 'dm.write'), wrap(async (req, res) => {
     const shared = isCirProject(req.project.id);
     const snsSet = !shared && req.body?.snsSet ? String(req.body.snsSet) : '';
-    if (snsSet) assertSnsSet(req.project.id, snsSet);                              // refused before anything is written
+    if (snsSet) assertSnsSet(req.project.id, snsSet, actorFor(req));               // refused before anything is written
     const out = await csdb.createDm(req.project.id, String(req.body?.file ?? ''), String(req.body?.xml ?? ''), actor(req));
     if (shared) cir.noteAdded(out.file, actor(req).id);                            // who put it in the shared repository
     // The publication module is not touched: a new module waits under "Unassigned DMCs" until someone places it in a chapter.
-    if (snsSet) { const d = csdb.dmSummaryOf(req.project.id, out.file); if (d) assignDms(req.project.id, { dmcs: [d.dmc], snsSet }); }
+    if (snsSet) { const d = csdb.dmSummaryOf(req.project.id, out.file); if (d) assignDms(req.project.id, { dmcs: [d.dmc], snsSet }, actorFor(req)); }
     log(req, 'dm.created', { file: out.file });
     res.status(201).json({ ...out, ...(shared ? {} : { unassigned: true }) });
   }));
@@ -303,6 +307,7 @@ export function registerProjectContentRoutes(app: Express): void {
     if (!parsed.entries.length) throw bad('That publication module has no entries.', 'EMPTY_PM');
     assertS1000dPublication(req.project.id);                           // WP-16 (PUB-022): refused by the writer itself, not only by routes/jss-guard.ts
     const abs = pm.pmPath(req.project.id);
+    assertNoCycle(req.project.id, text, MAIN_PUB);
     if (fs.existsSync(abs)) fs.copyFileSync(abs, abs + '.bak');
     content.writeText(req.project.id, abs, text);
     const ex = pm.explore(req.project.id);
@@ -495,14 +500,15 @@ export function registerProjectContentRoutes(app: Express): void {
     }
     assertNotCir(req.project.id, 'publish');
     const allowRuleBreaks = req.body?.allowRuleBreaks === true;
+    const watermark = readMark(req.body?.watermark);
     // WP-14: the build is a job in a worker process (deadline, cancel, one build per project, a bounded number server-wide)
-    const s = jobs.submit({ kind: 'publish', projectId: req.project.id, params: { compression, allowRuleBreaks }, actor: actor(req) });
-    const record = (out: Built): void => log(req, out.ruleBreaks?.length ? 'publish.built.with-rule-breaks' : 'publish.built', { ms: out.totalMs, ruleBreaks: out.ruleBreaks ?? [] });
+    const s = jobs.submit({ kind: 'publish', projectId: req.project.id, params: { compression, allowRuleBreaks, watermark, ...referenceActor(req.project.id, MAIN_PUB, req.auth.user.id) }, actor: actor(req) });
+    const record = (out: Built): void => log(req, out.ruleBreaks?.length ? 'publish.built.with-rule-breaks' : 'publish.built', { ms: out.totalMs, ruleBreaks: out.ruleBreaks ?? [], mark: out.mark, watermark: out.watermark });
     if (isAsync(req)) { void s.done.then((o) => record(o as Built), () => undefined); res.status(202).json({ job: { id: s.id }, jobUrl: `/api/projects/${req.project.id}/jobs/${s.id}` }); return; }
     const out = await s.done as Built;
     record(out);
     // PUB-005: what the build said about the document (notes, image references, security confinements) comes back with the answer
-    res.set('X-Job-Id', s.id).json({ ok: true, ruleBreaks: out.ruleBreaks ?? [], totalMs: out.totalMs, upToDate: out.upToDate === true, bytes: fs.statSync(out.pdf).size, releaseLabel: out.releaseLabel, pdfUrl: `/api/projects/${req.project.id}/publish/pdf`, jobId: s.id, report: jobs.buildReport(req.project.id, s.id) });
+    res.set('X-Job-Id', s.id).json({ ok: true, ruleBreaks: out.ruleBreaks ?? [], totalMs: out.totalMs, upToDate: out.upToDate === true, bytes: fs.statSync(out.pdf).size, releaseLabel: out.releaseLabel, mark: out.mark, watermark: out.watermark, pdfUrl: `/api/projects/${req.project.id}/publish/pdf`, jobId: s.id, report: jobs.buildReport(req.project.id, s.id) });
   }));
 
   /*
@@ -514,20 +520,22 @@ export function registerProjectContentRoutes(app: Express): void {
     const st = release.releaseStateOf(req.project.id);
     const abs = path.join(projectDirFor(req.project.id), publisher.PDF_NAME);
     const built = publisher.lastBuildState(req.project.id);
-    if (!fs.existsSync(abs) || !built || built.fingerprint !== st.fingerprint || built.released !== st.released) {
+    // the watermark the download is asked for (?watermark=), else the project's setting: a PDF built with another one is built again
+    const mark = markFor(readProjectJson(req.project.id), readMark(req.query.watermark));
+    if (!fs.existsSync(abs) || !built || built.fingerprint !== st.fingerprint || built.released !== st.released || (built.mark ?? 'auto') !== mark) {
       // WP-14 (PERF-015): still rebuilt here, because the page links to this address for the released copy; but as a job (deadline,
       // one per project, joined with an identical queued build), never on the server's thread
-      await jobs.run({ kind: 'publish', projectId: req.project.id, params: {}, actor: actor(req) });
+      await jobs.run({ kind: 'publish', projectId: req.project.id, params: { watermark: mark, ...referenceActor(req.project.id, MAIN_PUB, req.auth.user.id) }, actor: actor(req) });
     }
     const name = `${(readProjectJson(req.project.id).name || req.project.id).replace(/[^\w.\- ]/g, '_')}${st.released ? '' : ' (NOT RELEASED)'}.pdf`;
-    log(req, 'publish.downloaded', { released: st.released });
+    log(req, 'publish.downloaded', { released: st.released, mark });
     res.set('X-Release-State', st.released ? 'released' : 'not-released');
     res.type('application/pdf').attachment(name).sendFile(abs);
   }));
 
   app.post(`${base}/publish/preview/:file`, view('reviewer', 'publish.preview'), wrap(async (req, res) => {
     csdb.resolveDmFile(req.project.id, param(req, 'file'));
-    const out = await jobs.run<{ pdf: string; totalMs?: number; upToDate?: boolean }>({ kind: 'preview', projectId: req.project.id, params: { file: param(req, 'file') }, actor: actor(req) });
+    const out = await jobs.run<{ pdf: string; totalMs?: number; upToDate?: boolean }>({ kind: 'preview', projectId: req.project.id, params: { file: param(req, 'file'), watermark: readMark(req.body?.watermark) }, actor: actor(req) });
     res.set('X-Build-Ms', String(out.totalMs ?? '')).set('X-Job-Id', String(out.jobId ?? ''));
     if (out.upToDate) res.set('X-Up-To-Date', '1');            // phase 7: the preview the server rendered last time (nothing changed since)
     res.type('application/pdf').sendFile(out.pdf);

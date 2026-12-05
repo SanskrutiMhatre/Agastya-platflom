@@ -51,7 +51,7 @@ const labelled = (text: string, control: HTMLElement, hint?: string): HTMLElemen
   return h('div', { class: 'field' }, h('label', { for: control.id }, text), control, hint ? h('div', { class: 'field-hint' }, hint) : null);
 };
 
-export function graphicChooser(app: App, ed: DocumentEditor, opts: { current?: string; file?: File } = {}): GraphicChooser {
+export function graphicChooser(app: App, ed: DocumentEditor, opts: { current?: string; file?: File; /** the picture is a symbol (a reusable icon) */ symbol?: boolean } = {}): GraphicChooser {
   const host = app.host;
   const canStore = !!host?.createIcn;
   const icn = h('input', { class: 'input', value: opts.current ?? '', placeholder: 'ICN-…', spellcheck: 'false' }) as HTMLInputElement;
@@ -204,7 +204,7 @@ export function graphicChooser(app: App, ed: DocumentEditor, opts: { current?: s
       let fileName = `${name}.${ext(pending.name)}`;
       if (canStore && STORABLE.test(pending.name) && /^ICN-/i.test(name)) {
         try {
-          const made = mode === 'auto' && name === generated ? await host!.createIcn!(icnPartsOf(ed, originator.value), pending) : await host!.storeIcn!(name, pending);
+          const made = mode === 'auto' && name === generated ? await host!.createIcn!(icnPartsOf(ed, originator.value), pending, !!opts.symbol) : await host!.storeIcn!(name, pending);
           name = made.icn; fileName = made.fileName;
         } catch (e) { return `The picture was not stored: ${e instanceof Error ? e.message : String(e)}`; }
       } else if (canStore) app.toast('The picture is only linked here: add it under Graphics under an ICN- name so that the PDF has it.', 'warning');

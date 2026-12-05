@@ -277,9 +277,12 @@ export class Dialogs {
     // The project's SNS and any additional structures: the author picks which one the new module is numbered from.
     const structures = pr ? [{ id: 'project', name: 'Project SNS', nodes: pr.sns }, ...(pr.snsSets ?? [])].filter((x) => x.nodes.length) : [];
     const snsOn = structures.length > 0;
-    let active = structures[0];
+    const start = host?.snsStart?.() ?? null;
+    let active = structures.find((x) => x.id === start?.setId) ?? structures[0];
     const systemsOf = () => (active?.nodes ?? []).filter((n) => n.level === 1).map((n): Pair => [n.code, `${n.code} – ${n.title || '(no title)'}`]);
     const snsItems = snsOn ? systemsOf() : undefined;
+    const [startSys = '', startSub = '', startAssy = ''] = (snsOn && start ? start.path : '').split('/');
+    if (startSys && snsItems?.some(([v]) => v === startSys)) o.code.systemCode = startSys;
     const infoItems = undefined as Pair[] | undefined;
     const rpcItems = pairs(ref?.rpc, (r) => r.cage, (r) => `${r.cage} – ${r.name}`);
     const orgItems = pairs(ref?.originators, (r) => r.cage, (r) => `${r.cage} – ${r.name}`);
@@ -380,27 +383,49 @@ export class Dialogs {
     // SNS: system -> subsystem (sub + sub-sub) -> assembly suggestions
     let snsSub: HTMLSelectElement | null = null;
     let snsStructure: HTMLSelectElement | null = null;
+    const assyBase = o.code.assyCode;
+    /** the assembly the SNS filled in, which a change of module type goes back to */
+    let assyFromSns: string | null = null;
+    let assyEdited = false;
+    f.assy.addEventListener('input', () => { assyEdited = true; });
+    // asked for from an SNS entry: the technical name starts as that entry's title, until the author writes their own
+    let titleEdited = false;
+    f.tech.addEventListener('input', () => { titleEdited = true; });
+    const fillTitle = () => {
+      if (!start || titleEdited) return;
+      const sub = `${f.sys.value}/${f.sub.value}${f.subsub.value}`;
+      const node = [`${sub}/${f.assy.value}`, sub, f.sys.value].map((p) => active.nodes.find((n) => n.path === p && n.title)).find(Boolean);
+      if (node) f.tech.value = node.title;
+    };
     const assyList = h('datalist', { id: 'dl-assy-' + Math.random().toString(36).slice(2) }) as HTMLDataListElement;
     if (snsOn) {
       snsSub = h('select', { class: 'input' }) as HTMLSelectElement;
       f.assy.setAttribute('list', assyList.id);
+      // the assemblies of the chosen subsystem; the first one (or the one asked for) is filled in until the author types their own
+      let wanted = startAssy;
       const fillAssy = () => {
         clear(assyList);
         const base = `${f.sys.value}/${f.sub.value}${f.subsub.value}/`;
-        for (const n of active.nodes.filter((x) => x.level === 3 && x.path.startsWith(base))) assyList.appendChild(h('option', { value: n.code }, n.title));
+        const under = active.nodes.filter((x) => x.level === 3 && x.path.startsWith(base));
+        for (const n of under) assyList.appendChild(h('option', { value: n.code }, n.title));
+        if (!assyEdited) { const take = under.find((x) => x.code === wanted) ?? under[0]; assyFromSns = take?.code ?? null; f.assy.value = assyFromSns ?? assyBase; }
+        wanted = '';
+        fillTitle();
       };
       const fillSub = () => {
         clear(snsSub!);
         const kids = active.nodes.filter((n) => n.level === 2 && n.path.startsWith(f.sys.value + '/'));
         for (const n of kids) snsSub!.appendChild(h('option', { value: n.code }, `${n.code} – ${n.title || '(no title)'}`));
         if (!kids.length) snsSub!.appendChild(h('option', { value: '' }, '(no subsystem in the SNS)'));
+        if (startSub && f.sys.value === startSys && kids.some((n) => n.code === startSub)) snsSub!.value = startSub;
         const code = snsSub!.value || '00';
         f.sub.value = code[0]; f.subsub.value = code[1] ?? '0';
         fillAssy();
       };
-      f.sys.addEventListener('change', () => { fillSub(); update(); });
+      f.sys.addEventListener('change', () => { assyEdited = false; fillSub(); update(); });
       if (structures.length > 1) {
         snsStructure = select(structures.map((x): Pair => [x.id, x.name]), active.id);
+        snsStructure.addEventListener('change', () => { assyEdited = false; });
         snsStructure.addEventListener('change', () => {
           active = structures.find((x) => x.id === snsStructure!.value) ?? structures[0];
           clear(f.sys as HTMLSelectElement);
@@ -408,7 +433,8 @@ export class Dialogs {
           fillSub(); update();
         });
       }
-      snsSub.addEventListener('change', () => { const c = snsSub!.value || '00'; f.sub.value = c[0]; f.subsub.value = c[1] ?? '0'; fillAssy(); update(); });
+      snsSub.addEventListener('change', () => { const c = snsSub!.value || '00'; f.sub.value = c[0]; f.subsub.value = c[1] ?? '0'; assyEdited = false; fillAssy(); update(); });
+      f.assy.addEventListener('change', () => { fillTitle(); update(); });
       f.sub.setAttribute('readonly', 'true'); f.subsub.setAttribute('readonly', 'true');
       fillSub();
     }
@@ -418,9 +444,6 @@ export class Dialogs {
     f.learn = learnOf(pr?.codes.learnCode, '(none)') as Ctl; f.learnEvent = learnOf(pr?.codes.learnEventCode, '(none)') as Ctl;
     const learnRow = h('div', { class: 'form-grid' }, field('Learn code', f.learn, 'Only for learning data modules.'), field('Learn event code', f.learnEvent));
     const applicField = field('Applicability', f.applic);
-    const assyBase = o.code.assyCode;
-    let assyEdited = false;
-    f.assy.addEventListener('input', () => { assyEdited = true; });
     // The information name follows the information code (S1000D: the code's title) until the author writes a name of their own.
     let nameEdited = false;
     f.infoName.addEventListener('input', () => { nameEdited = true; });
@@ -456,6 +479,12 @@ export class Dialogs {
       if (!host?.identityTaken) return;
       const v = read();
       if (!host.identityTaken(keyOf(v))) return;
+      // an assembly taken from the SNS stays: the next free disassembly code variant (A, B, C ...) is offered instead
+      if (snsOn && active.nodes.some((n) => n.level === 3 && n.path === `${v.code.systemCode}/${v.code.subSystemCode}${v.code.subSubSystemCode}/${v.code.assyCode}`)) {
+        for (const letter of 'BCDEFGHJKLMNPQRSTUVWXYZ') { f.disv.value = letter; if (!host.identityTaken(keyOf(read()))) return; }
+        f.disv.value = v.code.disassyCodeVariant;
+        return;
+      }
       const m = /^\d+$/.exec(v.code.assyCode);
       if (!m) return;
       const width = Math.max(2, v.code.assyCode.length);
@@ -511,7 +540,7 @@ export class Dialogs {
       typeHint.textContent = `${t.description} · ${t.schema}.xsd`;
       // A free-code suggestion made for the PREVIOUS type must not carry over: start from the code the wizard opened with (or the
       // author typed), then move on only if THIS type's identity is taken. (A BREX data module, for one, must keep assembly 00.)
-      if (!assyEdited) f.assy.value = assyBase;
+      if (!assyEdited) f.assy.value = assyFromSns ?? assyBase;
       suggestFree();
       update();
     };
@@ -1039,7 +1068,7 @@ export class Dialogs {
   }
 
   symbolPicture(ed: DocumentEditor, file?: File) {
-    const chooser = graphicChooser(this.app, ed, file ? { file } : {});
+    const chooser = graphicChooser(this.app, ed, file ? { file, symbol: true } : { symbol: true });
     const inCell = !!ed.tableCell();
     const height = input('5', { type: 'number', min: '1', max: '100', step: '0.5' });
     const err = h('div', { class: 'form-errors', role: 'alert' });

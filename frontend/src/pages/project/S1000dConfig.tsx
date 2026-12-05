@@ -5,7 +5,6 @@
 //   SNS             the project's standard numbering hierarchy (system → subsystem → assembly)
 // Project owners and managers change it; everyone else reads it. The SERVER enforces it when a data module is created.
 
-import { ProcedureTemplate } from './ProcedureTemplate';
 import { IsoSelect } from '../../components/IsoSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { referenceApi, s1000dApi, issueLabel, ISSUE_OPTIONS, type ImportReport, type ModelCodePlan, type ProjectBundle, type SnsNode } from '../../api';
@@ -16,7 +15,7 @@ import { useUi } from '../../store/ui';
 import { tablistKeys } from '../../components/a11y';
 
 type Section = 'identity' | 'codes' | 'types' | 'sns' | 'procedure';
-const SECTIONS: Array<[Section, string]> = [['identity', 'Identity'], ['codes', 'Information codes'], ['types', 'Data module types'], ['sns', 'SNS'], ['procedure', 'Procedure template']];
+const SECTIONS: Array<[Section, string]> = [['identity', 'Identity'], ['codes', 'Information codes'], ['types', 'Data module types'], ['sns', 'SNS']];
 
 export function S1000dConfig() {
   const { id, role } = useProject();
@@ -40,7 +39,6 @@ export function S1000dConfig() {
       {section === 'codes' ? <Codes b={b} id={id} can={can} reload={bundle.reload} /> : null}
       {section === 'types' ? <Types b={b} id={id} can={can} reload={bundle.reload} /> : null}
       {section === 'sns' ? <Sns b={b} id={id} can={can} reload={bundle.reload} /> : null}
-      {section === 'procedure' ? <ProcedureTemplate id={id} can={can} /> : null}
     </div>
   );
 }

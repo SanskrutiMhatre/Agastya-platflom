@@ -1,22 +1,31 @@
 /* SNS Management, data module labels and details, publications and the procedural template. Colours are tokens only. */
-.dmm-layout { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.dmm-layout { display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.dmm-layout.dmm-collapsed { grid-template-columns: auto minmax(0, 1fr); }
+.dmm-toolbar { gap: var(--space-2); }
+.dmm-root { font-weight: 600; }
+.dmm-empty { padding: var(--space-3) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.dmm-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; }
+.dmm-crumbs .btn { margin-left: var(--space-2); }
+.dmm-sns-title { font-size: var(--fs-2xs); }
+.dmm-icn-list { margin: 0; padding-left: var(--space-5); max-height: 30vh; overflow: auto; }
 @media (max-width: 1100px) { .dmm-layout { grid-template-columns: minmax(0, 1fr); } }
 .dmm-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .dmm-nodes { display: flex; flex-direction: column; gap: 1px; }
-.dmm-scroll { max-height: 52vh; overflow: auto; }
+.dmm-scroll { max-height: 62vh; overflow: auto; }
 .dmm-structure { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 .dmm-structure:hover { background: var(--surface-hover); }
 .dmm-structure[aria-pressed="true"] { background: var(--surface-selected); border-color: var(--border-default); }
 .dmm-structure .dmm-dm { min-width: 0; }
 .dmm-structure .faint { font-size: var(--fs-2xs); }
-.dmm-entry { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.dmm-entry { display: flex; align-items: center; gap: 2px; min-width: 0; position: relative; }
 .dmm-entry .dmm-node { flex: 1; min-width: 0; justify-content: flex-start; }
 .dmm-entry .dmm-node .count { margin-left: auto; }
 .dmm-twist { width: 22px; flex: none; }
 .dmm-code { flex: none; min-width: 3ch; font-size: var(--fs-2xs); }
-.dmm-entry-actions { display: flex; flex: none; visibility: hidden; }
-.dmm-entry:hover .dmm-entry-actions, .dmm-entry:focus-within .dmm-entry-actions { visibility: visible; }
-@media (hover: none) { .dmm-entry-actions { visibility: visible; } }
+/* in the row, not over it: the entry itself stays clickable; shown for the entry under the pointer or holding the focus */
+.dmm-entry-actions { display: none; flex: none; }
+.dmm-entry:hover .dmm-entry-actions, .dmm-entry:focus-within .dmm-entry-actions { display: flex; }
+@media (hover: none) { .dmm-entry-actions { display: flex; } }
 .dmm-row-actions { white-space: nowrap; text-align: right; }
 .dmm-tags { gap: var(--space-1); }
 .dmm-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: var(--space-1) var(--space-3); border: 1px dashed var(--border-default); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
@@ -25,7 +34,8 @@
 .dmm-publist { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
 .dmm-problems { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 .dmm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.dmm-node { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 30px; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; white-space: pre; }
+.dmm-node .count { margin-left: auto; padding-left: var(--space-2); }
+.dmm-node { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-height: 30px; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; white-space: pre; }
 .dmm-node:hover { background: var(--surface-hover); }
 .dmm-node[aria-pressed="true"] { background: var(--surface-selected); color: var(--text-link); }
 .dmm-find { max-width: 280px; }
@@ -35,7 +45,6 @@
 .table .dmm-dm { padding: var(--space-1) 0; }
 .dmm-dm { display: flex; flex-direction: column; text-decoration: none; }
 .dmm-dm .mono { font-size: var(--fs-2xs); }
-.dmm-set { padding: var(--space-2) 0; border-bottom: 1px solid var(--border-subtle); }
 .dmm-rows { display: flex; flex-direction: column; gap: var(--space-2); max-height: 45vh; overflow: auto; }
 .input.dmm-path { width: 150px; flex: none; }
 textarea.input.dmm-text { height: auto; padding: var(--space-2) var(--space-3); }

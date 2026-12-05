@@ -14,37 +14,14 @@ import { completePmStatus } from './pmHeader';
 import { escText } from '../lib/xml';
 import { sha256 as sha } from '../lib/hash';
 import { readManager } from './dmManagerStore';
+import { MAIN_PUB, PUB_DIR, metaOf, publicationFile, publicationIds, publicationsDir, type PublicationMeta } from './publicationFiles';
+import { assertNoCycle, composeStored, hasReferences } from './pmNested';
 
-export const PUB_DIR = 'publications';
-export const MAIN_PUB = 'main';
-export interface PublicationMeta { title: string; modelIdentCode: string; pmIssuer: string; pmNumber: string; pmVolume: string; issueNumber: string; inWork: string; language: string; country: string }
+export { MAIN_PUB, PUB_DIR, metaOf, publicationFile, publicationIds, type PublicationMeta };
 export interface PublicationInfo extends PublicationMeta { id: string; main: boolean; modules: number; chapters: number; updatedAt: string; hasPdf: boolean }
 
-const dirOf = (projectId: string) => path.join(projectDirFor(projectId), PUB_DIR);
-
-export function publicationFile(projectId: string, pubId: string): string {
-  if (pubId === MAIN_PUB) return pmPath(projectId);
-  if (!/^[a-f0-9]{12}$/.test(pubId)) throw notFound('No such publication.');
-  const f = path.join(dirOf(projectId), `${pubId}.xml`);
-  if (!fs.existsSync(f)) throw notFound('No such publication.');
-  return f;
-}
+const dirOf = publicationsDir;
 export const publicationPdf = (projectId: string, pubId: string): string => path.join(dirOf(projectId), `${pubId}.pdf`);
-
-const attr = (xml: string, element: string, a: string): string => {
-  const m = new RegExp(`<${element}\\b([^>]*?)/?>`).exec(xml);
-  return m ? new RegExp(`\\b${a}\\s*=\\s*"([^"]*)"`).exec(m[1])?.[1] ?? '' : '';
-};
-const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-
-export function metaOf(xml: string): PublicationMeta {
-  return {
-    title: unesc(/<pmTitle\b[^>]*>([\s\S]*?)<\/pmTitle>/.exec(xml)?.[1]?.trim() ?? ''),
-    modelIdentCode: attr(xml, 'pmCode', 'modelIdentCode'), pmIssuer: attr(xml, 'pmCode', 'pmIssuer'), pmNumber: attr(xml, 'pmCode', 'pmNumber'), pmVolume: attr(xml, 'pmCode', 'pmVolume'),
-    issueNumber: attr(xml, 'issueInfo', 'issueNumber'), inWork: attr(xml, 'issueInfo', 'inWork'),
-    language: attr(xml, 'language', 'languageIsoCode'), country: attr(xml, 'language', 'countryIsoCode'),
-  };
-}
 
 const RULES: Array<[keyof PublicationMeta, RegExp, string]> = [
   ['title', /^[\s\S]{1,200}$/, 'A title of at most 200 characters is required.'],
@@ -96,16 +73,10 @@ function filesOf(entries: PmEntry[], dms: DmSummary[]): string[] {
   return list.filter((d) => !left.has(d.file)).map((d) => d.file);
 }
 
-function ids(projectId: string): string[] {
-  const d = dirOf(projectId);
-  const others = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => /^[a-f0-9]{12}\.xml$/.test(f)).map((f) => f.slice(0, -4)) : [];
-  return [...(fs.existsSync(pmPath(projectId)) ? [MAIN_PUB] : []), ...others];
-}
-
 /** Every publication of the project with the module files it contains. An unreadable one is listed with none. */
 export function publicationIndex(projectId: string): Array<PublicationInfo & { files: string[] }> {
   const dms = listDms(projectId);
-  return ids(projectId).map((pid) => {
+  return publicationIds(projectId).map((pid) => {
     const file = publicationFile(projectId, pid);
     const xml = fs.readFileSync(file, 'utf8');
     let entries: PmEntry[] = []; try { entries = parseModel(xml).entries; } catch { /* the validation reports it */ }
@@ -132,12 +103,14 @@ const newId = () => crypto.randomBytes(6).toString('hex');
  */
 export function createPublication(projectId: string, body: Record<string, unknown>, imported?: string): string {
   assertS1000dPublication(projectId);
-  if (ids(projectId).length > 50) throw bad('A project holds at most 50 publications.');
+  if (publicationIds(projectId).length > 50) throw bad('A project holds at most 50 publications.');
   fs.mkdirSync(dirOf(projectId), { recursive: true });
   if (imported !== undefined) {
     if (!/<pm\b/.test(imported)) throw bad('This file is not an S1000D publication module (<pm>).', 'NOT_A_PM');
     try { parseModel(imported); } catch (e) { throw bad(`The publication module cannot be read: ${(e as Error).message}`, 'NOT_A_PM'); }
-    return store(projectId, newId(), imported);
+    const id = newId();
+    assertNoCycle(projectId, imported, id);
+    return store(projectId, id, imported);
   }
   const from = body.copyOf ? String(body.copyOf) : '';
   const baseFile = publicationFile(projectId, from || MAIN_PUB);
@@ -176,6 +149,7 @@ export function updatePublication(projectId: string, pubId: string, body: Record
     into.push(...unplaced(entries, add).map(dmEntry));
     xml = withEntries(xml, entries);
   }
+  assertNoCycle(projectId, xml, pubId);
   content.writeText(projectId, file, xml);
   return { hash: sha(xml) };
 }
@@ -206,7 +180,12 @@ export function buildInputs(projectId: string, pubId: string): { file: string; p
   const file = publicationFile(projectId, pubId);
   const pj = readProjectJson(projectId);
   const csdb = csdbRel(pj).replace(/\/+$/, '');
-  const modules = filesOf(parseModel(fs.readFileSync(file, 'utf8')).entries, listDms(projectId)).map((f) => `${csdb}/${f}`);
-  if (!modules.length) throw bad('This publication has no data modules yet: add some before building it.', 'EMPTY_PM');
+  const xml = fs.readFileSync(file, 'utf8');
+  const own = new Set(filesOf(parseModel(xml).entries, listDms(projectId)).map((f) => `${csdb}/${f}`));
+  // the modules of this project that referenced publications bring in are checked with the publication's own
+  const referenced = composeStored(projectId, pubId, null);
+  for (const m of referenced?.modules ?? []) if (m.projectId === projectId) own.add(m.rel);
+  const modules = [...own];
+  if (!modules.length && !(hasReferences(xml) && referenced?.modules.length)) throw bad('This publication has no data modules yet: add some before building it.', 'EMPTY_PM');
   return { file, pmRelPath: pmRel(pj), modules };
 }

@@ -9,16 +9,32 @@ import path from 'path';
 import { content, projectDirFor } from '../context';
 
 export interface SnsNodeLite { path: string; level: number; code: string; title: string }
-export interface SnsSet { id: string; name: string; description: string; nodes: SnsNodeLite[] }
+export interface SnsSet {
+  id: string; name: string; description: string; nodes: SnsNodeLite[];
+  /** who made it (owner request of 2026-12-04). A structure without an owner (made before ownership) or made by a Project Manager is `shared`. */
+  ownerId?: string; ownerName?: string; shared?: boolean; createdAt?: string;
+}
+/** An information control number set aside for a picture that is still to come (owner request of 2026-12-04). */
+export interface ReservedIcn { icn: string; setId: string; path: string; note: string; byId: string; byName: string; at: string }
 export interface Label { id: string; name: string; color: LabelColor }
 export type LabelColor = 'accent' | 'info' | 'success' | 'warning' | 'danger';
-export interface ManagerData { labels: Label[]; assigned: Record<string, string[]>; snsSets: SnsSet[]; dmSns: Record<string, string> }
+export interface ManagerData {
+  labels: Label[]; assigned: Record<string, string[]>; snsSets: SnsSet[]; dmSns: Record<string, string>; reserved: ReservedIcn[];
+  /** ICNs (file names without extension, lower case) that are symbols: reusable icons, listed as such */
+  symbols: string[];
+}
+
+/** Who is asking. `manage`: a Project Manager or owner of the project, or an administrator: sees and changes every structure. */
+export interface Actor { id: string; name: string; manage: boolean }
+
+/** An author sees the shared structures and their own; a Project Manager or administrator sees all. */
+export const canSeeSet = (s: SnsSet, who: Actor): boolean => who.manage || !s.ownerId || !!s.shared || s.ownerId === who.id;
 
 export const MANAGER_FILE = 's1000d-manager.json';
 export const PROCED_FILE = 'proced-template.json';
 
 export function readManager(projectId: string): ManagerData {
-  const empty: ManagerData = { labels: [], assigned: {}, snsSets: [], dmSns: {} };
+  const empty: ManagerData = { labels: [], assigned: {}, snsSets: [], dmSns: {}, reserved: [], symbols: [] };
   try { return { ...empty, ...JSON.parse(fs.readFileSync(path.join(projectDirFor(projectId), MANAGER_FILE), 'utf8')) as Partial<ManagerData> }; }
   catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return empty; throw e; }
 }

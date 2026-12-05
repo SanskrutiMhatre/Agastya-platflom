@@ -359,6 +359,31 @@ S1000D-through-JSS mapping turns its symbols into `<graphic>` before this stage.
 
 **Regression tests.** `backend/test/inline-symbol.test.js`, `frontend/e2e/inline-symbol.spec.ts`.
 
+## Exception: "each parts figure with its own table" (2026-12-04, owner's request: illustrated parts list layout)
+
+**Reason.** The owner asked that an illustrated parts list print each illustration with its parts table, kept together across pages, instead of every
+figure first and one table of all parts on a page of its own.
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/ipd.xsl`: the `illustratedPartsCatalog` template, and a new named template
+`ipd-parts-table` that holds the former table. A row goes with the figure its `@figureNumber` counts to (one figure: every row); rows that name no
+figure are listed afterwards under "Illustrated Parts List". A catalogue without figures prints as before.
+
+**Isolation.** Only illustrated parts data modules. Rows and cells print as before.
+
+**Regression tests.** `backend/test/ipd-layout.test.js`, `backend/test/pdf-multi-ipd.test.js`.
+
+## Exception: "publication references written in schema order" (2026-12-04, owner's request: publications inside publications)
+
+**Reason.** The publication writer wrote a `<pmRef>` with `pmRefAddressItems` before `pmRefIdent` and `issueInfo` before `pmCode`, which no S1000D issue's
+schema accepts, and it dropped `identExtension`, `language` and `issueDate` of a reference on save.
+
+**Affected file (one).** `backend/vendor/engine/pmc.js`: the `pmRef` branch of the reader keeps those three, and the `pmRef` branch of the writer writes the
+schema's order.
+
+**Isolation.** Only publication entries of type `pmRef`. Every other entry is read and written as before.
+
+**Regression tests.** `backend/test/nested-publication.test.js`.
+
 ## Exception: "S1000D symbols fitted to their table cell" (2026-12-04, owner's request)
 
 **Reason.** The owner asked that symbols in S1000D tables stay correctly positioned. A symbol taller or wider than its column was printed across the cell

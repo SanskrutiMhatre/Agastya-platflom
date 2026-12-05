@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { contentApi, type ReviewComment, type ReviewState } from '../../api';
 import { jsgApi } from '../../api/jsg';
+import { MARK_LABEL, PDF_MARKS, markText, type PdfMark, type WatermarkSettings } from '../../lib/watermark';
 import { Callout, ConfirmModal, EmptyState, Field, Loading, Pill, errText, fmtDate, ago, useAsync, type Tone } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { PageHeader } from '../../components/PageHeader';
@@ -45,7 +46,7 @@ export function ReleasePage() {
   const [dmFile, setDmFile] = useState('');
   const [reading, setReading] = useState('');
   const [busy, setBusy] = useState(false);
-  const [wm, setWm] = useState({ enabled: false, text: '', style: 'diagonal' });
+  const [wm, setWm] = useState<WatermarkSettings>({ enabled: false, text: '', style: 'diagonal', mark: 'auto' });
   const [wmDirty, setWmDirty] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);   // the publish gate refused the request or the approval; shown as it is, a waiver does not help here
 
@@ -91,10 +92,17 @@ export function ReleasePage() {
   );
 
   const stTone = TONE[st.tone ?? ''];
+  // what a build prints with the SAVED setting: for the approved manual, and for one that is not approved
+  const saved = r.watermark;
+  const stampNow = markText(saved.mark, saved, rv.state === 'approved');
+  const stampDraft = markText(saved.mark, saved, false);
+  const stampNote = stampDraft ? <>stamped <strong>{stampDraft}</strong></> : <>printed <strong>without a watermark</strong></>;
+  const preview = wm.mark === 'auto' ? (wm.enabled ? wm.text : '') : markText(wm.mark, wm, false);
+  const previewStyle = wm.mark === 'auto' ? wm.style : 'diagonal';
   return (
     <div className="v2-page pp">
       <PageHeader icon="rocket" title="Review and release" sub="Submit the manual to the Project Manager, answer their comments, and release it once approved."
-        actions={<a className="btn primary" href={jsg ? jsgApi.downloadUrl(id) : contentApi.downloadUrl(id)} download data-testid="download-pdf" title={`${rv.state === 'approved' ? 'No watermark.' : 'Carries the NOT RELEASED watermark until approval.'} Built fresh from the current content.`}><Icon name="download" />{rv.state === 'approved' ? 'Download released PDF' : 'Download PDF (NOT RELEASED)'}</a>}
+        actions={<a className="btn primary" href={jsg ? jsgApi.downloadUrl(id) : contentApi.downloadUrl(id)} download data-testid="download-pdf" title={`${stampNow ? `Every page is stamped ${stampNow}.` : 'No watermark.'} Built fresh from the current content.`}><Icon name="download" />{rv.state === 'approved' ? 'Download released PDF' : `Download PDF (${stampDraft || 'no watermark'})`}</a>}
         stats={[
           { label: 'Status', value: r.staleRelease && rv.state === 'draft' ? 'Changed since release' : st.label, tone: st.tone ?? (r.staleRelease ? 'warn' : undefined) },
           { label: 'Review round', value: rv.round || '—' },
@@ -114,13 +122,13 @@ export function ReleasePage() {
             </div>
             <div className="card-body">
               <p className="pp-lead">
-                {rv.state === 'approved' && r.release ? <>Release {r.release.number} took effect {fmtDate(r.release.scheduledAt)}. The PDF has no “NOT RELEASED” stamp and names the release in its running head.</>
-                  : rv.state === 'in_review' ? <>Waiting for the Project Manager. Until it is approved every PDF is stamped <strong>NOT RELEASED</strong>.</>
+                {rv.state === 'approved' && r.release ? <>Release {r.release.number} took effect {fmtDate(r.release.scheduledAt)}. The PDF names the release in its running head and {stampNow ? <>is stamped <strong>{stampNow}</strong></> : 'has no watermark'}.</>
+                  : rv.state === 'in_review' ? <>Waiting for the Project Manager. Until it is approved every PDF is {stampNote}.</>
                     : rv.state === 'changes_requested' ? <>The Project Manager sent the manual back. Read the comments below, make the changes, then resubmit.</>
-                      : r.staleRelease ? <>Release {r.staleRelease.number} was approved for <strong>different content</strong>. The manual has changed since, so PDFs are stamped <strong>NOT RELEASED</strong> until it is approved again.</>
-                        : <>Every PDF is stamped <strong>NOT RELEASED</strong>. Submit the manual for review when it is finished.</>}
+                      : r.staleRelease ? <>Release {r.staleRelease.number} was approved for <strong>different content</strong>. The manual has changed since, so until it is approved again PDFs are {stampNote}.</>
+                        : <>Every PDF is {stampNote}. Submit the manual for review when it is finished.</>}
               </p>
-              <p className="pp-note">{rv.state === 'approved' ? 'The PDF has no watermark.' : 'The PDF carries the NOT RELEASED watermark until approval.'} Built fresh from the current content. Covers {r.sources} source file{r.sources === 1 ? '' : 's'}{jsg ? ': the JSG document and its pictures.' : ': the publication module, the data modules placed in it, and its front matter.'}</p>
+              <p className="pp-note">{stampNow ? `The PDF carries the ${stampNow} watermark.` : 'The PDF has no watermark.'} Built fresh from the current content. Covers {r.sources} source file{r.sources === 1 ? '' : 's'}{jsg ? ': the JSG document and its pictures.' : ': the publication module, the data modules placed in it, and its front matter.'}</p>
             </div>
           </section>
 
@@ -206,7 +214,15 @@ export function ReleasePage() {
         <section className="card pp-side" aria-labelledby="rel-wm-h">
           <div className="card-head"><h3 id="rel-wm-h"><Icon name="stamp" />Watermark</h3></div>
           <div className="card-body pp-form">
-            <p>Printed across every page of an <strong>approved</strong> manual when enabled. An unapproved manual is always stamped “NOT RELEASED” in orange, and this setting cannot turn that off.</p>
+            <Field label="Watermark on every PDF" hint="Any single build can choose differently on the Publication page.">
+              <select className="select" data-testid="wm-mark" value={wm.mark} disabled={!writable} onChange={(e) => { setWm({ ...wm, mark: e.target.value as PdfMark }); setWmDirty(true); }}>
+                {PDF_MARKS.map((m) => <option key={m} value={m}>{MARK_LABEL[m]}</option>)}
+              </select>
+            </Field>
+            <p>{wm.mark === 'auto' ? <>A manual that is not approved is stamped “NOT RELEASED”. The text below is printed on an <strong>approved</strong> manual when enabled.</>
+              : wm.mark === 'none' ? <>No PDF of this project carries a watermark. A copy that is not approved will look like a released one.</>
+                : <>Every page of every PDF is stamped “{markText(wm.mark, wm, false)}”, approved or not.</>}</p>
+            {wm.mark === 'auto' ? <>
             <label className="check"><input type="checkbox" checked={wm.enabled} disabled={!writable} onChange={(e) => { setWm({ ...wm, enabled: e.target.checked }); setWmDirty(true); }} />Print a watermark on released copies</label>
             <Field label="Text"><input className="input" value={wm.text} maxLength={120} disabled={!writable} onChange={(e) => { setWm({ ...wm, text: e.target.value }); setWmDirty(true); }} placeholder="e.g. CONTROLLED COPY" /></Field>
             <Field label="Style">
@@ -214,11 +230,12 @@ export function ReleasePage() {
                 {r.watermarkStyles.map((s) => <option key={s} value={s}>{s === 'diagonal' ? 'Diagonal across the page' : s === 'horizontal' ? 'Horizontal, centred' : 'Tiled, repeated over the page'}</option>)}
               </select>
             </Field>
+            </> : null}
             <div aria-label="Watermark preview" className="v2-wm-preview">
-              {wm.enabled && wm.text ? (wm.style === 'tiled'
-                ? <div className="v2-wm-tiles">{Array.from({ length: 15 }, (_, i) => <span key={i}>{wm.text}</span>)}</div>
-                : <span className={`v2-wm-one${wm.style === 'diagonal' ? ' diagonal' : ''}`}>{wm.text}</span>)
-                : <span className="v2-hint v2-wm-empty">{wm.enabled ? 'Enter the watermark text' : 'No watermark on released copies'}</span>}
+              {preview ? (previewStyle === 'tiled'
+                ? <div className="v2-wm-tiles">{Array.from({ length: 15 }, (_, i) => <span key={i}>{preview}</span>)}</div>
+                : <span className={`v2-wm-one${previewStyle === 'diagonal' ? ' diagonal' : ''}`}>{preview}</span>)
+                : <span className="v2-hint v2-wm-empty">{wm.mark === 'none' ? 'No watermark' : wm.enabled ? 'Enter the watermark text' : 'No watermark on released copies'}</span>}
             </div>
           </div>
           {writable ? <div className="card-foot"><button className="btn primary" disabled={!wmDirty || busy} onClick={() => act(async () => { await contentApi.saveWatermark(id, wm); setWmDirty(false); }, 'Watermark saved')}>Save watermark</button></div> : null}

@@ -21,6 +21,7 @@
 import { create } from 'zustand';
 import { contentApi, referenceApi, s1000dApi, type DmSummary } from '../api';
 import { dmManagerApi } from '../api/dmManager';
+import { emptyProcTemplate } from '../studio/core/procedTemplate';
 import { csdbApi } from '../api/csdb';
 import type { ProjectRefs, ReferenceData } from '../studio/core/reference';
 import { ApiError } from '../api/client';
@@ -126,8 +127,8 @@ class StudioSession {
         return this.media.filter((m) => /\.(png|jpe?g|gif|svg)$/i.test(m.name)).map((m) => ({ name: m.name, icn: /^ICN-/i.test(m.name) ? m.name.replace(/\.[^.]+$/, '') : null, url: contentApi.mediaUrl(id, m.name) }));
       },
       nextIcn: async (parts) => (await dmManagerApi.nextIcn(this.requireProject(), parts)).icn,
-      createIcn: async (parts, file) => {
-        const made = await dmManagerApi.createIcn(this.requireProject(), parts, file);
+      createIcn: async (parts, file, symbol) => {
+        const made = await dmManagerApi.createIcn(this.requireProject(), parts, file, symbol);
         await this.refreshProjectData();
         return { icn: made.icn, fileName: made.name };
       },
@@ -137,6 +138,12 @@ class StudioSession {
         return { icn: made.icn, fileName: made.name };
       },
       chooseSns: (ed, setId) => { this.chosenSns.set(ed.doc, setId); },
+      snsStart: () => { const s = this.askedSns; this.askedSns = null; return s; },
+      procedureTemplate: () => (this.templateRights ? { custom: !!this.projectRefs?.procedTemplate } : null),
+      saveProcedureTemplate: async (xml, issue) => {
+        await dmManagerApi.saveProcedTemplate(this.requireProject(), xml === null ? null : { ...emptyProcTemplate(), procedureXml: xml, issue });
+        await this.loadReference();
+      },
       modelIdent: () => this.modelIdent(),
       identityTaken: (key) => this.identityTaken(key),
       changed: () => this.publish(),
@@ -147,6 +154,14 @@ class StudioSession {
       panesChanged: (p) => { const was = useStudio.getState().panes; const rightTab = p.rightTab ?? was.rightTab; if (was.right !== p.right || was.bottom !== p.bottom || was.rightTab !== rightTab) useStudio.setState({ panes: { right: p.right, bottom: p.bottom, rightTab } }); },
       commands: () => this.pageCommands?.() ?? [],
     };
+  }
+
+  /** Whether this person may set what new procedural data modules start with (the editor page says, from the project role). */
+  private templateRights = false;
+  setTemplateRights(may: boolean): void {
+    if (this.templateRights === may) return;
+    this.templateRights = may;
+    void this.loadReference().then(() => this.app?.active?.design.invalidate());
   }
 
   /** UI redesign: the editor page's own commands (panel toggles, Editor / Split / PDF), for the Studio's palette and shortcuts dialog. */
@@ -536,7 +551,9 @@ class StudioSession {
     return this.app.quickPreview(ed);
   }
 
-  newDocument(): void { this.app?.run('file.new'); }
+  /** The place in an SNS the next New data module wizard starts at. */
+  private askedSns: { setId: string; path: string } | null = null;
+  newDocument(from?: { setId: string; path: string }): void { this.askedSns = from ?? null; this.app?.run('file.new'); }
   focusEditor(): void { this.app?.active?.focus(); }
 
   private publish(): void {

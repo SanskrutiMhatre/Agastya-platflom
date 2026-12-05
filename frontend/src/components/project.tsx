@@ -88,7 +88,6 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
   // the SNS an Administrator built for this model code is offered as soon as the code is known (the author can still choose another or none)
   const [presetTouched, setPresetTouched] = useState(false);
   const modelPreset = (presets.data ?? []).find((p) => p.model && p.model === mic.trim().toUpperCase());
-  useEffect(() => { if (stepId === 'codes' && modelPreset && !presetTouched && !preset) setPreset(modelPreset.id); }, [stepId, modelPreset, presetTouched, preset]);
   const fi: FormatInfo | undefined = formats.data?.find((f) => f.id === fmt);
   const dom = fi?.domains.find((d) => d.id === domain);
   const dmTypes = ref.data?.dmTypes ?? [];
@@ -305,6 +304,7 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
             <select className="v2-select" value={preset} onChange={(e) => { setPresetTouched(true); setPreset(e.target.value); }} data-testid="wiz-preset"><option value="">Start empty (add systems later)</option>{(presets.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.systems} systems)</option>)}</select>
           </Field>
           {modelPreset && preset === modelPreset.id ? <Alert tone="ok">The numbering built for model <b>{modelPreset.model}</b> is loaded: new data module codes follow its systems, subsystems and assemblies.</Alert> : null}
+          {modelPreset && !preset ? <p className="v2-hint" style={{ margin: 0 }}>An SNS built for model <b>{modelPreset.model}</b> is available. <button type="button" className="btn sm" data-testid="wiz-preset-model" onClick={() => setPreset(modelPreset.id)}>Use it</button></p> : null}
           {preset ? <p className="v2-hint" style={{ margin: 0 }}>{presets.data?.find((p) => p.id === preset)?.limitation}</p> : null}
           <label className="v2-row" style={{ gap: 6 }}><input type="checkbox" checked={snsEnforced} onChange={(e) => setSnsEnforced(e.target.checked)} />New data modules must use codes from the project's SNS (once it has entries)</label>
           <details><summary>Data module types offered ({allTypes.size} of {dmTypes.length})</summary>

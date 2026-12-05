@@ -20,7 +20,7 @@
 //   snapshot first (see snapshotBeforeMigration).
 // =============================================================================
 
-import { readManager } from './dmManagerStore';
+import { canSeeSet, readManager } from './dmManagerStore';
 import { readTemplate } from './procedTemplate';
 import fs from 'fs';
 import path from 'path';
@@ -364,7 +364,7 @@ export function setDmTypes(projectId: string, enabled: string[]): void {
 
 // ── What the authoring screens need, in one call ─────────────────────────────
 
-export function authoringBundle(projectId: string) {
+export function authoringBundle(projectId: string, who: { id: string; manage: boolean } = { id: '', manage: false }) {
   const row: ConfigRow = isCir(projectId)
     ? { config: cirConfig(), version: 0, createdAt: '', updatedAt: '', updatedBy: null }
     : (getConfigRow(projectId) ?? deriveAndStore(projectId, 'migration', null));
@@ -381,7 +381,7 @@ export function authoringBundle(projectId: string) {
     codes: Object.fromEntries(CODE_KINDS.map((k) => [k, enabledCodes(projectId, k, cfg)])),
     selected: Object.fromEntries(CODE_KINDS.map((k) => [k, selectedCodes(projectId, k)])),
     sns: listProjectSns(projectId).map(({ path: p, level, code, title }) => ({ path: p, level, code, title })),
-    snsSets: readManager(projectId).snsSets,
+    snsSets: readManager(projectId).snsSets.filter((s) => canSeeSet(s, { ...who, name: '' })).map(({ id, name, description, nodes }) => ({ id, name, description, nodes })),
     procedTemplate: readTemplate(projectId),
     dmCount: stats,
   };

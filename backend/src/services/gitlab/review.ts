@@ -64,7 +64,7 @@ function metadataOf(projectId: string, kind: 'release' | 'build', user: Who): Re
   const now = nowIso();
   const approved = store.currentRelease(projectId, now) as null | { release_number: number; decided_by: string | null; decided_at: string | null; content_hash: string };
   // the publisher's own record of the last build: which content (fingerprint) and whether that build was the released one
-  let build: null | { fingerprint?: string; released?: boolean } = null;
+  let build: null | { fingerprint?: string; released?: boolean; watermark?: string } = null;
   const stateFile = pj.format === 'jsg' ? '.jsg-publish-state.json' : '.publish-state.json';     // publisher.ts / jsg/engine.ts BUILD_STATE
   try { build = JSON.parse(fs.readFileSync(path.join(projectDirFor(projectId), stateFile), 'utf8')); } catch { /* not built yet */ }
   const released = !!(approved && build && build.released && build.fingerprint === approved.content_hash);
@@ -73,7 +73,7 @@ function metadataOf(projectId: string, kind: 'release' | 'build', user: Who): Re
   return {
     project: projectId, projectName: String(pj.name ?? projectId), format: String(pj.format ?? 's1000d'), kind, issue: issueOf(projectId),
     releaseNumber: approved?.release_number ?? null, released,
-    watermark: released ? 'none (released copy)' : 'NOT RELEASED', fingerprint: build?.fingerprint ?? null, buildId: job?.id ?? null,
+    watermark: build?.watermark !== undefined ? (build.watermark || (released ? 'none (released copy)' : 'none')) : released ? 'none (released copy)' : 'NOT RELEASED', fingerprint: build?.fingerprint ?? null, buildId: job?.id ?? null,
     approvals: approved ? [{ by: by?.username ?? approved.decided_by, at: approved.decided_at }] : [],
     commit: repos.gitlab.getLink(projectId)?.base_commit ?? null, uploadedBy: user.username, uploadedAt: now,
   };

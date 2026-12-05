@@ -7,12 +7,27 @@ import path from 'path';
 import { content, projectDirFor } from '../context';
 import { bad } from './http';
 import { PROCED_FILE } from './dmManagerStore';
+import { wellFormedError } from './wellFormed';
 
 export interface Item { name: string; partNumber: string; quantity: string }
 export interface Step { title: string; text: string; substeps: string[] }
 export interface ProcedTemplate {
   requiredConditions: string[]; supportEquipment: Item[]; supplies: Item[]; spares: Item[];
   warnings: string[]; cautions: string[]; steps: Step[]; closeConditions: string[];
+  /** a whole <procedure> kept from the editor, and the issue it was written in */
+  procedureXml?: string; issue?: string;
+}
+
+const MAX_PROCEDURE = 300_000;
+/** A <procedure> element kept from the editor: well-formed, that element alone, no declarations or entities of its own. */
+function procedureXml(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!s) throw bad('The procedure to keep is empty.', 'BAD_TEMPLATE');
+  if (s.length > MAX_PROCEDURE) throw bad('The procedure is too large to be a starting structure.', 'BAD_TEMPLATE');
+  if (/<!DOCTYPE|<!ENTITY|<\?xml/i.test(s) || !/^<procedure[\s/>]/.test(s) || !s.endsWith('</procedure>')) throw bad('A starting structure is one <procedure> element.', 'BAD_TEMPLATE');
+  const problem = wellFormedError(s);
+  if (problem) throw bad(`The procedure is not well-formed XML: ${problem}`, 'BAD_TEMPLATE');
+  return s;
 }
 
 const text = (v: unknown, what: string, max = 500): string => {
@@ -45,6 +60,7 @@ export function checkTemplate(v: unknown): ProcedTemplate {
       return step.title || step.text || step.substeps.length ? step : null;
     }),
     closeConditions: lines(o.closeConditions, 'Requirements after job completion'),
+    ...(o.procedureXml === undefined ? {} : { procedureXml: procedureXml(o.procedureXml), issue: text(o.issue, 'S1000D issue', 8) }),
   };
 }
 

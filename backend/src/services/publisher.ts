@@ -45,6 +45,10 @@ import { injectPdfInfo, firstText, firstAttr, type PdfInfo } from './pdfInfo';
 import { ownEngineFormatOf } from './ownEngines';
 import { tempNameFor, commitFile, copyFileAtomic, discardTemp } from '../storage/atomicWrite';
 import { buildKeys, pdfSignature } from './buildCache';
+import { markFor, resolveMarkWatermark, stampFo, type PdfMark } from './watermarkMark';
+import { assertBuildable, canReadAs, composeStored, writeComposition, type Composition } from './pmNested';
+import { gateReferenced } from './publishGate';
+import { MAIN_PUB } from './publications';
 import { markJssBook, cutFoFile, type PreviewPart, type Marks } from './previewPart';
 
 export const PDF_NAME = 'jss-output.pdf';
@@ -305,24 +309,30 @@ function furnitureFor(projectId: string, project: any, effective: any, released:
 }
 
 /** Release state decides the watermark, not the other way round. */
-function resolveMarks(projectId: string, effective: any, pipeline: string, log: (m: string) => void, opts: { derived?: boolean; dir?: string } = {}) {
+function resolveMarks(projectId: string, effective: any, pipeline: string, log: (m: string) => void, opts: { derived?: boolean; dir?: string; mark?: PdfMark } = {}) {
   let wm: { uri: string; repeat: string; text: string; style: string } | null = null;
   let releaseLabel = '';
+  let mark: PdfMark = opts.mark ?? 'auto';
   try {
     // A configuration-specific PDF is DERIVED from the approved sources by filtering: the approval does not cover it, so it never claims a release.
     const st = opts.derived ? { released: false, staleRelease: false, approved: null as any } : releaseStateOf(projectId);
     if (st.released) releaseLabel = `Release ${st.approved.release_number}`;
     const project = readProjectJson(projectId);
     const w = project.watermark || {};
+    mark = markFor(project, opts.mark);
     wm = watermarkEngine.writeWatermark(
       opts.dir ?? projectDirFor(projectId),
-      watermarkEngine.resolveWatermark({ settings: { enabled: !!w.enabled, text: w.text, style: w.style }, released: st.released }),
+      resolveMarkWatermark(mark, w, st.released),
       printableBoxMm(effective, pipeline),
     );
     if (st.staleRelease) log(`Release ${st.approved.release_number} was approved for different content - this build is NOT RELEASED.`);
-    if (wm) log(`Watermark: ${wm.text} (${wm.style})`);
-  } catch (e) { console.error('[publisher] watermark/release resolution failed:', (e as Error).message); }
-  return { wm, releaseLabel };
+    log(wm ? `Watermark: ${wm.text} (${wm.style})` : 'Watermark: none');
+  } catch (e) {
+    // never a PDF with a mark other than the one asked for: a build that cannot write it fails
+    console.error('[publisher] watermark/release resolution failed:', (e as Error).message);
+    throw new HttpError(500, `Build failed: the watermark could not be prepared (${(e as Error).message}).`, 'WATERMARK_FAILED');
+  }
+  return { wm, releaseLabel, mark };
 }
 
 /**
@@ -353,7 +363,7 @@ function refuseOwnEngine(projectId: string): void {
   if (own) throw new HttpError(409, own.refusal.message, own.refusal.code);
 }
 
-export interface BuildResult { pdf: string; totalMs?: number; releaseLabel: string; /** phase 7: answered from the last build (nothing changed) */ upToDate?: boolean }
+export interface BuildResult { pdf: string; totalMs?: number; releaseLabel: string; /** the watermark choice this PDF was built with, and the words printed ('' = none) */ mark?: PdfMark; watermark?: string; /** phase 7: answered from the last build (nothing changed) */ upToDate?: boolean }
 
 function failure(projectId: string, err: any): never {
   const why = explainBuildFailure(err, { workDir: projectDirFor(projectId) });
@@ -369,6 +379,8 @@ function failure(projectId: string, err: any): never {
 const BUILD_STATE = '.publish-state.json';
 export interface BuildState {
   fingerprint: string; released: boolean;
+  /** the watermark choice of that build and the words printed ('' = none); a state written before the choice existed has neither (automatic) */
+  mark?: PdfMark; watermark?: string;
   /** phase 7 (services/buildCache.ts): the input key of the build that wrote the PDF, the PDF's file signature, and what that build reported */
   inputKey?: string; pdfSig?: string | null; warnings?: string[]; ruleBreaks?: string[]; releaseLabel?: string;
 }
@@ -379,20 +391,23 @@ export function lastBuildState(projectId: string): BuildState | null {
   try { return JSON.parse(fs.readFileSync(path.join(projectDirFor(projectId), BUILD_STATE), 'utf8')); } catch { return null; }
 }
 
-export function buildPublication(projectId: string, opts: { compression?: number; allowRuleBreaks?: boolean; /** phase 7: build even when nothing changed (the administrator's rebuild of every PDF) */ force?: boolean } = {}): Promise<BuildResult> {
+export function buildPublication(projectId: string, opts: { compression?: number; allowRuleBreaks?: boolean; /** this build's watermark; the project's setting when not named */ watermark?: PdfMark; /** who asked: decides which referenced projects may be read */ actorId?: string; /** phase 7: build even when nothing changed (the administrator's rebuild of every PDF) */ force?: boolean } = {}): Promise<BuildResult> {
   refuseOwnEngine(projectId);
   return serial(`${projectId}:full`, async () => {
     const log = (m: string) => { console.log(`[build:${projectId}] ${m}`); broadcast(projectId, { type: 'progress', message: m }); };
     // Phase 7 (PERF-012, services/buildCache.ts): nothing the build reads changed since the last full build, and its PDF is still the file it
     // wrote: that PDF is the answer (it was validated, rendered and recorded from exactly these inputs). The notes it had are repeated.
-    const keys = buildKeys(projectId, 'full', { compression: opts.compression ?? null, allowRuleBreaks: !!opts.allowRuleBreaks }); const key = keys?.key ?? null;
+    const mark = markFor(readProjectJson(projectId), opts.watermark);
+    // publications referenced by this one: followed for the person who asked, before anything else (a circle or a closed project refuses)
+    const composition = referencesOf(projectId, MAIN_PUB, opts.actorId, (message) => broadcast(projectId, { type: 'progress', message, error: true, done: true }));
+    const keys = buildKeys(projectId, 'full', { compression: opts.compression ?? null, allowRuleBreaks: !!opts.allowRuleBreaks, mark }); const key = keys?.key ?? null;
     const prev = lastBuildState(projectId);
     const pdfAbs = path.join(projectDirFor(projectId), PDF_NAME);
     if (key && !opts.force && prev?.inputKey === key && prev.pdfSig && prev.pdfSig === pdfSignature(pdfAbs)) {
       for (const w of prev.warnings ?? []) log(`Note: ${w}`);
       log('Up to date: nothing changed since the last build, so its PDF is used.');
       broadcast(projectId, { type: 'progress', message: 'Done (up to date)', done: true });
-      return { pdf: pdfAbs, totalMs: 0, releaseLabel: prev.releaseLabel ?? '', ruleBreaks: prev.ruleBreaks ?? [], upToDate: true };
+      return { pdf: pdfAbs, totalMs: 0, releaseLabel: prev.releaseLabel ?? '', mark: prev.mark ?? mark, watermark: prev.watermark ?? '', ruleBreaks: prev.ruleBreaks ?? [], upToDate: true };
     }
     // A PDF is only built from modules that have JUST been checked against their schema (a draft that does not match blocks it).
     log(isJssAuthored(projectId) ? 'Validating the JSS document against its schema and stencil rules...' : 'Validating the publication against the S1000D schemas...');
@@ -403,7 +418,7 @@ export function buildPublication(projectId: string, opts: { compression?: number
     for (const w of gate.warnings) log(`Note: ${w}`);              // what the gate let through: a recorded waiver, a BREX rule this engine cannot run
     if (gate.ruleBreaks.length) log(`Building anyway: ${gate.ruleBreaks.length} business rule break${gate.ruleBreaks.length === 1 ? '' : 's'} not fixed.`);
     let built: BuildResult;
-    try { built = await renderFull(projectId, gate, log, opts); }
+    try { built = await renderComposed(projectId, composition, MAIN_PUB, gate, log, { compression: opts.compression, mark }); }
     catch (e) {
       // New modules wait under "Unassigned DMCs": when a publication nothing has been placed in cannot be laid out, say that, not the PDF engine's words.
       if (!isS1000dProject(projectId) || !publicationIsEmpty(projectId)) throw e;
@@ -420,11 +435,31 @@ export function buildPublication(projectId: string, opts: { compression?: number
   });
 }
 
+/** The references of a publication, followed for `actorId`; null when it has none. Refuses what must not be built. */
+function referencesOf(projectId: string, pubId: string, actorId: string | undefined, refused: (message: string) => void): Composition | null {
+  try {
+    const c = composeStored(projectId, pubId, canReadAs(actorId, projectId));
+    if (c) assertBuildable(c);
+    return c;
+  } catch (e) { refused((e as Error).message); throw e; }
+}
+
+/** The build of a publication: from the project itself, or, when it refers to other publications, from a work directory that holds them expanded. */
+async function renderComposed(projectId: string, c: Composition | null, pubId: string, gate: GatePass, log: (m: string) => void, opts: { compression?: number; mark?: PdfMark }): Promise<BuildResult> {
+  if (!c) return renderFull(projectId, gate, log, opts);
+  for (const s of c.statuses) if (s.state === 'resolved') log(`Publication reference ${s.code}: "${s.target!.title}"${s.target!.own ? '' : ` of project "${s.target!.projectName}"`}`);
+  const work = path.join(projectDirFor(projectId), '.configured', `references-${pubId}`);
+  try {
+    writeComposition(projectId, c, work);
+    return await renderFull(projectId, gate, log, { ...opts, workDir: work, composed: true });
+  } finally { fs.rmSync(work, { recursive: true, force: true }); }
+}
+
 /**
  * Render the publication from `workDir` (default: the project itself). A configuration-specific build passes a work directory that holds the
  * FILTERED copies of the publication module and data modules; everything else about the build is the same code path as the unfiltered one.
  */
-async function renderFull(projectId: string, gate: GatePass, log: (m: string) => void, opts: { compression?: number; workDir?: string; preview?: boolean; part?: PreviewPart } = {}): Promise<BuildResult> {
+async function renderFull(projectId: string, gate: GatePass, log: (m: string) => void, opts: { compression?: number; workDir?: string; /** the work directory is the publication itself with its references expanded, not a derived copy */ composed?: boolean; preview?: boolean; part?: PreviewPart; mark?: PdfMark } = {}): Promise<BuildResult> {
   {
     const dir = opts.workDir ?? projectDirFor(projectId);
     const { project, effective } = effectiveConfig(projectId);
@@ -437,7 +472,8 @@ async function renderFull(projectId: string, gate: GatePass, log: (m: string) =>
 
     const renderedState = releaseStateOf(projectId);          // what this PDF will claim: released or NOT RELEASED, for which content
     // a Quick preview is a draft: like a derived (configuration) PDF it never claims a release
-    const { wm, releaseLabel } = resolveMarks(projectId, effective, project.pipeline, log, { derived: !!opts.workDir || !!opts.preview, dir });
+    const derived = (!!opts.workDir && !opts.composed) || !!opts.preview;
+    const { wm, releaseLabel, mark } = resolveMarks(projectId, effective, project.pipeline, log, { derived, dir, mark: opts.mark });
     const { input, isS1000D: s1000d } = prepareInput(projectId, project, effective, useDirect, log, dir);
     const compression = opts.compression ?? Number(project.output?.compression ?? 0);
     const classification = effective.publication?.securityClassification ?? '';
@@ -468,7 +504,7 @@ async function renderFull(projectId: string, gate: GatePass, log: (m: string) =>
       pdfCompressLevel: 0,
       watermarkUri: wm ? wm.uri : undefined, watermarkRepeat: wm ? wm.repeat : undefined, releaseLabel,
       onMessage: log,
-      onFo: (fo: string) => { if (marks) cutFoFile(fo, marks); try { injectPdfInfo(fo, pdfInfoFor(projectId, project, effective, dir)); } catch (e) { log(`PDF document properties not written: ${(e as Error).message}`); } },   // WP-15 (PUB-017)
+      onFo: (fo: string) => { if (marks) cutFoFile(fo, marks); if (wm) stampFo(fo, wm.uri, wm.repeat, printableBoxMm(effective, project.pipeline)); try { injectPdfInfo(fo, pdfInfoFor(projectId, project, effective, dir)); } catch (e) { log(`PDF document properties not written: ${(e as Error).message}`); } },   // WP-15 (PUB-017)
     };
     // A JSS-authored document sends the stencils' layout settings (spacing, heading font, indent, cover title lines, no foreword document number, and no INBR No. line
     // on covers that do not have one). Each is a parameter whose stylesheet default is the old behaviour, so every other build (S1000D direct, S1000D through JSS, an
@@ -489,10 +525,18 @@ async function renderFull(projectId: string, gate: GatePass, log: (m: string) =>
             systemImage: effective.frontMatter?.systemImage ?? '' });
       commitFile(pdfTmp, path.join(dir, pdfName));
       // a Quick preview leaves the publication alone: no build state (the download's "is the PDF current" check), no reload of the PDF views
-      if (!opts.workDir && !opts.preview) writeBuildState(projectId, { fingerprint: renderedState.fingerprint, released: renderedState.released });
+      const published = !opts.preview && (!opts.workDir || !!opts.composed);
+      let pdf = path.join(dir, pdfName);
+      // a publication rendered with its references expanded is the project's publication: its PDF and XSL-FO belong in the project
+      if (published && opts.composed) {
+        pdf = path.join(projectDirFor(projectId), pdfName);
+        copyFileAtomic(path.join(dir, pdfName), pdf);
+        copyFileAtomic(path.join(dir, common.foOut), path.join(projectDirFor(projectId), common.foOut));
+      }
+      if (published) writeBuildState(projectId, { fingerprint: renderedState.fingerprint, released: renderedState.released, mark, watermark: wm?.text ?? '' });
       broadcast(projectId, { type: 'progress', message: result?.totalMs != null ? `Done in ${(result.totalMs / 1000).toFixed(1)}s` : 'Done', done: true, ...(opts.preview ? { preview: true } : {}) });
-      if (!opts.workDir && !opts.preview) broadcast(projectId, { type: 'reload', kind: 'pdf' });
-      return { pdf: path.join(dir, pdfName), totalMs: result?.totalMs, releaseLabel };
+      if (published) broadcast(projectId, { type: 'reload', kind: 'pdf' });
+      return { pdf, totalMs: result?.totalMs, releaseLabel, mark, watermark: wm?.text ?? '' };
     } catch (e) { discardTemp(pdfTmp); return failure(projectId, e); }
   }
 }
@@ -528,11 +572,12 @@ function keepPreview(projectId: string, stateName: string, keys: ReturnType<type
  * PDF, so the Publication page, the download and the release flow see nothing of it. It waits in the full build's queue (the two write the
  * same composed book) and runs in the job runner's build lane (services/jobs, kind "doc-preview").
  */
-export function buildDocumentPreview(projectId: string, part?: PreviewPart): Promise<BuildResult> {
+export function buildDocumentPreview(projectId: string, part?: PreviewPart, watermark?: PdfMark): Promise<BuildResult> {
   refuseOwnEngine(projectId);
   return serial(`${projectId}:full`, async () => {
     const log = (m: string) => { console.log(`[preview:${projectId}] ${m}`); broadcast(projectId, { type: 'progress', message: m, preview: true }); };
-    const key = previewKey(projectId, 'doc-preview', part ? { part } : {});
+    const mark = markFor(readProjectJson(projectId), watermark);
+    const key = previewKey(projectId, 'doc-preview', { mark, ...(part ? { part } : {}) });
     const kept = keptPreview(projectId, DOC_PREVIEW_STATE, key, QUICK_PREVIEW_NAME, (m) => broadcast(projectId, { type: 'progress', message: m, preview: true, ...(m.startsWith('Done') ? { done: true } : {}) }));
     if (kept) return kept;
     log(isJssAuthored(projectId) ? 'Quick preview: validating the JSS document against its schema and stencil rules...' : 'Quick preview: validating the publication...');
@@ -540,7 +585,7 @@ export function buildDocumentPreview(projectId: string, part?: PreviewPart): Pro
     try { gate = await assertPublishable(projectId, 'publication', { waivable: !releaseStateOf(projectId).released }); }
     catch (e) { broadcast(projectId, { type: 'progress', message: (e as Error).message, error: true, done: true, preview: true }); throw e; }
     for (const w of gate.warnings) log(`Note: ${w}`);
-    const built = await renderFull(projectId, gate, log, { preview: true, compression: 0, part });
+    const built = await renderFull(projectId, gate, log, { preview: true, compression: 0, part, mark });
     keepPreview(projectId, DOC_PREVIEW_STATE, key, built, gate.warnings);
     return built;
   });
@@ -573,10 +618,11 @@ const minimalPm = (href: string, cls: string): string => `<?xml version="1.0"?>
 </pm>`;
 
 /** Server-rendered preview of ONE data module, through the SAME engine the publication uses (no front matter). */
-export function buildPreview(projectId: string, dmFile: string): Promise<BuildResult> {
+export function buildPreview(projectId: string, dmFile: string, watermark?: PdfMark): Promise<BuildResult> {
   return serial(`${projectId}:preview`, async () => {
     const log = (m: string) => broadcast(projectId, { type: 'progress', message: m, preview: true });
-    const key = previewKey(projectId, 'dm-preview', { file: dmFile });
+    const mark = markFor(readProjectJson(projectId), watermark);
+    const key = previewKey(projectId, 'dm-preview', { file: dmFile, mark });
     const kept = keptPreview(projectId, DM_PREVIEW_STATE, key, PREVIEW_NAME, log);
     if (kept) return kept;
     const gate = await assertPublishable(projectId, { file: dmFile }, { waivable: !releaseStateOf(projectId).released });   // the server renders only a module that is valid right now
@@ -592,7 +638,7 @@ export function buildPreview(projectId: string, dmFile: string): Promise<BuildRe
     fs.writeFileSync(path.join(dir, '_preview-pm.xml'), minimalPm(href, cls), 'utf8');
     // An explicit empty page order suppresses the eleven pages of front matter the JSS stage would otherwise add.
     fs.writeFileSync(path.join(dir, '_preview-order.xml'), '<?xml version="1.0"?>\n<pages/>\n', 'utf8');
-    const { wm, releaseLabel } = resolveMarks(projectId, effective, project.pipeline, log);
+    const { wm, releaseLabel } = resolveMarks(projectId, effective, project.pipeline, log, { mark });
 
     gate.verifyUnchanged();
     const pdfTmp = tempNameFor(path.join(dir, PREVIEW_NAME));     // WP-30 (QA-008): the preview is complete or absent, never torn
@@ -604,7 +650,7 @@ export function buildPreview(projectId: string, dmFile: string): Promise<BuildRe
         : engineConfig.stage2Params(effective), compression: 0,
       watermarkUri: wm ? wm.uri : undefined, watermarkRepeat: wm ? wm.repeat : undefined, releaseLabel,
       onMessage: () => undefined,
-      onFo: (fo: string) => { try { injectPdfInfo(fo, pdfInfoFor(projectId, project, effective, dir)); } catch { /* a preview without properties */ } },   // WP-15 (PUB-017)
+      onFo: (fo: string) => { if (wm) stampFo(fo, wm.uri, wm.repeat, printableBoxMm(effective, project.pipeline)); try { injectPdfInfo(fo, pdfInfoFor(projectId, project, effective, dir)); } catch { /* a preview without properties */ } },   // WP-15 (PUB-017)
     };
     try {
       const result = project.pipeline === 's1000dtofo'
@@ -617,7 +663,7 @@ export function buildPreview(projectId: string, dmFile: string): Promise<BuildRe
             stage1Out: '_preview-book.xml', isS1000D: true,
             stage1Params: [...engineConfig.stage1Params(effective), ['frontmatter.order', '_preview-order.xml']] });
       commitFile(pdfTmp, path.join(dir, PREVIEW_NAME));
-      const built = { pdf: path.join(dir, PREVIEW_NAME), totalMs: result?.totalMs, releaseLabel };
+      const built = { pdf: path.join(dir, PREVIEW_NAME), totalMs: result?.totalMs, releaseLabel, mark, watermark: wm?.text ?? '' };
       keepPreview(projectId, DM_PREVIEW_STATE, key, built, gate.warnings);
       return built;
     } catch (e) { discardTemp(pdfTmp); return failure(projectId, e); }
@@ -713,21 +759,30 @@ export type PublicationBuildResult = BuildResult;
  * Build the PDF of a publication that is not the main one: its modules pass the same gate, and it is rendered in a work directory where it
  * stands in for publication.xml. It is a draft (NOT RELEASED); the main publication, its PDF and its release are untouched.
  */
-export function buildOtherPublication(projectId: string, pubId: string): Promise<PublicationBuildResult> {
+export function buildOtherPublication(projectId: string, pubId: string, watermark?: PdfMark, actorId?: string): Promise<PublicationBuildResult> {
   refuseOwnEngine(projectId);
   return serial(`${projectId}:configured`, async () => {
     const log = (m: string) => { console.log(`[publication:${projectId}] ${m}`); broadcast(projectId, { type: 'progress', message: m }); };
     const input = buildInputs(projectId, pubId);
+    const refused = (message: string): void => { broadcast(projectId, { type: 'progress', message, error: true, done: true }); };
+    const composition = referencesOf(projectId, pubId, actorId, refused);
     let gate: GatePass;
-    try { gate = await assertPublishable(projectId, { files: input.modules }, { waivable: true }); }
-    catch (e) { broadcast(projectId, { type: 'progress', message: (e as Error).message, error: true, done: true }); throw e; }
+    try {
+      gate = await assertPublishable(projectId, { files: input.modules }, { waivable: true });
+      if (composition) gate = await gateReferenced(projectId, composition, gate, { waivable: true });
+    } catch (e) { refused((e as Error).message); throw e; }
     const dir = projectDirFor(projectId);
     const { project } = effectiveConfig(projectId);
     const work = path.join(dir, '.configured', `publication-${pubId}`);
     try {
-      workCopy(dir, work, project, input.pmRelPath);
-      fs.copyFileSync(input.file, path.join(work, input.pmRelPath));
-      const out = await renderFull(projectId, gate, log, { workDir: work });
+      if (composition) {
+        for (const w of composition.warnings) log(`Note: ${w}`);
+        writeComposition(projectId, composition, work);
+      } else {
+        workCopy(dir, work, project, input.pmRelPath);
+        fs.copyFileSync(input.file, path.join(work, input.pmRelPath));
+      }
+      const out = await renderFull(projectId, gate, log, { workDir: work, mark: markFor(readProjectJson(projectId), watermark) });
       if (!out.pdf || !fs.existsSync(out.pdf)) return out;
       const dest = publicationPdf(projectId, pubId);
       copyFileAtomic(out.pdf, dest);

@@ -22,6 +22,8 @@ import type { HtmlResult } from '../services/htmlPublish';
 import { allFindings } from '../services/findings';
 import { lastRun } from '../services/validation';
 import * as jobs from '../services/jobs';
+import { referenceActor } from '../services/pmNested';
+import { MAIN_PUB } from '../services/publications';
 import { buildObject } from '../services/objectTemplates';
 import { createItem } from '../services/adminConfig';
 import { objectHtml, objectPdf } from '../services/objectRender';
@@ -186,7 +188,7 @@ export function registerPackageRoutes(app: Express): void {
     if (isCirProject(req.project.id)) throw new HttpError(403, 'The shared repository is not published.', 'CIR_PUBLISH');
     const input = req.body?.productId || Array.isArray(req.body?.values) ? { productId: req.body?.productId || undefined, values: Array.isArray(req.body?.values) ? req.body.values : undefined } : undefined;
     // WP-14: the HTML publication (with its gate) is a build job in a worker process
-    const out = await jobs.run<HtmlResult>({ kind: 'html', projectId: req.project.id, params: { input: input ?? null, allowRuleBreaks: req.body?.allowRuleBreaks === true }, actor: actor(req) });
+    const out = await jobs.run<HtmlResult>({ kind: 'html', projectId: req.project.id, params: { input: input ?? null, allowRuleBreaks: req.body?.allowRuleBreaks === true, ...referenceActor(req.project.id, MAIN_PUB, req.auth.user.id) }, actor: actor(req) });
     log(req, out.ruleBreaks.length ? 'publish.html.with-rule-breaks' : 'publish.html', { name: out.name, pages: out.pages, configured: out.configured, ruleBreaks: out.ruleBreaks });
     res.status(201).json({ name: out.name, pages: out.pages, assets: out.assets, missing: out.missing, configured: out.configured, ruleBreaks: out.ruleBreaks, warnings: out.warnings, zip: `/api/projects/${req.project.id}/publish/html/${out.name}.zip`, index: `/api/projects/${req.project.id}/publish/html/${out.name}/index.html` });
   }));

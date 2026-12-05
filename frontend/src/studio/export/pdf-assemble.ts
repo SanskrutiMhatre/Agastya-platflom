@@ -371,7 +371,8 @@ function buildDefinition(plan: Plan, S: PublicationSettings, mode: PdfMode, info
   })));
   const segOf = (page: number) => ranges.find((r) => r.first && page >= r.first && page <= r.last) ?? null;
   const logo: Logo | null = S.logo && !lite ? { data: S.logo, w: Math.round(HEADER.logoH * logoAspect(S.logo) * 100) / 100, h: HEADER.logoH } : null;
-  const watermarkOn = (meta: SegMeta | null) => S.watermark === 'on' || (S.watermark === 'auto' && !!meta?.notReleased);
+  const watermarkOn = (meta: SegMeta | null) => S.watermark === 'on' || S.watermark === 'draft' || S.watermark === 'not-released' || (S.watermark === 'auto' && !!meta?.notReleased);
+  const watermarkWords = S.watermark === 'draft' ? 'DRAFT' : S.watermark === 'not-released' ? 'NOT RELEASED' : S.watermarkText || 'NOT RELEASED';
 
   const content: PNode[] = segs.flatMap((s, i) => s.runs.map((r, k): PNode => ({
     stack: [marker(runStart(s.meta.id, k)), ...r.nodes, marker(runEnd(s.meta.id, k, s.runs.length))],
@@ -391,7 +392,7 @@ function buildDefinition(plan: Plan, S: PublicationSettings, mode: PdfMode, info
         return { style: RUNNING_PART, text: 'This page is intentionally left blank.', alignment: 'center', fontSize: 11.34, lineHeight: 1, absolutePosition: { x: 0, y: size.height / 2 + 8.8 - 0.718 * 11.34 } };
       }
       if (lite || !watermarkOn(r?.s.meta ?? null)) return null;
-      return { ...watermarkNode(S.watermarkText || 'NOT RELEASED', size.width, size.height), style: RUNNING_PART };
+      return { ...watermarkNode(watermarkWords, size.width, size.height), style: RUNNING_PART };
     },
     header: (page: number, _count: number, size: { width: number }) => {
       const r = segOf(page);

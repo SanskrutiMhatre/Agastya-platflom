@@ -491,6 +491,8 @@ test('graphics: a project lists only its own ICNs and symbols; the main page lis
     { name: ICN, mimeType: 'image/svg+xml', buffer: fs.readFileSync(path.join(SAMPLES, ICN)) },
     { name: 'only-here.png', mimeType: 'image/png', buffer: png },
   ]);
+  // an S1000D project numbers pictures without an ICN (owner request of 2026-12-04); a logo or the like keeps its name when asked
+  await page.getByTestId('num-plain').click();
   const icn = page.locator(`[data-testid="graphic"][data-name="${ICN}"]`);
   const sym = page.locator('[data-testid="graphic"][data-name="only-here.png"]');
   await expect(icn).toHaveAttribute('data-kind', 'icn');
@@ -506,7 +508,7 @@ test('graphics: a project lists only its own ICNs and symbols; the main page lis
   await page.getByLabel('Add as').selectOption('icn');
   await page.getByTestId('graphics-file').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
   // an S1000D project offers to give such a picture its ICN instead of refusing the name
-  const give = page.getByRole('dialog', { name: 'Create an ICN' });
+  const give = page.getByRole('dialog', { name: 'Number 1 picture' });
   await expect(give).toContainText('logo.png');
   await give.getByRole('button', { name: 'Cancel' }).click();
   await page.getByLabel('Add as').selectOption('auto');

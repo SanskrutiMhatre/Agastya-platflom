@@ -122,7 +122,7 @@ test('every content-write route carries the version guard (found from the live r
     'PUT /api/projects/:id/s1000d/dm-types': 'S1000D configuration (database rows, manager only)',
     'PATCH /api/projects/:id/sns': 'SNS configuration (database rows, manager only)',
     'PATCH /api/projects/:id/dm-labels/:labelId': 'the name and colour of one label (Data Module Manager)',
-    'PATCH /api/projects/:id/sns-sets/:setId': 'SNS configuration of one additional structure (manager only, like the project SNS)',
+    'PATCH /api/projects/:id/sns-sets/:setId': 'SNS configuration of one additional structure: changed by its owner or a Project Manager (services/dmManager.ts), like the project SNS by the manager',
     'PUT /api/projects/:id/proced-template': 'the project\'s procedural template (one configuration object, manager only)',
     'PUT /api/projects/:id/applicability': 'S1000D configuration (database rows, manager only)',
     'PUT /api/projects/:id/sns-rows/ordering': 'SNS ordering (database rows)',

@@ -31,6 +31,8 @@ import {
 import { useLeaveGuard } from '../../lib/leaveGuard';
 import { useProgress } from '../../lib/progress';
 import { useUi } from '../../store/ui';
+import { WatermarkChoice } from '../../components/WatermarkChoice';
+import type { PdfMark } from '../../lib/watermark';
 
 type Where = 'before' | 'after' | 'inside';
 type Drag = { kind: 'chapter'; ch: number } | { kind: 'section'; ch: number; at: number } | { kind: 'appendix'; at: number };
@@ -88,6 +90,8 @@ export function DocPublicationPage() {
   }, [outline, view]);
   const dirty = edits.length > 0;
   const saveRef = useRef<() => Promise<boolean>>();
+  const [watermark, setWatermark] = useState<PdfMark | undefined>(undefined);   // this build's; undefined: the project's setting
+  const watermarkRef = useRef<PdfMark | undefined>(undefined);
   const guard = useLeaveGuard(dirty, { what: 'changes to the arrangement of the document', save: () => saveRef.current?.() ?? Promise.resolve(false) });
 
   useEffect(() => { setEdits([]); setError(''); }, [id]);
@@ -148,12 +152,14 @@ export function DocPublicationPage() {
   };
 
   saveRef.current = save;
+  watermarkRef.current = watermark;
 
   const build = async () => {
     if (dirty && !(await save())) return;
+    const mark = watermarkRef.current;
     setBusy('build'); progress.clear(); setError('');
     try {
-      const ms = (jss ? await contentApi.build(id) : await jsgApi.build(id)).totalMs ?? 0;
+      const ms = (jss ? await contentApi.build(id, undefined, false, mark) : await jsgApi.build(id, mark)).totalMs ?? 0;
       toast(`Publication built in ${(ms / 1000).toFixed(1)} s`, 'success'); setBuiltAt(new Date().toISOString()); setHasPdf(true); reload();
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
@@ -365,10 +371,7 @@ export function DocPublicationPage() {
               <div className="field"><label htmlFor="pub-layout">Output profile</label>
                 <select className="select" id="pub-layout" value="own" onChange={() => undefined}><option value="own">{profile}{paperShort(pdfView) ? ` - ${paperShort(pdfView)}` : ''}</option></select>
               </div>
-              <div className="field"><label htmlFor="pub-wm">Watermark</label>
-                <select className="select" id="pub-wm" value="auto" onChange={() => undefined}><option value="auto">{released ? 'Release settings (project released)' : 'NOT RELEASED (project not released)'}</option></select>
-                <span className="hint">{released ? 'Set on Review and release.' : 'Added automatically until the project is released.'}</span>
-              </div>
+              <WatermarkChoice projectId={id} released={released} value={watermark} onChange={setWatermark} disabled={busy !== null} />
               <div className="field"><label htmlFor="pub-pmc">Publication code</label>
                 <div className="input code" id="pub-pmc" data-testid="doc-codes-pmc" title={`${c.pmc.code}\n${c.pmc.issue} · ${c.pmc.language} · ${c.pmc.origin === 'imported' ? 'kept from the imported package' : 'made by the platform'}`}>{c.pmc.code}</div>
               </div>

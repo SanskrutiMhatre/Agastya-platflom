@@ -23,6 +23,8 @@ import { listedStat, listDms, listingToken } from './csdbIndex';
 import { publicationSources } from './pm';
 import { FileMemo } from './fileMemo';
 import { ownEngineFormatOf } from './ownEngines';
+import { markFor, readMark, PDF_MARKS, type PdfMark } from './watermarkMark';
+import { referencedSources } from './pmNested';
 import type { DmSummary } from './csdb';
 
 const watermarkEngine = vendor('engine/watermark');
@@ -68,7 +70,8 @@ function displaySignature(projectId: string, dir: string, project: unknown): str
 function fingerprintOf(projectId: string, opts: { reuse?: boolean; known?: DmSummary[] }): { fingerprint: string; sourceCount: number } {
   const dir = projectDirFor(projectId);
   const project = readProjectJson(projectId);
-  const memoable = !!opts.reuse && !ownEngineFormatOf(projectId);
+  // never kept while other projects are referenced: nothing in this project's folder says when they change
+  const memoable = !!opts.reuse && !ownEngineFormatOf(projectId) && !referencedSources(projectId).external;
   const sig = memoable ? displaySignature(projectId, dir, project) : null;
   if (sig !== null) {
     const hit = displayMemo.get(projectId);
@@ -103,13 +106,16 @@ function computeFingerprint(projectId: string, dir: string, project: Record<stri
     catch { h.update('MISSING'); }
     h.update('\n');
   }
+  // publications of other projects the publication refers to: their content is part of what is released
+  const referenced = ownEngineFormatOf(projectId) ? null : referencedSources(projectId).external;
+  if (referenced) h.update(`referenced:${referenced}\n`);
   const settings: Record<string, unknown> = {};
   for (const k of RELEASE_SETTING_KEYS) if (project[k] !== undefined) settings[k] = project[k];
   h.update(JSON.stringify(settings));
   return { fingerprint: h.digest('hex'), sourceCount: sources.length };
 }
 
-export interface WatermarkSettings { enabled: boolean; text: string; style: string }
+export interface WatermarkSettings { enabled: boolean; text: string; style: string; mark: PdfMark }
 
 export function readWatermark(projectId: string): WatermarkSettings {
   const w = readProjectJson(projectId).watermark || {};
@@ -117,6 +123,7 @@ export function readWatermark(projectId: string): WatermarkSettings {
     enabled: !!w.enabled,
     text: typeof w.text === 'string' ? w.text : '',
     style: WATERMARK_STYLES.includes(w.style) ? w.style : 'diagonal',
+    mark: markFor({ watermark: w }),
   };
 }
 
@@ -125,6 +132,8 @@ export function writeWatermark(projectId: string, body: Partial<WatermarkSetting
     enabled: !!body.enabled,
     text: String(body.text == null ? '' : body.text).slice(0, 120),
     style: WATERMARK_STYLES.includes(String(body.style)) ? String(body.style) : 'diagonal',
+    // a caller that does not name the choice (an older client) keeps the project's
+    mark: readMark(body.mark) ?? readWatermark(projectId).mark,
   };
   updateProjectJson(projectId, (pj) => { pj.watermark = next; });
   return next;
@@ -198,6 +207,7 @@ export function releaseOverview(projectId: string, canSubmit: boolean, opts: { s
     history: store.listReleasesForProject(projectId).map(releaseView),
     watermark: readWatermark(projectId),
     watermarkStyles: WATERMARK_STYLES,
+    watermarkMarks: PDF_MARKS,
     canSubmit,
   };
 }

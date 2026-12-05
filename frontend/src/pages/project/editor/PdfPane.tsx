@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { contentApi } from '../../../api';
+import { markNote } from '../../../lib/watermark';
 import { onlyRuleBreaks } from '../../../lib/ruleBreaks';
 import { ApiError } from '../../../api/client';
 import { Icon } from '../../../components/Icon';
@@ -120,7 +121,7 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
       const out = await contentApi.build(id, undefined, allowRuleBreaks);
       if (mine !== run.current) return;
       const url = `${contentApi.pdfUrl(id)}?t=${Date.now()}`;
-      const note = `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s${out.releaseLabel ? ` · ${out.releaseLabel}` : ' · stamped NOT RELEASED'}${out.ruleBreaks?.length ? ` · ${out.ruleBreaks.length} business rule break${out.ruleBreaks.length === 1 ? '' : 's'} NOT fixed` : ''}`;
+      const note = `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s${out.releaseLabel ? ` · ${out.releaseLabel}` : ''}${out.watermark === undefined ? '' : ` · ${markNote(out.watermark)}`}${out.ruleBreaks?.length ? ` · ${out.ruleBreaks.length} business rule break${out.ruleBreaks.length === 1 ? '' : 's'} NOT fixed` : ''}`;
       if (poppedRef.current.build) send({ t: 'result', mode: 'build', src: url, label: 'Publication', note });
       else { setSrc(url); setShown('Publication'); setNote(note); }
       ctx.reload();

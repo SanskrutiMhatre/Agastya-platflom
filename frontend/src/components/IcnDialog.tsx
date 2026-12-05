@@ -38,7 +38,7 @@ export function IcnDialog({ projectId, dm, snsPath, setId, initialFile, onClose,
   const [made, setMade] = useState<{ icn: string; sequence: string } | null>(null);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'auto' | 'manual'>('auto'); const [own, setOwn] = useState('');
-  const [verdict, setVerdict] = useState<{ icn: string; problem: string | null; usedBy: string | null } | null>(null);
+  const [verdict, setVerdict] = useState<{ icn: string; problem: string | null; usedBy: string | null; reserved?: boolean } | null>(null);
 
   const sets = useMemo(() => base.data?.overview.snsSets.filter((s) => s.nodes.length) ?? [], [base.data]);
   useEffect(() => {
@@ -178,7 +178,7 @@ export function IcnDialog({ projectId, dm, snsPath, setId, initialFile, onClose,
               <div className="mono dmm-icn-number" data-testid="icn-preview">{icn || '—'}</div>
               {mode === 'auto' && made ? <dl className="dmm-segments">{segments(p, made.sequence).map(([name, value]) => <div key={name}><dt>{name}</dt><dd className="mono">{value}</dd></div>)}</dl> : null}
               <div data-testid="icn-verdict">{mode === 'auto' ? (made ? 'Valid, and not used in this project.' : error ? '' : 'Generating…')
-                : !own.trim() ? 'Write the ICN.' : !verdict ? 'Checking…' : verdict.usedBy ? `${verdict.icn} is already used by a graphic of this project (${verdict.usedBy}).` : verdict.problem ?? 'Valid, and not used in this project.'}</div>
+                : !own.trim() ? 'Write the ICN.' : !verdict ? 'Checking…' : verdict.reserved && !verdict.problem && !verdict.usedBy ? `${verdict.icn} is reserved: the picture is added under it.` : verdict.usedBy ? `${verdict.icn} is already used by a graphic of this project (${verdict.usedBy}).` : verdict.problem ?? 'Valid, and not used in this project.'}</div>
             </Callout>
             {view ? <img className="dmm-icn-view" src={view} alt="The chosen picture" /> : null}
           </div>

@@ -20,6 +20,7 @@ import { csdbDir, DM_FILE_RE, listMedia } from './csdb';
 import { readProjectJson, mediaRel, csdbRel, pmRel } from './projects';
 import { assetProblem } from './mediaFormats';
 import { riskyAllowed } from './assets';
+import { readManager } from './dmManagerStore';
 
 export type GraphicKind = 'icn' | 'symbol';
 export interface Graphic { name: string; kind: GraphicKind; dir: 'csdb' | 'Media'; size: number; modified: string; usedBy: string[] }
@@ -56,10 +57,11 @@ export function listGraphics(projectId: string): Graphic[] {
   const media = listMedia(projectId);
   const used = usage(projectId, media.map((m) => m.name));
   const pj = readProjectJson(projectId);
+  const symbols = new Set(readManager(projectId).symbols);
   return media.map((m) => {
     let modified = '';
     try { modified = fs.statSync(path.join(projectDirFor(projectId), m.dir === 'csdb' ? csdbRel(pj) : mediaRel(pj), m.name)).mtime.toISOString(); } catch { /* listed a moment ago */ }
-    return { name: m.name, kind: kindOf(m.name), dir: m.dir, size: m.size, modified, usedBy: used.get(m.name) ?? [] };
+    return { name: m.name, kind: symbols.has(stem(m.name).toLowerCase()) ? 'symbol' as const : kindOf(m.name), dir: m.dir, size: m.size, modified, usedBy: used.get(m.name) ?? [] };
   });
 }
 

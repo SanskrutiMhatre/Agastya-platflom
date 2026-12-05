@@ -1,7 +1,7 @@
 // The dialogs of SNS Management: a new structure, an import (checked before anything is written), one entry, and all entries of an
 // additional structure. The project's own SNS is changed through its routes (/sns); additional structures through /sns-sets.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dmManagerApi, type SnsLite, type SnsSet } from '../../../api/dmManager';
 import { s1000dApi, type ImportReport } from '../../../api/s1000d';
 import { Icon } from '../../../components/Icon';
@@ -24,11 +24,16 @@ const summary = (nodes: SnsLite[]) => {
   return `${nodes.length} entries: ${at(1)} system(s), ${at(2)} subsystem(s), ${at(3)} assembly(ies)`;
 };
 
-export function NewStructureDialog({ projectId, sets, onClose, onCreated }: { projectId: string; sets: SnsSet[]; onClose: () => void; onCreated: (setId: string) => void }) {
+export function NewStructureDialog({ projectId, sets, fromPreset, onClose, onCreated }: { projectId: string; sets: SnsSet[]; /** start on the first maintained S1000D SNS */ fromPreset?: boolean; onClose: () => void; onCreated: (setId: string) => void }) {
   const toast = useUi((s) => s.toast);
   const presets = useAsync(() => s1000dApi.presets(), []);
   const [name, setName] = useState(''); const [from, setFrom] = useState(''); const [csv, setCsv] = useState('');
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const first = presets.data?.[0];
+    if (fromPreset && first && !from) { setFrom(`preset:${first.id}`); setName((n) => n || first.name.slice(0, 80)); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromPreset, presets.data]);
   const preset = from.startsWith('preset:') ? presets.data?.find((p) => p.id === from.slice(7)) : undefined;
   const create = async () => {
     setBusy(true); setError('');

@@ -12,9 +12,13 @@
 import fs from 'fs';
 import path from 'path';
 import { projectDirFor } from '../context';
-import { bad } from './http';
+import { bad, forbidden, notFound } from './http';
 import { csdbDir } from './csdb';
 import { readProjectJson, mediaRel } from './projectRecord';
+import { readManager, writeManager, type ReservedIcn } from './dmManagerStore';
+
+export const MAX_RESERVE = 100;
+const MAX_OPEN = 5000;
 
 export type IcnMethod = 'mic' | 'cage';
 export interface IcnParts { method: IcnMethod; mic: string; sdc: string; system: string; subSystem: string; subSubSystem: string; assy: string; rpc: string; originator: string; variant: string; issue: string; security: string }
@@ -69,7 +73,8 @@ const CAGE_SEQ = /^ICN-([A-Z0-9]{5})-(\d{5,10})-\d{3}-\d{2}\./i;
 /** The next ICN (without file extension) for these parts. */
 export function nextIcn(projectId: string, p: IcnParts): { icn: string; sequence: string } {
   const re = p.method === 'cage' ? CAGE_SEQ : MIC_SEQ; let max = 0;
-  for (const f of graphicFiles(projectId)) {
+  // a number set aside for a picture still to come is taken, like one a picture carries
+  for (const f of [...graphicFiles(projectId), ...readManager(projectId).reserved.map((r) => `${r.icn}.x`)]) {
     const m = re.exec(f);
     if (m && m[1].toUpperCase() === p.originator) max = Math.max(max, Number(m[2]));
   }
@@ -80,8 +85,57 @@ export function nextIcn(projectId: string, p: IcnParts): { icn: string; sequence
   return { icn, sequence };
 }
 
-/** What stands against using an ICN the author wrote. */
-export function checkIcn(projectId: string, raw: unknown): { icn: string; problem: string | null; usedBy: string | null } {
+export const reservationOf = (projectId: string, icn: string): ReservedIcn | null => readManager(projectId).reserved.find((r) => r.icn.toLowerCase() === icn.toLowerCase()) ?? null;
+
+/** What stands against using an ICN the author wrote. `reserved`: it is set aside and waits for its picture, which may be added under it. */
+export function checkIcn(projectId: string, raw: unknown): { icn: string; problem: string | null; usedBy: string | null; reserved: boolean } {
   const icn = String(raw ?? '').trim().toUpperCase();
-  return { icn, problem: icnProblem(icn), usedBy: icn ? icnHolder(projectId, icn) : null };
+  return { icn, problem: icnProblem(icn), usedBy: icn ? icnHolder(projectId, icn) : null, reserved: !!icn && !!reservationOf(projectId, icn) };
+}
+
+/** Set aside the next `quantity` ICNs for these parts. All or none. */
+export function reserveIcns(projectId: string, parts: IcnParts, quantity: unknown, meta: { setId: string; path: string; note: string }, who: { id: string; name: string }): ReservedIcn[] {
+  const n = Number(quantity);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_RESERVE) throw bad(`The quantity is a whole number from 1 to ${MAX_RESERVE}.`, 'BAD_QUANTITY');
+  const data = readManager(projectId);
+  if (data.reserved.length + n > MAX_OPEN) throw bad(`A project holds at most ${MAX_OPEN} reserved ICNs without a picture: release some first.`, 'ICN_FULL');
+  const first = nextIcn(projectId, parts);
+  const start = Number(first.sequence);
+  if (start + n - 1 > 99999) throw bad('This originator does not have that many unique identifiers left.', 'ICN_FULL');
+  const at = new Date().toISOString();
+  const made: ReservedIcn[] = [];
+  for (let i = 0; i < n; i++) {
+    const icn = first.icn.replace(`-${first.sequence}-`, `-${String(start + i).padStart(5, '0')}-`);
+    if (icnHolder(projectId, icn)) throw bad(`${icn} is already used.`, 'DUPLICATE');
+    made.push({ icn, setId: meta.setId.slice(0, 40), path: meta.path.slice(0, 20), note: meta.note.slice(0, 200), byId: who.id, byName: who.name, at });
+  }
+  data.reserved.push(...made);
+  writeManager(projectId, data);
+  return made;
+}
+
+export const listReserved = (projectId: string): ReservedIcn[] => readManager(projectId).reserved;
+
+/** Give numbers back (those that never got a picture). An author gives back their own; `manage` any. */
+export function releaseIcns(projectId: string, icns: string[], who: { id: string; manage: boolean }): number {
+  const data = readManager(projectId);
+  const want = new Set(icns.map((s) => s.toLowerCase()));
+  const hit = data.reserved.filter((r) => want.has(r.icn.toLowerCase()));
+  if (!hit.length) throw notFound('No such reserved ICN.');
+  if (!who.manage && hit.some((r) => r.byId !== who.id)) throw forbidden('An ICN someone else reserved is released by them, a Project Manager or an administrator.');
+  data.reserved = data.reserved.filter((r) => !hit.includes(r));
+  writeManager(projectId, data);
+  return hit.length;
+}
+
+/** A picture arrived under these ICNs (or they are symbols): reservations end, symbols are remembered. */
+export function picturesStored(projectId: string, names: string[], symbol = false): void {
+  const stems = names.map((f) => f.replace(/\.[^.]+$/, '').toLowerCase()).filter((s) => s.startsWith('icn-'));
+  if (!stems.length) return;
+  const data = readManager(projectId);
+  const left = data.reserved.filter((r) => !stems.includes(r.icn.toLowerCase()));
+  const symbols = symbol ? [...new Set([...data.symbols, ...stems])] : data.symbols;
+  if (left.length === data.reserved.length && symbols.length === data.symbols.length) return;
+  data.reserved = left; data.symbols = symbols;
+  writeManager(projectId, data);
 }

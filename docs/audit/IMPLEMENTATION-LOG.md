@@ -3080,3 +3080,45 @@ Read as: in S1000D, JSS and JSG, an author can put a symbol (a character, or a p
   person" and "a structural edit merges" and wp05 FE-005 (intermittent), all three also failing at cf9c200; two collab-jss tests behind them did not
   run. zz-verify-wizard (84 type x issue) passes. The visual suite and Windows were not run.
 
+## Owner request: watermark, publication references, procedure editor, SNS and ICNs, illustrated parts list (2026-12-04)
+
+Owner approved the recommendations put to them (no access to Xignal; S1000D and the written requirements used as references).
+
+1. **Watermark** (all formats): Automatic (as before, the default) / Not Released / Draft / No watermark. A project setting (Review and release,
+   `project.json watermark.mark`) and a choice per build (Publication pages, other publications; download takes `?watermark=`). Anyone who may
+   build may choose; the choice is in the build state and the audit trail. Every page layout is marked, covers and blank pages too (blank pages
+   keep their legend: the two pictures are combined). A build that cannot write the mark fails instead of printing without it.
+   `services/watermarkMark.ts`; Studio's own PDF export offers the same choices. JSS and JSG cover baselines retaken (cover now stamped).
+2. **Publications inside publications** (`<pmRef>`): to another publication of the project or of another readable S1000D project. Expanded at
+   build time into a work copy as nested chapters; nothing is copied into a project. Circles refused (409 on save, 422 on build); a reference into
+   a project the builder may not read refuses the build (403); a missing target is named in the log. Referenced modules pass the same gate;
+   referenced content is part of the release fingerprint and the build cache. Also in the HTML publication. `services/pmNested.ts`,
+   `publicationFiles.ts`; route `GET /publication-refs`. Vendor exception: the engine wrote `<pmRef>` in an order no schema accepts and dropped
+   its language; the importer fixture was regenerated (reference element order only). "Copy a publication in" stays.
+3. **Procedural editor:** preliminary requirements and requirements after job completion as tables with typed-in cells, Add menus for every
+   entry kind, row move/remove, optional sections, step controls, end-of-data-module bar (`studio/view/procedure.ts`, `core/procedureModel.ts`).
+   The Settings "Procedure template" screen is gone; a Project Manager keeps the open module's procedure from the editor ("Use this structure for
+   new procedures"). Old templates keep working. Figures and references inside the module are not kept in a starting structure.
+4. **SNS and ICN:** structures have owners; authors see shared ones and their own, Project Managers and administrators all; older structures and
+   managers' structures are shared. SNS Management is a tree under the project name (create, import, edit, delete, per-entry actions); a module
+   numbered from a hidden structure shows its titles read only. New projects start with no SNS (the model's preset is offered, not loaded). New data
+   module from an SNS entry arrives filled in. ICNs reserved in quantity (1-100) and given pictures later; every S1000D upload is numbered (or
+   keeps its file names when asked); symbols keep being symbols. All in `s1000d-manager.json` (no database change); API: `icn/batch`,
+   `icn/reserve`, `icn/reserved`, `icn/release`; authz snapshot updated (SNS structure routes now editor level, ownership checked in the service).
+5. **Illustrated parts list:** each figure with its own parts table in the editor, the PDF (vendor exception, `s1000dtofo/ipd.xsl`) and the
+   Studio's PDF export; title and headings repeat on continuation pages; rows naming no figure are listed afterwards. Parts are added and edited in
+   a dialog; nomenclature and quantity are typed in place. S1000D allows no picture `<symbol>` inside a parts row (special characters only).
+
+* No database migration. New tests: `watermark-choice`, `nested-publication`, `sns-ownership`, `ipd-layout` (backend), `procedureEditor`,
+  `ipdEditor` (vitest), extended `s1000d-manager` browser spec.
+* Not done: not compared with Xignal; the SOP document and its screenshots are not updated; JSG's spare parts list (ISPL) is unchanged.
+
+**Verification, 2026-12-05, Windows, Node 24.22.3, Edge.** Types, lint, theme, parity, cleanup clean; vitest 997 passed, 2 skipped. PR gate with
+`--keep-going`: 142/147; of the 5 failing files, `jss-cover-foot` expected no watermark on the cover (test updated, passes), `final-file-busy`
+passes alone, and `wp13-version` (root 2.0.1, backend/frontend 2.0.0), `wp33-fo-equivalence` (space in the user folder) and
+`jss-cover-isolation` subtest "XSL-FO is what it was" (same fingerprint on a clean copy of ca34dd6) were failing before this work.
+`jss-reference-layout` was updated for the watermark on the blank cover back. Full browser suite (visual excluded) found one real defect of
+this work: the JSS/JSG Publication page crashed (a hook declared after an early return); fixed, affected files rerun. `wp05-dataloss` FE-005 and
+FILE_BUSY (classic JSS) fail intermittently, alternating, on a clean copy of ca34dd6 too (3 runs each side); its other 14 tests pass.
+The full browser suite was not repeated in one piece after that fix, and the final gate was not repeated after the last two test/page edits.
+Browser spec `publication-watermark-refs` (reference dialog, watermark choice on both Publication pages and on Review and release): 3/3.

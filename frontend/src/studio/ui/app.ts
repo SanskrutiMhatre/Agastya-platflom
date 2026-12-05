@@ -73,8 +73,10 @@ export interface StudioHost {
   projectGraphics?(): Promise<ProjectGraphic[]>;
   /** The next free ICN for these parts; the picture stored under it; the picture stored under an ICN the author typed. Absent outside a project. */
   nextIcn?(parts: IcnParts): Promise<string>;
-  createIcn?(parts: IcnParts, file: File): Promise<{ icn: string; fileName: string }>;
+  createIcn?(parts: IcnParts, file: File, symbol?: boolean): Promise<{ icn: string; fileName: string }>;
   storeIcn?(icn: string, file: File): Promise<{ icn: string; fileName: string }>;
+  /** The place in an SNS a new data module was asked for from (SNS Management): taken once by the New data module wizard. */
+  snsStart?(): { setId: string; path: string } | null;
   /** The SNS structure the author numbered a new data module from: it is associated with it when the module is first saved. */
   chooseSns?(ed: DocumentEditor, setId: string): void;
   /** The file (or label) already holding this identity - "CODE|ISSUE-INWORK|LANG-COUNTRY", upper case - or null when it is free. */
@@ -83,6 +85,10 @@ export interface StudioHost {
   pdfSettings(): Partial<import('../export/pdf-settings').PublicationSettings> | undefined;
   /** FE-006: "<user>/<project>" for drafts, or null when no draft may be kept (nobody signed in, no project). */
   draftScope?(): string | null;
+  /** The project's start of new procedural data modules: null when this person may not set it; `custom` when the project has its own. */
+  procedureTemplate?(): { custom: boolean } | null;
+  /** Keep this <procedure> as the start of new procedural modules (null: the standard one again). */
+  saveProcedureTemplate?(xml: string | null, issue: string): Promise<void>;
   /** WP-21: the platform's focus mode (only the document and a slim header), the same in the three editors; Ctrl+. in the Studio. */
   toggleFocus?(): void;
   isFocus?(): boolean;
@@ -1430,6 +1436,19 @@ export class App {
   }
 
   // ------------------------------------------------------------- context menu
+  /** A small menu of choices at a place on screen (the "Add" buttons of the procedure editor). */
+  popupMenu(x: number, y: number, items: Array<{ label: string; detail?: string; run: () => void }>) {
+    this.closeContextMenu();
+    const menu = h('div', { class: 'ctx-menu', role: 'menu' }, ...items.map((i) => h('button', { class: 'ctx-item', role: 'menuitem', on: { click: () => { this.closeContextMenu(); i.run(); } } }, icon('element', 14), h('span', null, i.label), h('span', { class: 'ctx-key' }, i.detail ?? ''))));
+    document.body.appendChild(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    this.ctxMenu = menu;
+    menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>(':scope > .ctx-item')));
+    menu.querySelector<HTMLElement>('.ctx-item')?.focus();
+  }
+
   showContextMenu(x: number, y: number, fromKeyboard = false) {
     const ed = this.active;
     if (!ed) return;

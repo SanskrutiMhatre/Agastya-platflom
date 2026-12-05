@@ -6,6 +6,8 @@ export interface ProcStep { title: string; text: string; substeps: string[] }
 export interface ProcTemplate {
   requiredConditions: string[]; supportEquipment: ProcItem[]; supplies: ProcItem[]; spares: ProcItem[];
   warnings: string[]; cautions: string[]; steps: ProcStep[]; closeConditions: string[];
+  /** a whole <procedure> kept from the editor, and the S1000D issue it was written in: used for new modules of the issues it carries over to */
+  procedureXml?: string; issue?: string;
 }
 export const emptyProcTemplate = (): ProcTemplate => ({ requiredConditions: [], supportEquipment: [], supplies: [], spares: [], warnings: [], cautions: [], steps: [], closeConditions: [] });
 
@@ -38,7 +40,12 @@ function step(s: ProcStep): string {
 
 const indented = (s: string, n: number) => s.split('\n').map((l) => pad(n) + l).join('\n');
 
-export function procedureBody(t: ProcTemplate, manufacturer: string): string {
+/** The issues whose procedure structures are written the same way, so a structure kept in one starts a module of another. */
+const SHARED = ['4-2', '5-0', '6', '7'];
+const carries = (from: string | undefined, to: string | undefined): boolean => !from || !to || from === to || (SHARED.includes(from) && SHARED.includes(to));
+
+export function procedureBody(t: ProcTemplate, manufacturer: string, issue?: string): string {
+  if (t.procedureXml && carries(t.issue, issue)) return t.procedureXml;
   const prelim = [
     conditions(t.requiredConditions),
     equipment('reqSupportEquips', 'supportEquipDescrGroup', 'supportEquipDescr', 'noSupportEquips', t.supportEquipment, manufacturer),

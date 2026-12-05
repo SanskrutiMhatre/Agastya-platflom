@@ -20,7 +20,9 @@ import path from 'path';
 import { projectDirFor } from '../context';
 import { HttpError, conflict } from './http';
 import { readProjectJson, csdbRel } from './projects';
-import { publicationSources, pmRefsOf } from './pm';
+import { publicationSources } from './pm';
+import { composeStored, externalModules, type Composition } from './pmNested';
+import { MAIN_PUB } from './publications';
 import { runValidation, type Issue } from './validation';
 import { checkModuleBrex, newBrexRun } from './brex';
 import { isS1000dProject } from './projects';
@@ -46,6 +48,28 @@ export function gateTargets(projectId: string, scope: GateScope): string[] {
  */
 export async function assertPublishable(projectId: string, scope: GateScope, opts: GateOptions = {}): Promise<GatePass> {
   return publishCheckFor(projectId).check(projectId, scope, opts);
+}
+
+/** The modules a publication takes from other projects' publications pass those projects' own check; one verdict for the whole book. */
+export async function gateReferenced(projectId: string, c: Composition, pass: GatePass, opts: GateOptions): Promise<GatePass> {
+  let out = pass;
+  for (const [other, files] of externalModules(projectId, c)) {
+    const name = String(readProjectJson(other).name ?? other);
+    let theirs: GatePass;
+    try { theirs = await assertPublishable(other, { files }, opts); }
+    catch (e) {
+      if (e instanceof HttpError) throw new HttpError(e.status, `In the referenced project "${name}": ${e.message}`, e.code, e.extra);
+      throw e;
+    }
+    const before = out;
+    out = {
+      ...before,
+      warnings: [...before.warnings, ...theirs.warnings.map((w) => `${name}: ${w}`)],
+      ruleBreaks: [...before.ruleBreaks, ...theirs.ruleBreaks.map((w) => `${name}: ${w}`)],
+      verifyUnchanged: () => { before.verifyUnchanged(); theirs.verifyUnchanged(); },
+    };
+  }
+  return out;
 }
 
 /** The S1000D check: schema, business rules (BREX), applicability and revision references of the modules the scope covers. */
@@ -151,13 +175,12 @@ async function assertS1000dPublishable(projectId: string, scope: GateScope, opts
       'VALIDATION_FAILED', { findings: findings.slice(0, 50), totalFindings: findings.length, modules, validatedAt: run.ranAt });
   }
 
-  // An annexure is only a reference to another publication, and this build does not embed one: it prints nothing. Say so, for every one, so the book
-  // is never quietly shorter than its table of contents says (the importer keeps these entries when the annexure was not part of the package).
-  if (scope === 'publication') {
-    for (const a of pmRefsOf(projectId)) warnings.push(`Annexure${a.title ? ` "${a.title}"` : ''}${a.code ? ` (publication ${a.code})` : ''} is a reference to a separate publication and is NOT part of this PDF.`);
-  }
+  // referenced publications: what cannot be followed is named, so the book is never quietly shorter than its table of contents says, and the
+  // modules taken from other projects pass the same check there
+  const referenced = scope === 'publication' ? composeStored(projectId, MAIN_PUB, null) : null;
+  if (referenced) warnings.push(...referenced.warnings);
 
-  return {
+  const pass: GatePass = {
     validatedAt: run.ranAt,
     files,
     warnings,
@@ -169,6 +192,7 @@ async function assertS1000dPublishable(projectId: string, scope: GateScope, opts
       }
     },
   };
+  return referenced ? gateReferenced(projectId, referenced, pass, opts) : pass;
 }
 
 registerPublishCheck({ format: 's1000d', owns: () => true, check: assertS1000dPublishable }, { asDefault: true });

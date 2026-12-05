@@ -14,6 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { Alert, errText } from '../../components/ui';
 import { canWrite, useProject } from '../../layouts/ProjectShell';
+import { may } from '../../lib/roles';
 import { studio, useStudio, type StudioConflict } from '../../lib/studioSession';
 import { useUi } from '../../store/ui';
 import { ConflictDialog } from '../../editors/host/ConflictDialog';
@@ -160,7 +161,7 @@ export function EditorPage() {
         if (tabRow) { let vs = tabRow.querySelector<HTMLElement>(':scope > .ed-view-slot'); if (!vs) { vs = document.createElement('span'); vs.className = 'ed-view-slot'; tabRow.append(vs); } setViewSlot(vs); }
         setReady(true);
         // (not ?new=1: the Studio's own startup reads that one and opens the wizard itself)
-        if (params.get('create') === '1') { setParams({}, { replace: true }); studio.newDocument(); }
+        if (params.get('create') === '1') { const sns = params.get('sns'); const path = params.get('path') ?? ''; setParams({}, { replace: true }); studio.newDocument(sns ? { setId: sns, path } : undefined); }
         const object = params.get('object');
         if (object) { setParams({}, { replace: true }); await studio.openObject(object); }
         // ?file= / ?page= are read by the effect below, whenever they change (not only here, at the first mount)
@@ -185,6 +186,8 @@ export function EditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, fileParam, pageParam]);
   const writable = canWrite(ctx.can);
+  const mayTemplate = may(ctx.can, 'config.write');
+  useEffect(() => { if (ready) studio.setTemplateRights(mayTemplate); }, [ready, mayTemplate]);
   // WP-28 (PRD-003): who else is here, and the open data module's check-out
   const me = useSession((s) => s.user);
   const dmFile = activeDoc?.file && /^DMC-.*\.xml$/i.test(activeDoc.file) ? activeDoc.file : null;

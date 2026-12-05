@@ -15,7 +15,7 @@ import { diskUpload, discard, tooLarge } from '../services/uploads';
 import { audit, requireAuth, requireProject } from '../context';
 import { wrap, param, bad, HttpError } from '../services/http';
 import * as graphics from '../services/graphics';
-import { icnHolder } from '../services/icn';
+import { icnHolder, picturesStored } from '../services/icn';
 import { svgProblem } from '../services/assets';
 import { listProjectsFor } from '../services/projects';
 
@@ -59,6 +59,7 @@ export function registerGraphicsRoutes(app: Express): void {
     }
     if (problems.length) throw new HttpError(400, 'Nothing was added.', 'GRAPHICS_REFUSED', { problems });
     for (const p of placed) fs.copyFileSync(p.src, p.abs);
+    picturesStored(req.project.id, placed.map((p) => p.name));
     log(req, 'graphics.added', { files: placed.map((p) => p.name) });
     res.status(201).json({ added: placed.map((p) => p.name), graphics: graphics.listGraphics(req.project.id) });
     } finally { discard(files); }

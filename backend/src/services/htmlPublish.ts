@@ -24,6 +24,8 @@ import { assertPublishable } from './publishGate';
 import { buildSelection, planConfiguration, assertResolved, type ConfigInput } from './applicEval';
 import { listDms, type DmSummary } from './csdb';
 import { releaseStateOf } from './release';
+import { assertBuildable, canReadAs, composeStored } from './pmNested';
+import { MAIN_PUB } from './publications';
 import { stripExt } from './assets';
 import { ZipStreamWriter } from './zipio';
 import { findAll, parseTree, type MNode } from './miniXml';
@@ -185,7 +187,7 @@ export interface HtmlResult { name: string; dir: string; zip: string; pages: num
  * The HTML publication stands behind the SAME gate as the PDF, with the same two ways past it, both explicit and both written on the page:
  * `allowRuleBreaks` (the author chose to build although modules break business rules) and a recorded BREX waiver (a draft only: a released publication never).
  */
-export async function buildHtmlPublication(projectId: string, input?: ConfigInput, opts: { allowRuleBreaks?: boolean } = {}): Promise<HtmlResult> {
+export async function buildHtmlPublication(projectId: string, input?: ConfigInput, opts: { allowRuleBreaks?: boolean; actorId?: string } = {}): Promise<HtmlResult> {
   const gate = await assertPublishable(projectId, 'publication', { allowRuleBreaks: opts.allowRuleBreaks, waivable: !releaseStateOf(projectId).released });
   const dir = projectDirFor(projectId); const pj = readProjectJson(projectId);
   const csdbDir = path.join(dir, csdbRel(pj)); const pmAbs = path.join(dir, pmRel(pj));
@@ -193,6 +195,13 @@ export async function buildHtmlPublication(projectId: string, input?: ConfigInpu
   let pmXml = fs.readFileSync(pmAbs, 'utf8'); if (/<\s*jssbook[\s>]/.test(pmXml)) throw bad('HTML publication needs an S1000D publication module, not a JSS book.', 'NOT_S1000D');
   const dms = new Map<string, string>();                                      // file -> xml (what is published)
   for (const rel of gate.files) dms.set(rel.split('/').pop()!, fs.readFileSync(path.join(dir, rel), 'utf8'));
+  // referenced publications (<pmRef>): expanded as in the PDF, with the modules and pictures they bring
+  const referenced = composeStored(projectId, MAIN_PUB, canReadAs(opts.actorId, projectId));
+  if (referenced) {
+    assertBuildable(referenced);
+    pmXml = referenced.xml;
+    for (const m of referenced.modules) dms.set(m.as, fs.readFileSync(m.abs, 'utf8'));
+  }
   let label = ''; const excluded = new Set<string>();
   if (input) {
     const sel = buildSelection(projectId, input); const plan = planConfiguration(sel, pmRel(pj), pmXml, [...dms].map(([file, xml]) => ({ file, xml })));
@@ -224,6 +233,8 @@ export async function buildHtmlPublication(projectId: string, input?: ConfigInpu
   fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'dm'), { recursive: true }); fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(out, 'style.css'), CSS);
 
+  const brought = new Map<string, string>();                                  // pictures of referenced projects: name -> where it is
+  for (const p of referenced?.pictures ?? []) { brought.set(p.name, p.abs); assets.set(p.name.toUpperCase(), p.name); assets.set(stripExt(p.name).toUpperCase(), p.name); }
   const figs: Array<{ title: string; id: string; page: string; dm: string }> = []; const acr: Array<{ term: string; def: string; page: string }> = []; const missing = new Set<string>(); const used = new Set<string>(); const titles = new Map<string, string>();
   const rendered = new Map<string, RenderedDm>();
   for (const f of order) { const r = renderDm(dms.get(f)!, { assets, pages, page: pages.get(f)! }); rendered.set(f, r); titles.set(f, r.title); for (const x of r.figures) figs.push({ ...x, dm: f }); acr.push(...r.acronyms); r.missing.forEach((m) => missing.add(m)); r.used.forEach((u) => used.add(u)); }
@@ -232,7 +243,7 @@ export async function buildHtmlPublication(projectId: string, input?: ConfigInpu
     const nav = `<nav class="top"><a href="../index.html">Contents</a>${prev ? `<a href="${esc(path.basename(pages.get(prev)!))}">&larr; ${esc(titles.get(prev) ?? '')}</a>` : ''}${next ? `<a href="${esc(path.basename(pages.get(next)!))}">${esc(titles.get(next) ?? '')} &rarr;</a>` : ''}</nav>`;
     fs.writeFileSync(path.join(out, pages.get(f)!), page(r.title, `<link rel="stylesheet" href="../style.css"/>`, `${nav}<main>${r.html}<div class="pager"><span>${prev ? `<a href="${esc(path.basename(pages.get(prev)!))}">&larr; Previous</a>` : ''}</span><span>${next ? `<a href="${esc(path.basename(pages.get(next)!))}">Next &rarr;</a>` : ''}</span></div></main>`));
   });
-  for (const a of used) fs.copyFileSync(path.join(fs.existsSync(path.join(csdbDir, a)) ? csdbDir : path.join(dir, mediaRel(pj)), a), path.join(out, 'assets', a));
+  for (const a of used) fs.copyFileSync(brought.get(a) ?? path.join(fs.existsSync(path.join(csdbDir, a)) ? csdbDir : path.join(dir, mediaRel(pj)), a), path.join(out, 'assets', a));
 
   // index: title, markings, contents, LOI, LOA
   const meta = pmMeta(pmXml); const rel = releaseStateOf(projectId);

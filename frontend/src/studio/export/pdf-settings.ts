@@ -19,8 +19,9 @@ export interface PublicationSettings {
   /** Header logo / cover image as data URLs. */
   logo: string | null;
   cover: string | null;
-  /** Diagonal watermark: 'auto' prints it on data modules that are not yet released (issue 000 or in work). */
-  watermark: 'auto' | 'on' | 'off';
+  /** Diagonal watermark: 'auto' prints it on data modules that are not yet released (issue 000 or in work); 'not-released' and 'draft' print
+   *  those words on every page; 'on' prints the text below on every page; 'off' prints none. */
+  watermark: 'auto' | 'not-released' | 'draft' | 'on' | 'off';
   watermarkText: string;
 }
 

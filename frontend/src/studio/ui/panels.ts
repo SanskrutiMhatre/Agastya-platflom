@@ -604,8 +604,10 @@ export class PdfPanel {
     };
     const wm = h('select', { 'aria-label': 'Watermark', on: { change: (e: Event) => { this.settings.watermark = (e.target as HTMLSelectElement).value as PdfSettings['watermark']; this.saveSettings(); } } },
       h('option', { value: 'auto', selected: S.watermark === 'auto' || undefined }, 'Automatic (unreleased data modules)'),
-      h('option', { value: 'on', selected: S.watermark === 'on' || undefined }, 'Always'),
-      h('option', { value: 'off', selected: S.watermark === 'off' || undefined }, 'Never'),
+      h('option', { value: 'not-released', selected: S.watermark === 'not-released' || undefined }, 'Not Released'),
+      h('option', { value: 'draft', selected: S.watermark === 'draft' || undefined }, 'Draft'),
+      h('option', { value: 'off', selected: S.watermark === 'off' || undefined }, 'No watermark'),
+      h('option', { value: 'on', selected: S.watermark === 'on' || undefined }, 'Own text on every page'),
     );
     const details = h('details', { class: 'pdf-settings', open: this.settingsOpen || undefined, on: { toggle: (e: Event) => { this.settingsOpen = (e.target as HTMLDetailsElement).open; } } },
       h('summary', null, 'Publication settings'),

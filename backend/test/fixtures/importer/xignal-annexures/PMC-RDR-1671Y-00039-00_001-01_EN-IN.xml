@@ -431,14 +431,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'A' - Operation Manual For Search Radar (ELM-2138M)</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00010" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>Operation Manual For Search Radar (ELM-2138M)</pmTitle>
           <shortPmTitle>Close - In Weapon System</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00010" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -460,14 +460,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'B' - Command and Control (C2) Console Manual</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00041" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>Command and Control (C2) Console Manual</pmTitle>
           <shortPmTitle>Close-In Weapon System</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00041" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -489,14 +489,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'C' - User Handbook for 30kVA DG Search Radar</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00043" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>30kVA Diesel Generator for Search Radar</pmTitle>
           <shortPmTitle>Close-In Weapon System</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00043" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -518,14 +518,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'D' - User Handbook for Deployment System Search Radar</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00028" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>User Handbook for Deployment System Search Radar</pmTitle>
           <shortPmTitle>Close In-Weapon System (CIWS)</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00028" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -547,14 +547,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'E'- User Handbook for Outrigger Assembly</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00018" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>User Handbook for Outrigger Assembly</pmTitle>
           <shortPmTitle>Search Radar and Fire Control Radar</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00018" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -576,14 +576,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'F' - Manual Winch Driven Telescopic Mast</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00025" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>Manual Winch Driven Telescopic Mast</pmTitle>
           <shortPmTitle>Search Radar and Fire Control Radar</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00025" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -605,14 +605,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'G' - Operation and Maintenance Manual for Search Radar Trailer</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00023" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>Operation and  Maintenance Manual for Search Radar Trailer</pmTitle>
           <shortPmTitle>Close In-Weapon System (CIWS)</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00023" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -634,14 +634,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'H' - User Hand book of MIL Grade 1.5 TR Vertical Slip-on Air Conditioner</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00014" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>User Hand book of MIL Grade 1.5 TR Vertical Slip-on Air Conditioner</pmTitle>
           <shortPmTitle>Search Radar and Fire Control Radar</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00014" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
     <pmEntry>
@@ -663,14 +663,14 @@
     <pmEntry>
       <pmEntryTitle>Annexure 'I'- 'O'-Level Maintenance Manual for Search Radar(ELM-2138M)</pmEntryTitle>
       <pmRef>
+        <pmRefIdent>
+          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00009" pmVolume="00"/>
+          <issueInfo issueNumber="000" inWork="01"/>
+        </pmRefIdent>
         <pmRefAddressItems>
           <pmTitle>O-Level Maintenance Manual for Search Radar (ELM-2138M)</pmTitle>
           <shortPmTitle>Close - In Weapon System</shortPmTitle>
         </pmRefAddressItems>
-        <pmRefIdent>
-          <issueInfo issueNumber="000" inWork="01"/>
-          <pmCode modelIdentCode="RDR" pmIssuer="1671Y" pmNumber="00009" pmVolume="00"/>
-        </pmRefIdent>
       </pmRef>
     </pmEntry>
   </content>

@@ -7,6 +7,7 @@ import { graphicsApi, type Graphic } from '../../api';
 import { Icon } from '../../components/Icon';
 import { GraphicsView } from '../../components/GraphicsView';
 import { IcnDialog } from '../../components/IcnDialog';
+import { NumberUploadDialog, ReservedIcns } from '../../components/IcnNumbering';
 import { PageHeader } from '../../components/PageHeader';
 import { Callout, ConfirmModal, Loading, Spinner, errText, useAsync } from '../../components/ui';
 import { canWrite, useProject } from '../../layouts/ProjectShell';
@@ -24,14 +25,18 @@ export function ProjectGraphicsPage() {
   const input = useRef<HTMLInputElement>(null);
   const writable = canWrite(can);
   const [icn, setIcn] = useState<{ file?: File } | null>(null);
+  const [numbering, setNumbering] = useState<File[] | null>(null);
+  const [tick, setTick] = useState(0);
 
   const s1000d = (summary.project.format ?? 's1000d') === 's1000d' && summary.project.type !== 'CIR';
 
-  const upload = async (files: FileList | File[] | null) => {
+  const upload = async (files: FileList | File[] | null, plain = false) => {
     const f = files ? [...files] : [];
     if (!f.length) return;
-    // one picture added as ICN artwork that has no ICN yet: give it one here instead of refusing the name
-    if (s1000d && kind === 'icn' && f.length === 1 && !/^ICN-/i.test(f[0].name)) { if (input.current) input.current.value = ''; setIcn({ file: f[0] }); return; }
+    // an S1000D project: pictures that carry no ICN get one (the author may keep the file names instead, for logos and the like)
+    if (s1000d && !plain && f.some((x) => !/^ICN-/i.test(x.name) && /\.(png|jpe?g|gif|svg|bmp|webp)$/i.test(x.name)) && f.every((x) => /\.(png|jpe?g|gif|svg|bmp|webp)$/i.test(x.name))) {
+      if (input.current) input.current.value = ''; setProblems([]); setNumbering(f); return;
+    }
     setBusy(true); setProblems([]);
     try {
       const r = await graphicsApi.upload(id, f, kind === 'auto' ? undefined : kind);
@@ -89,7 +94,14 @@ export function ProjectGraphicsPage() {
           {list.loading && !list.data ? <Loading /> : <GraphicsView projectId={id} graphics={all} onDelete={writable ? setDel : undefined} empty="This project has no graphics yet." />}
         </div>
       </section>
-      {icn ? <IcnDialog projectId={id} initialFile={icn.file} onClose={() => setIcn(null)} onCreated={() => list.reload()} /> : null}
+      {s1000d ? (
+        <section className="card pp-gap" aria-labelledby="gfx-res-h">
+          <div className="card-head"><h3 id="gfx-res-h"><Icon name="hash" />Reserved ICNs</h3></div>
+          <div className="card-body"><ReservedIcns projectId={id} can={writable} tick={tick} onChanged={() => list.reload()} /></div>
+        </section>
+      ) : null}
+      {icn ? <IcnDialog projectId={id} initialFile={icn.file} onClose={() => setIcn(null)} onCreated={() => { list.reload(); setTick((t) => t + 1); }} /> : null}
+      {numbering ? <NumberUploadDialog projectId={id} files={numbering} symbol={kind === 'symbol'} onClose={() => setNumbering(null)} onDone={() => { list.reload(); setTick((t) => t + 1); }} onPlain={() => { const f = numbering; setNumbering(null); void upload(f, true); }} /> : null}
       {del ? (
         <ConfirmModal title="Delete graphic?" danger icon="trash" confirmLabel={del.usedBy.length ? 'Delete anyway' : 'Delete'} onClose={() => setDel(null)}
           body={<><p><strong>{del.name}</strong> is removed from this project.</p>{del.usedBy.length ? <p className="v2-error">It is used by {del.usedBy.length} data module{del.usedBy.length === 1 ? '' : 's'} ({del.usedBy.slice(0, 3).join(', ')}{del.usedBy.length > 3 ? ', …' : ''}); those figures will be blank.</p> : null}</>}

@@ -17,6 +17,7 @@ import { allowsText } from '../core/ops';
 import { buildGrid, type Cell, type Grid } from '../core/table';
 import { lengthToPt, parseColWidth } from '../core/units';
 import { elementChildren, textOf } from '../core/xml';
+import { groupsOf, partValues } from '../core/ipdModel';
 import { dmRefLabel, find, formatDmc, readDmCode } from '../core/s1000d';
 import { buildLabels, type LabelIndex } from '../view/labels';
 import { applicIndex, dmApplicText } from './pdf-applic';
@@ -661,6 +662,41 @@ function renderFigure(el: Element, cx: Cx, st: St): PNode[] {
   return [{ stack: parts, unbreakable: false, margin: margin(st.cell ? 0 : 0, 0, 0, 0) }];
 }
 
+// ------------------------------------------------------------------ illustrated parts catalogue
+const PART_HEAD = ['Fig.', 'Item', 'Part number', 'CAGE', 'Nomenclature', 'Qty'];
+const PART_SHARE = [0.08, 0.07, 0.31, 0.1, 0.34, 0.1];
+
+/** A parts table under its figure. The figure's name and the column headings are its header, repeated on every page it runs onto. */
+function partsTable(rows: Element[], caption: string): PNode[] {
+  const widths = PART_SHARE.map((s) => Math.round(CONTENT_W * s * 100) / 100);
+  const head: PNode[][] = [
+    ...(caption ? [[{ text: withFallbackFonts([{ text: caption }]), bold: true, alignment: 'center', colSpan: PART_HEAD.length }, ...PART_HEAD.slice(1).map(() => ({ text: '' }))] as PNode[]] : []),
+    PART_HEAD.map((t) => ({ text: t, bold: true })),
+  ];
+  const body: PNode[][] = [];
+  for (const row of rows) {
+    for (const isn of elementChildren(row).filter((c) => c.nodeName === 'itemSeqNumber')) {
+      const v = partValues(isn);
+      body.push([row.getAttribute('figureNumber') ?? '', `${'.'.repeat(Math.max(0, (Number(v.indenture) || 1) - 1))}${v.item}`, v.partNumber, v.manufacturer, v.name, v.quantity].map((t) => ({ text: withFallbackFonts([{ text: t }]) })));
+    }
+  }
+  if (!body.length) body.push([{ text: 'No parts listed', colSpan: PART_HEAD.length }, ...PART_HEAD.slice(1).map(() => ({ text: '' }))] as PNode[]);
+  return [tableNode([...head, ...body], widths, head.length, 0, { frame: 'all', colsep: true, rowsep: true }), afterTable()];
+}
+
+function renderCatalog(el: Element, cx: Cx, st: St): PNode[] {
+  const g = groupsOf(el);
+  const out: PNode[] = [];
+  for (const c of elementChildren(el)) if (c.nodeName !== 'figure' && c.nodeName !== 'catalogSeqNumber') out.push(...renderElement(c, cx, st));
+  for (const f of g.figures) {
+    out.push(...renderElement(f.figure, cx, st));
+    const title = elementChildren(f.figure).find((c) => c.nodeName === 'title');
+    if (f.rows.length) out.push(...partsTable(f.rows, `Parts of Figure ${cx.labels.numbers.get(f.figure) ?? ''}${title ? ` - ${textOf(title)}` : ''}`));
+  }
+  if (g.others.length || !g.figures.length) out.push(heading('Illustrated Parts List', 'section', {}), ...partsTable(g.others, ''));
+  return out;
+}
+
 // ------------------------------------------------------------------ tables
 /**
  * `widths` are the columns' outer widths (padding and rules included); pdfmake's are content widths, with the padding
@@ -946,6 +982,8 @@ function renderElementBody(el: Element, cx: Cx, st: St): PNode[] {
       return renderLevelledPara(el, cx, st);
     case 'figure':
       return renderFigure(el, cx, st);
+    case 'illustratedPartsCatalog':
+      return renderCatalog(el, cx, st);
     case 'graphic': {
       const icn = el.getAttribute('infoEntityIdent') ?? '';
       return [{ ...imageNode(icn, el, cx, st), margin: margin(0, 0, 0, GAP.para), id: idOf(cx, el) }];

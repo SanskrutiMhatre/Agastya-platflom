@@ -21,6 +21,7 @@ import { listDms, type DmSummary } from './csdb';
 import { parsePmComplete } from './importer/pmComplete';
 import { RECONSTRUCTED_MARKER } from './importer/package';
 import { completePmStatus } from './pmHeader';
+import { assertNoCycle, referencedSources } from './pmNested';
 import { FileMemo } from './fileMemo';
 
 const pmc = vendor('engine/pmc');
@@ -180,6 +181,7 @@ export function writePm(projectId: string, model: { meta?: unknown; entries: PmE
   if (existing !== null) xml = carryReconstructedMarker(existing, xml);
   // WP-15 (PUB-015): the writer does not write the header's applicability and BREX reference (pm.xsd requires both): the saved file keeps the ones it had
   xml = completePmStatus(xml, existing, { enterpriseCode: (model.meta as { rpc?: { enterpriseCode?: string } } | undefined)?.rpc?.enterpriseCode });
+  assertNoCycle(projectId, xml, 'main');                      // a publication never contains itself through a reference
   if (fs.existsSync(abs)) fs.copyFileSync(abs, abs + '.bak');
   content.writeText(projectId, abs, xml);
   return { counts, backup: path.basename(abs) + '.bak', hash: sha(xml) };
@@ -258,6 +260,9 @@ function rawPmKeys(pmXml: string): { codes: string[]; files: string[] } {
 }
 const rawRefMemo = new FileMemo<{ codes: string[]; files: string[] }>(64);
 
+const refMemo = new FileMemo<boolean>(64);
+const refMemoOf = (abs: string): boolean => refMemo.get(abs, fs.statSync(abs), () => fs.readFileSync(abs, 'utf8').includes('<pmRef'));
+
 export function publicationSources(projectId: string, known?: DmSummary[]): string[] {
   const dir = projectDirFor(projectId);
   const pj = readProjectJson(projectId);
@@ -285,6 +290,8 @@ export function publicationSources(projectId: string, known?: DmSummary[]): stri
 
   // Front matter is part of the book, and it is the half a settings change rewrites.
   const fmDir = pj.pipeline === 's1000dtofo' ? 's1000d/frontmatter' : 'jss/frontmatter';
+  // publications of this project that the publication refers to, and their modules (other projects' are covered by their digest: pmNested.ts)
+  if (fs.existsSync(path.join(dir, pmName)) && refMemoOf(path.join(dir, pmName))) for (const rel of referencedSources(projectId).own) out.add(rel);
   const fmAbs = path.join(dir, fmDir);
   if (fs.existsSync(fmAbs)) for (const f of fs.readdirSync(fmAbs)) if (/\.xml$/i.test(f)) out.add(`${fmDir}/${f}`);
   return [...out].sort();

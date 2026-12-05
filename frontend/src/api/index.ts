@@ -2,6 +2,7 @@
 // JSS auth routes in backend/src/core/auth/routes.js.
 
 import { get, post, put, patch, del, request } from './client';
+import type { PdfMark, WatermarkSettings } from '../lib/watermark';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -74,7 +75,7 @@ export interface ReleaseOverview {
   pending: { id: string; scheduledAt: string; note: string | null; requestedAt: string; requestedBy: string | null } | null;
   sources: number; publicationRel: string;
   history: Array<{ id: string; releaseNumber: number | null; scheduledAt: string; status: string; note: string | null; requestedAt: string; requestedBy: string | null; decidedAt: string | null }>;
-  watermark: { enabled: boolean; text: string; style: string }; watermarkStyles: string[]; canSubmit: boolean; canApprove: boolean; approveBlocked?: string | null;
+  watermark: WatermarkSettings; watermarkStyles: string[]; canSubmit: boolean; canApprove: boolean; approveBlocked?: string | null;
   review: Review;
   /** Phase 3 (P3-4): the comments on the generated PDF (blockRelease = release waits for the open required ones) */
   pdfReview?: { open: number; openRequired: number; total: number; blockRelease: boolean };
@@ -214,9 +215,10 @@ export const contentApi = {
   downloadUrl: (id: string) => `${P(id)}/publish/download`,
   withdrawRelease: (id: string, relId: string) => del(`${P(id)}/release/${relId}`),
   decideRelease: (id: string, relId: string, approve: boolean) => post(`${P(id)}/release/${relId}/${approve ? 'approve' : 'reject'}`),
-  saveWatermark: (id: string, w: { enabled: boolean; text: string; style: string }) => put<{ watermark: typeof w }>(`${P(id)}/watermark`, w),
+  watermark: (id: string) => get<{ watermark: WatermarkSettings; styles: string[] }>(`${P(id)}/watermark`),
+  saveWatermark: (id: string, w: WatermarkSettings) => put<{ watermark: WatermarkSettings }>(`${P(id)}/watermark`, w),
 
-  build: (id: string, compression?: number, allowRuleBreaks = false) => post<{ totalMs?: number; releaseLabel: string; pdfUrl: string; ruleBreaks: string[] }>(`${P(id)}/publish`, { ...(compression === undefined ? {} : { compression }), ...(allowRuleBreaks ? { allowRuleBreaks: true } : {}) }),
+  build: (id: string, compression?: number, allowRuleBreaks = false, watermark?: PdfMark) => post<{ totalMs?: number; releaseLabel: string; pdfUrl: string; ruleBreaks: string[]; watermark?: string }>(`${P(id)}/publish`, { ...(compression === undefined ? {} : { compression }), ...(allowRuleBreaks ? { allowRuleBreaks: true } : {}), ...(watermark ? { watermark } : {}) }),
   /** `upToDate`: nothing changed since the server rendered this module's last preview, so that PDF is the answer (phase 7 build cache) */
   previewDmPdf: async (id: string, file: string): Promise<{ blob: Blob; upToDate: boolean }> => {
     const res = await request<Response>('POST', `${P(id)}/publish/preview/${encodeURIComponent(file)}`, {}, { raw: true });

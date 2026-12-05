@@ -156,58 +156,90 @@
   <!-- ==================================================================== -->
   <!--                    ILLUSTRATED PARTS CATALOG                          -->
   <!-- ==================================================================== -->
+  <!--
+    AGASTYA (approved vendor exception, 2026-12-04, owner's request): every figure is followed by ITS OWN parts table, instead of all
+    figures first and one table of everything on a page of its own. A row belongs to the figure its @figureNumber counts to (the first figure
+    is 1); a catalogue with one figure gives it every row. Rows that name no figure here are listed after the figures. The figure's title and the
+    column headings are the table's header, so they repeat on every continuation page.
+  -->
   <xsl:template match="illustratedPartsCatalog">
     <fo:block id="ipd-parts-list-{generate-id(ancestor-or-self::dmodule[1])}">
-      <!-- Process figures first -->
-      <xsl:apply-templates select="figure"/>
-      
-      <!-- Parts List Table -->
-      <fo:block break-before="page">
-        <fo:block xsl:use-attribute-sets="sidehead1" keep-with-next="always">
-          Illustrated Parts List
+      <xsl:variable name="figure.count" select="count(figure)"/>
+      <xsl:for-each select="figure">
+        <xsl:variable name="figure.position" select="position()"/>
+        <xsl:apply-templates select="."/>
+        <xsl:variable name="own.rows" select="../catalogSeqNumber[$figure.count = 1 or number(@figureNumber) = $figure.position]"/>
+        <xsl:if test="$own.rows">
+          <xsl:call-template name="ipd-parts-table">
+            <xsl:with-param name="rows" select="$own.rows"/>
+            <xsl:with-param name="caption">
+              <xsl:text>Parts of Figure </xsl:text>
+              <xsl:number count="figure" level="any" from="illustratedPartsCatalog"/>
+              <xsl:text> - </xsl:text>
+              <xsl:value-of select="title"/>
+            </xsl:with-param>
+          </xsl:call-template>
+        </xsl:if>
+      </xsl:for-each>
+      <xsl:variable name="other.rows" select="catalogSeqNumber[not($figure.count = 1) and not(number(@figureNumber) &gt;= 1 and number(@figureNumber) &lt;= $figure.count and floor(number(@figureNumber)) = number(@figureNumber))]"/>
+      <xsl:if test="$other.rows or $figure.count = 0">
+        <fo:block>
+          <xsl:if test="$figure.count &gt; 0">
+            <xsl:attribute name="break-before">page</xsl:attribute>
+          </xsl:if>
+          <fo:block xsl:use-attribute-sets="sidehead1" keep-with-next="always">
+            <xsl:text>Illustrated Parts List</xsl:text>
+          </fo:block>
+          <xsl:call-template name="ipd-parts-table">
+            <xsl:with-param name="rows" select="$other.rows"/>
+          </xsl:call-template>
         </fo:block>
-        
-        <fo:block space-before="10pt">
-          <fo:table xsl:use-attribute-sets="ipd-table">
-            <!-- Column definitions -->
-            <fo:table-column column-width="8%"/>   <!-- FIG -->
-            <fo:table-column column-width="7%"/>   <!-- ITEM -->
-            <fo:table-column column-width="35%"/>  <!-- PART NUMBER -->
-            <fo:table-column column-width="6%"/>   <!-- CAGE -->
-            <fo:table-column column-width="34%"/>  <!-- NOMENCLATURE -->
-            <fo:table-column column-width="10%"/> <!-- QTY -->
-            
-            <!-- Table header -->
-            <fo:table-header>
-              <fo:table-row keep-with-next="always">
-                <fo:table-cell xsl:use-attribute-sets="ipd-header-cell">
-                  <fo:block>FIG.</fo:block>
-                </fo:table-cell>
-                <fo:table-cell xsl:use-attribute-sets="ipd-header-cell">
-                  <fo:block>ITEM</fo:block>
-                </fo:table-cell>
-                <fo:table-cell xsl:use-attribute-sets="ipd-header-cell">
-                  <fo:block>PART NUMBER</fo:block>
-                </fo:table-cell>
-                <fo:table-cell xsl:use-attribute-sets="ipd-header-cell">
-                  <fo:block>CAGE</fo:block>
-                </fo:table-cell>
-                <fo:table-cell xsl:use-attribute-sets="ipd-header-cell">
-                  <fo:block>NOMENCLATURE</fo:block>
-                </fo:table-cell>
-                <fo:table-cell xsl:use-attribute-sets="ipd-header-cell">
-                  <fo:block>QTY</fo:block>
-                </fo:table-cell>
+      </xsl:if>
+    </fo:block>
+  </xsl:template>
+
+  <xsl:template name="ipd-parts-table">
+    <xsl:param name="rows"/>
+    <xsl:param name="caption"/>
+    <fo:block space-before="10pt">
+      <fo:table xsl:use-attribute-sets="ipd-table">
+        <!-- Column definitions -->
+        <fo:table-column column-width="8%"/>   <!-- FIG -->
+        <fo:table-column column-width="7%"/>   <!-- ITEM -->
+        <fo:table-column column-width="35%"/>  <!-- PART NUMBER -->
+        <fo:table-column column-width="6%"/>   <!-- CAGE -->
+        <fo:table-column column-width="34%"/>  <!-- NOMENCLATURE -->
+        <fo:table-column column-width="10%"/> <!-- QTY -->
+        <fo:table-header>
+          <xsl:if test="$caption != ''">
+            <fo:table-row keep-with-next="always">
+              <fo:table-cell xsl:use-attribute-sets="ipd-header-cell" number-columns-spanned="6">
+                <fo:block><xsl:value-of select="$caption"/></fo:block>
+              </fo:table-cell>
+            </fo:table-row>
+          </xsl:if>
+          <fo:table-row keep-with-next="always">
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>FIG.</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>ITEM</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>PART NUMBER</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>CAGE</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>NOMENCLATURE</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>QTY</fo:block></fo:table-cell>
+          </fo:table-row>
+        </fo:table-header>
+        <fo:table-body>
+          <xsl:choose>
+            <xsl:when test="$rows/itemSeqNumber">
+              <xsl:apply-templates select="$rows" mode="ipd-table"/>
+            </xsl:when>
+            <xsl:otherwise>
+              <fo:table-row>
+                <fo:table-cell xsl:use-attribute-sets="ipd-cell-center" number-columns-spanned="6"><fo:block>No parts listed.</fo:block></fo:table-cell>
               </fo:table-row>
-            </fo:table-header>
-            
-            <!-- Table body -->
-            <fo:table-body>
-              <xsl:apply-templates select="catalogSeqNumber" mode="ipd-table"/>
-            </fo:table-body>
-          </fo:table>
-        </fo:block>
-      </fo:block>
+            </xsl:otherwise>
+          </xsl:choose>
+        </fo:table-body>
+      </fo:table>
     </fo:block>
   </xsl:template>
 

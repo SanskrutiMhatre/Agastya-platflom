@@ -23,6 +23,7 @@ import { FileMemo } from './fileMemo';
 import { buildInfo } from './version';
 import { listItems } from './adminConfig';
 import { listWaivers } from './publishWaivers';
+import { referencedSources } from './pmNested';
 
 /** Top-level names of a project folder that a build writes itself (outputs, intermediates, reports, the configuration-specific PDFs and the
  *  HTML publication): never part of its input. */
@@ -100,6 +101,7 @@ export function buildInputs(projectId: string, kind: string, extra: Record<strin
   // the registry row without its times (opening a project touches them)
   part('project-row', safe(() => { const r = store.getProjectRow(projectId); return r ? [r.id, r.name, r.type, r.template, r.status] : null; }));
   part('waivers', safe(() => listWaivers(projectId, now).map((w) => [w.id, w.kind, w.subject, w.expiresAt, !!w.expired])));
+  part('referenced', safe(() => referencedSources(projectId).external));
   part('release', safe(() => {
     const pick = (r: Record<string, unknown> | null | undefined) => (r ? [r.id, r.release_number, r.content_hash, r.status, r.scheduled_at] : null);
     return [pick(store.currentRelease(projectId, now)), pick(store.scheduledRelease(projectId, now)), pick(store.pendingRelease(projectId))];

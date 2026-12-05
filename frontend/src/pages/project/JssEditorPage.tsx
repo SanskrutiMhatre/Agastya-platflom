@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { contentApi, graphicsApi } from '../../api';
 import { jssApi, type JssDocument } from '../../api/jss';
+import { markNote } from '../../lib/watermark';
 import { Icon } from '../../components/Icon';
 import { Alert, Spinner, errText } from '../../components/ui';
 import { canBuild, useProject } from '../../layouts/ProjectShell';
@@ -39,7 +40,7 @@ const ADAPTER: DocAdapter<JssDocument> = {
   build: (id) => contentApi.build(id),
   preview: (id, part) => jssApi.preview(id, part),
   pdfUrl: (id, download) => contentApi.pdfUrl(id, download),
-  builtNote: (out) => `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s${out.releaseLabel ? ` · ${out.releaseLabel}` : ' · stamped NOT RELEASED'}`,
+  builtNote: (out) => `Built in ${((out.totalMs ?? 0) / 1000).toFixed(1)} s${out.releaseLabel ? ` · ${out.releaseLabel}` : ''}${out.watermark === undefined ? '' : ` · ${markNote(out.watermark)}`}`,
   findingsWhere: 'listed below the page',
   parse: (xml) => { parseJss(xml); },
   normalize: (xml) => serializeJss(parseJss(xml)),

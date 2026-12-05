@@ -1,7 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
+const PARTS_FIXTURE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'dm21', '5-0', 'DMC-EXAMPLE-A-00-00-05-00A-941A-D_001-00_EN-US.XML');
+
 // The S1000D enhancements of 2026-12-03, through the screens: predefined language/country, the Data Module Manager with labels and SNS
-// structures, an ICN built from the hierarchy, publications, the procedural template, the information name, graphics deletion and scale.
+// structures, an ICN built from the hierarchy, publications, the procedure editor and the project's starting structure (kept from the editor
+// since 2026-12-04, no longer a Settings screen), the information name, graphics deletion and scale.
 test.describe.configure({ mode: 'serial' });
 
 const PW = 'Correct-Horse-9!';
@@ -91,7 +97,7 @@ test('SNS Management: labels, structures, the hierarchy and an ICN built from it
   await page.getByTestId('sns-import-check').click();
   await expect(page.getByTestId('sns-import-result')).toContainText('1 entries');
   await page.getByTestId('sns-import-go').click();
-  await expect(page.getByTestId('sns-structure')).toHaveCount(3);
+  await expect(page.getByTestId('sns-structure')).toHaveCount(2);          // the sample's own project SNS is empty, so it is not listed
 
   await page.goto(`/projects/${pid}/graphics`);
   await page.getByTestId('graphics-icn').click();
@@ -106,6 +112,96 @@ test('SNS Management: labels, structures, the hierarchy and an ICN built from it
   await page.getByTestId('icn-file').setInputFiles({ name: 'a.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>') });
   await page.getByTestId('icn-create').click();
   await expect(page.getByTestId('icn-dialog')).toHaveCount(0);
+});
+
+test('from an SNS entry: a new data module starts filled in, ICNs are reserved in quantity and take pictures, uploads are numbered', async () => {
+  await page.goto(`/projects/${pid}/sns`);
+  await page.getByTestId('sns-structure').filter({ hasText: 'Engine variant' }).click();
+  const tree = page.getByRole('region', { name: 'Hierarchy' });
+  const valve = tree.getByTestId('sns-entry').filter({ hasText: 'Valve cover' });
+  await valve.getByRole('button', { name: /Valve cover/ }).click();
+  await expect(page.getByTestId('sns-crumbs')).toContainText('Engine variant');
+  await expect(page.getByTestId('sns-crumbs')).toContainText('01 – Valve cover');
+  await valve.hover();
+  await valve.getByRole('button', { name: 'New data module at 72/20/01' }).click();
+  const d = page.locator('.modal').filter({ hasText: 'New data module' });
+  await expect(d.getByLabel('Assy', { exact: true })).toHaveValue('01');
+  await expect(d.getByLabel('Technical name')).toHaveValue('Valve cover');
+  await expect(d.locator('.dmc-preview')).toContainText('-A-72-20-01-');
+  await d.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.goto(`/projects/${pid}/sns`);
+  await page.getByTestId('sns-structure').filter({ hasText: 'Engine variant' }).click();
+  await valve.hover();
+  await valve.getByRole('button', { name: 'Create ICNs at 72/20/01' }).click();
+  await page.getByTestId('num-originator').fill('00001');
+  await page.getByTestId('reserve-quantity').fill('3');
+  await expect(page.getByTestId('reserve-next')).toHaveText(/^ICN-S1KSTUDIO-A-722001-A-00001-\d{5}-A-001-01$/);
+  await page.getByTestId('reserve-create').click();
+  await expect(page.getByTestId('reserve-icn')).toHaveCount(3);
+  await page.getByTestId('reserve-done').click();
+  await page.getByTestId('sns-tab-reserved').click();
+  await expect(page.getByTestId('reserved-row')).toHaveCount(3);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('reserved-attach').first().click();
+  await (await chooser).setFiles({ name: 'valve.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>') });
+  await expect(page.getByTestId('reserved-row')).toHaveCount(2);
+
+  await page.goto(`/projects/${pid}/graphics`);
+  await page.getByTestId('graphics-file').setInputFiles(['one', 'two'].map((n, i) => ({ name: `${n}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${i + 3}" height="3"/>`) })));
+  await page.getByTestId('num-originator').fill('00001');
+  await page.getByTestId('num-symbol').check();
+  await page.getByTestId('num-add').click();
+  await expect(page.getByTestId('num-result').locator('li')).toHaveCount(2);
+  await page.getByTestId('num-done').click();
+  await expect(page.locator('[data-testid="graphic"][data-kind="symbol"][data-name^="ICN-"]')).toHaveCount(2);
+});
+
+test('a new S1000D project starts with no SNS and can take the S1000D default', async () => {
+  const empty = (await api<{ project: { id: string } }>(page, 'POST', '/api/projects', { name: `Empty ${Date.now() % 100000}`, format: 's1000d', s1000d: { mic: 'DEMOEMPTY', issue: '4-2', responsiblePartner: { code: 'F6117', name: 'Demo' }, originator: { code: 'F6117', name: 'Demo' } } })).project.id;
+  await page.goto(`/projects/${empty}/sns`);
+  await expect(page.getByTestId('sns-root')).toBeVisible();
+  await expect(page.getByTestId('sns-empty')).toBeVisible();
+  await expect(page.getByTestId('sns-structure')).toHaveCount(0);
+  await page.getByTestId('sns-empty-default').click();
+  await expect(page.getByTestId('sns-set-from')).toHaveValue(/^preset:/);
+  await page.getByTestId('sns-set-create').click();
+  await expect(page.getByTestId('sns-structure')).toHaveCount(1);
+  expect(await page.getByTestId('sns-entry').count()).toBeGreaterThan(3);
+});
+
+test('an illustrated parts list is edited as illustrations with their tables, and previewed', async () => {
+  const made = await api<{ project: { id: string } }>(page, 'POST', '/api/projects', { name: `Parts ${Date.now() % 100000}`, pipeline: 's1000dtofo', s1000d: { mic: 'EXAMPLE', issue: '5.0', responsiblePartner: { code: '00000', name: 'Example Company' } } });
+  const id = made.project.id; const file = path.basename(PARTS_FIXTURE);
+  await api(page, 'POST', `/api/projects/${id}/dms`, { file, xml: fs.readFileSync(PARTS_FIXTURE, 'utf8') });
+  await page.goto(`/projects/${id}/editor?file=${encodeURIComponent(file)}`);
+  const host = page.getByTestId('studio-host');
+  const block = host.locator('.x-ipd-figure').first();
+  await expect(block.locator('.x-ipd-caption')).toHaveText('Parts of Figure 1');
+  await expect(block.locator('.x-ipd-row')).toHaveCount(3);
+  // a new part: its dialog refuses what the schema would, then writes it into this figure's table
+  await block.locator('[data-op="ipd-add"]').click();
+  const part = page.locator('.modal').filter({ hasText: 'Item sequence number' });
+  await part.getByTestId('part-manufacturer').fill('X');
+  await part.getByRole('button', { name: 'Apply' }).click();
+  await expect(part.getByRole('alert')).toContainText('CAGE');
+  await part.getByTestId('part-manufacturer').fill('F6117');
+  await part.getByTestId('part-partNumber').fill('SEAL-9');
+  await part.getByTestId('part-name').fill('Seal ring');
+  await part.getByRole('button', { name: 'Apply' }).click();
+  const row = block.locator('.x-ipd-row').filter({ hasText: 'SEAL-9' });
+  await expect(row).toContainText('Seal ring');
+  // the nomenclature cell is typed into directly
+  await row.getByText('Seal ring').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' kit');
+  await expect(row).toContainText('Seal ring kit');
+  await page.keyboard.press('Control+s');
+  const read = async () => (await api<{ xml: string }>(page, 'GET', `/api/projects/${id}/dms/${encodeURIComponent(file)}`)).xml;
+  await expect.poll(read).toContain('Seal ring kit');
+  expect(await read()).toMatch(/<catalogSeqNumber figureNumber="01" item="003"/);
+  await page.getByTestId('quick-preview-btn').click();
+  await expect(page.getByTestId('pdf-pane').locator('canvas').first()).toBeVisible({ timeout: 90_000 });
 });
 
 test('a second publication is created from a label, arranged and built', async () => {
@@ -127,15 +223,46 @@ test('a second publication is created from a label, arranged and built', async (
   await expect(page.getByTestId('pub-pdf')).toBeVisible({ timeout: 90_000 });
 });
 
-test('the procedural template is saved and a new module starts with it, its information name following the code', async () => {
+test('the procedure editor edits the preliminary requirements; its structure starts a new module, whose information name follows the code', async () => {
+  const proced = files.find((f) => f.code.infoCode === '520')!;
+  await page.goto(`/projects/${pid}/editor?file=${encodeURIComponent(proced.file)}`);
+  const host = page.getByTestId('studio-host');
+  const prelim = host.locator('.x-preliminaryRqmts');
+  await expect(prelim.locator('.x-proc-table').first()).toBeVisible();
+  // a condition, chosen from the Add menu and typed in its cell
+  await prelim.locator('.x-reqCondGroup [data-op="add"]').click();
+  await page.getByRole('menuitem', { name: /Condition without a reference/ }).click();
+  await page.keyboard.type('Main power isolated');
+  await expect(prelim.locator('.x-reqCondGroup .x-proc-row').last()).toContainText('Main power isolated');
+  // support equipment: name typed, a remark added to it
+  await prelim.locator('.x-reqSupportEquips [data-op="add"]').click();
+  await page.keyboard.type('Torque wrench');
+  const equip = prelim.locator('.x-reqSupportEquips .x-proc-row').last();
+  await equip.getByRole('button', { name: '+ Remark' }).click();
+  await page.keyboard.type('Calibrated');
+  await expect(equip).toContainText('Calibrated');
+  // a spare added and removed again leaves the section saying there are none
+  const spares = prelim.locator('.x-reqSpares');
+  const had = await spares.locator('.x-proc-row').count();
+  await spares.locator('[data-op="add"]').click();
+  await expect(spares.locator('.x-proc-row')).toHaveCount(had + 1);
+  await spares.locator('.x-proc-row').last().hover();
+  await spares.locator('.x-proc-row').last().getByRole('button', { name: 'Remove' }).click();
+  await expect(spares.locator('.x-proc-row')).toHaveCount(had);
+  // a step at the end
+  await host.locator('.x-mainProcedure [data-op="step-end"]').click();
+  await page.keyboard.type('Open the access panel.');
+  await expect(host.locator('.x-mainProcedure')).toContainText('Open the access panel.');
+  await expect(host.locator('.x-proc-end-bar')).toContainText('End of data module');
+  await host.getByRole('button', { name: 'Use this structure for new procedures' }).click();
+  await expect(page.getByText(/New procedural data modules now start with this structure/).first()).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => (await api<{ xml: string }>(page, 'GET', `/api/projects/${pid}/dms/${encodeURIComponent(proced.file)}`)).xml).toContain('Calibrated');
+  const saved = (await api<{ xml: string }>(page, 'GET', `/api/projects/${pid}/dms/${encodeURIComponent(proced.file)}`)).xml;
+  expect(saved).toContain('Main power isolated');
   await page.goto(`/projects/${pid}/settings/s1000d`);
-  await page.getByTestId('s1000d-tab-procedure').click();
-  await page.getByTestId('pt-add-requiredConditions').click();
-  await page.getByTestId('pt-requiredConditions-0').fill('Main power isolated');
-  await page.getByTestId('pt-add-step').click();
-  await page.getByTestId('pt-step-0').fill('Open the access panel.');
-  await page.getByTestId('pt-save').click();
-  await expect(page.getByTestId('pt-save')).toHaveText('Saved');
+  await expect(page.getByTestId('s1000d-config')).toBeVisible();
+  await expect(page.getByTestId('s1000d-tab-procedure')).toHaveCount(0);
 
   await page.goto(`/projects/${pid}/editor?create=1`);
   const d = page.locator('.modal').filter({ hasText: 'New data module' });

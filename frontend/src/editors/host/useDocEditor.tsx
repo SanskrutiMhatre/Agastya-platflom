@@ -55,7 +55,7 @@ export interface DocAdapter<L extends DocLoaded> {
   preview?(id: string, part?: PreviewPart): Promise<Blob>;
   pdfUrl(id: string, download?: boolean): string;
   /** the note under the PDF after a build */
-  builtNote(out: { totalMs?: number; releaseLabel?: string | null }): string;
+  builtNote(out: { totalMs?: number; releaseLabel?: string | null; watermark?: string }): string;
   /** where the findings of a refused build are shown ("below the page", "in the outline") */
   findingsWhere: string;
   /** reading the text with the editor's own model: throws on a document the editor cannot open */

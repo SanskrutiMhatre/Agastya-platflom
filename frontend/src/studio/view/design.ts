@@ -9,6 +9,10 @@ import { ATOMIC, ATOMIC_BLOCK } from '../core/display';
 import { nodeIndex } from '../core/xml';
 import { buildGrid } from '../core/table';
 import { Renderer } from './render';
+import { requirementSectionOf } from './procedure';
+import { catalogOf } from './ipd';
+import { runIpdAction } from '../ui/ipdActions';
+import { runProcedureAction } from '../ui/procedureActions';
 import { internalRefLabel } from './labels';
 import type { DocumentEditor } from '../ui/editor';
 
@@ -66,6 +70,8 @@ export class DesignView {
       showTags: this.showTags,
       images: this.host.app.images.resolver,
       identCollapsed: this.identCollapsed,
+      procControls: true,
+      procedureTemplate: this.host.app.host?.procedureTemplate?.() ?? null,
     });
     const t0 = performance.now();
     this.page.replaceChildren(this.renderer.renderDocument());
@@ -114,6 +120,9 @@ export class DesignView {
       }
       const tbl = closestXml(n, 'table') ?? closestXml(n, 'tgroup');
       if (tbl) n = tbl;
+      // a requirements table is drawn as one: a change in an entry redraws its section
+      const section = this.showTags ? null : requirementSectionOf(n) ?? catalogOf(n);
+      if (section) n = section;
       // attribute changes on an element inside the identification header affect its summary line
       let cur: Node | null = n;
       while (cur && !(r.domOf.get(cur) && r.domOf.get(cur)!.isConnected)) cur = cur.parentNode;
@@ -523,7 +532,7 @@ export class DesignView {
       this.startImageResize(e, t as HTMLElement);
       return;
     }
-    if (t.closest?.('[data-action="toggle-ident"]')) {
+    if (t.closest?.('[data-action="toggle-ident"], [data-action="proc"]')) {
       e.preventDefault();
       return;
     }
@@ -676,6 +685,15 @@ export class DesignView {
 
   private onClick(e: MouseEvent) {
     const t = e.target as Element;
+    const button = t.closest?.<HTMLElement>('[data-action="proc"]');
+    if (button) {
+      e.preventDefault();
+      let at: Element | null = button.parentElement;
+      while (at && !this.renderer.xmlOf.get(at)) at = at.parentElement;
+      const target = at ? (this.renderer.xmlOf.get(at) as Element) : null;
+      if (target) (button.dataset.op?.startsWith('ipd-') ? runIpdAction : runProcedureAction)(this.host, button, target);
+      return;
+    }
     if (t.closest?.('[data-action="toggle-ident"]')) {
       this.identCollapsed = !this.identCollapsed;
       const ident = this.doc.root ? Array.from(this.doc.root.children).find((c) => c.nodeName === 'identAndStatusSection') : null;

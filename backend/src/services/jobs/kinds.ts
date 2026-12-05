@@ -17,6 +17,7 @@ import { buildJsgPdf } from '../jsg/engine';
 import { validationFingerprint } from './fingerprint';
 import type { JobKind } from './protocol';
 import { readPreviewPart } from '../previewPart';
+import { readMark } from '../watermarkMark';
 
 export interface KindOutcome { result: unknown; inputHash?: string | null }
 
@@ -49,17 +50,17 @@ export async function runKind(kind: JobKind, projectId: string | null, p: Record
       return { result: { validatedAt: g.validatedAt, files: g.files, warnings: g.warnings, ruleBreaks: g.ruleBreaks } };
     }
     case 'publish': {
-      const out = await publisher.buildPublication(pid(), { compression: p.compression === undefined ? undefined : Number(p.compression), allowRuleBreaks: p.allowRuleBreaks === true, force: p.force === true });
+      const out = await publisher.buildPublication(pid(), { compression: p.compression === undefined ? undefined : Number(p.compression), allowRuleBreaks: p.allowRuleBreaks === true, force: p.force === true, watermark: readMark(p.watermark), actorId: str(p.actorId) });
       return { result: { ...out, bytes: fs.statSync(out.pdf).size } };
     }
-    case 'preview': return { result: await publisher.buildPreview(pid(), String(p.file)) };
+    case 'preview': return { result: await publisher.buildPreview(pid(), String(p.file), readMark(p.watermark)) };
     // the JSS and JSG editors' Quick preview: the whole document as a draft beside its PDF (no release, no build state)
-    case 'doc-preview': return { result: await publisher.buildDocumentPreview(pid(), readPreviewPart(p.part)) };
-    case 'jsg-preview': return { result: await buildJsgPdf(pid(), { preview: true, part: readPreviewPart(p.part) }) };
+    case 'doc-preview': return { result: await publisher.buildDocumentPreview(pid(), readPreviewPart(p.part), readMark(p.watermark)) };
+    case 'jsg-preview': return { result: await buildJsgPdf(pid(), { preview: true, part: readPreviewPart(p.part), watermark: readMark(p.watermark) }) };
     case 'configured': return { result: await publisher.buildConfiguredPublication(pid(), { productId: str(p.productId), values: Array.isArray(p.values) ? p.values : undefined }) };
-    case 'publication-set': return { result: await publisher.buildOtherPublication(pid(), String(p.publication ?? '')) };
-    case 'html': return { result: await buildHtmlPublication(pid(), (p.input ?? undefined) as Parameters<typeof buildHtmlPublication>[1], { allowRuleBreaks: p.allowRuleBreaks === true }) };
-    case 'jsg': return { result: await buildJsgPdf(pid()) };
+    case 'publication-set': return { result: await publisher.buildOtherPublication(pid(), String(p.publication ?? ''), readMark(p.watermark), str(p.actorId)) };
+    case 'html': return { result: await buildHtmlPublication(pid(), (p.input ?? undefined) as Parameters<typeof buildHtmlPublication>[1], { allowRuleBreaks: p.allowRuleBreaks === true, actorId: str(p.actorId) }) };
+    case 'jsg': return { result: await buildJsgPdf(pid(), { watermark: readMark(p.watermark) }) };
     default: break;
   }
   if (!testKindsEnabled()) throw new HttpError(400, `Unknown job kind ${kind}.`, 'BAD_JOB_KIND');

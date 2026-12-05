@@ -31,6 +31,7 @@ import { importDocx } from '../services/jsg/docx';
 import { importIsplDocx } from '../services/jsg/docx-ispl';
 import { diskUpload, discard, tooLarge } from '../services/uploads';
 import { readPreviewPart } from '../services/previewPart';
+import { markFor, readMark } from '../services/watermarkMark';
 
 export function registerJsgRoutes(app: Express): void {
   app.get('/api/jsg/types', requireAuth(), wrap((_req, res) => {
@@ -73,12 +74,13 @@ export function registerJsgRoutes(app: Express): void {
   app.post(`${base}/build`, requireProject('reviewer', { from: 'param', cap: 'publish.build' }), wrap(async (req, res) => {
     needJsg(req);
     // WP-14: the JSG build is a job in a worker process, like every other build (the same runner for all three formats, PUB-027)
-    const s = jobs.submit({ kind: 'jsg', projectId: req.project.id, params: {}, actor: actorOf(req) });
+    const watermark = readMark(req.body?.watermark);
+    const s = jobs.submit({ kind: 'jsg', projectId: req.project.id, params: { watermark }, actor: actorOf(req) });
     const out = await s.done as JsgBuild;
-    log(req, 'jsg.built', { ms: out.totalMs, released: out.released });
+    log(req, 'jsg.built', { ms: out.totalMs, released: out.released, mark: out.mark, watermark: out.watermark });
     // WP-15 (PUB-011): the answer says what the PDF claims (released or NOT RELEASED) and carries the build report, as the S1000D / JSS build does
     res.set('X-Job-Id', s.id).json({
-      ok: true, totalMs: out.totalMs, bytes: fs.statSync(out.pdf).size, warnings: out.warnings, releaseLabel: out.releaseLabel, released: out.released, warmFop: out.warmFop,
+      ok: true, totalMs: out.totalMs, bytes: fs.statSync(out.pdf).size, warnings: out.warnings, releaseLabel: out.releaseLabel, released: out.released, warmFop: out.warmFop, mark: out.mark, watermark: out.watermark,
       pdfUrl: `/api/projects/${req.project.id}/jsg/pdf`, jobId: s.id, report: jobs.buildReport(req.project.id, s.id),
     });
   }));
@@ -88,7 +90,8 @@ export function registerJsgRoutes(app: Express): void {
   app.post(`${base}/preview`, requireProject('reviewer', { from: 'param', cap: 'publish.preview' }), wrap(async (req, res) => {
     needJsg(req);
     const part = readPreviewPart(req.body?.part);          // one module, the one the author is in; none: the whole document
-    const out = await jobs.run<JsgBuild & { jobId?: string }>({ kind: 'jsg-preview', projectId: req.project.id, params: part ? { part } : {}, actor: actorOf(req) });
+    const watermark = readMark(req.body?.watermark);
+    const out = await jobs.run<JsgBuild & { jobId?: string }>({ kind: 'jsg-preview', projectId: req.project.id, params: { watermark, ...(part ? { part } : {}) }, actor: actorOf(req) });
     res.set('X-Build-Ms', String(out.totalMs ?? '')).set('X-Job-Id', String(out.jobId ?? ''));
     res.type('application/pdf').sendFile(out.pdf);
   }));
@@ -115,11 +118,12 @@ export function registerJsgRoutes(app: Express): void {
     needJsg(req);
     const abs = path.join(projectDirFor(req.project.id), PDF_NAME);
     const st = releaseStateOf(req.project.id); const built = lastJsgBuildState(req.project.id);
-    if (!fs.existsSync(abs) || !built || built.fingerprint !== st.fingerprint || built.released !== st.released) {
-      await jobs.run<JsgBuild>({ kind: 'jsg', projectId: req.project.id, params: {}, actor: actorOf(req) });
+    const mark = markFor(readProjectJson(req.project.id), readMark(req.query.watermark));
+    if (!fs.existsSync(abs) || !built || built.fingerprint !== st.fingerprint || built.released !== st.released || (built.mark ?? 'auto') !== mark) {
+      await jobs.run<JsgBuild>({ kind: 'jsg', projectId: req.project.id, params: { watermark: mark }, actor: actorOf(req) });
     }
     const name = `${(readProjectJson(req.project.id).name || req.project.id).replace(/[^\w.\- ]/g, '_')}${st.released ? '' : ' (NOT RELEASED)'}.pdf`;
-    log(req, 'jsg.downloaded', { released: st.released });
+    log(req, 'jsg.downloaded', { released: st.released, mark });
     res.set('X-Release-State', st.released ? 'released' : 'not-released');
     res.type('application/pdf').attachment(name).sendFile(abs);
   }));
