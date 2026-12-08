@@ -174,7 +174,7 @@ export function scanTests() {
 // against; src/lib/editorShortcuts.test.ts holds the JSS/JSG registry to the same scan, so a key added to or removed from a handler without
 // the registry fails there.
 export const KEY_HANDLER_FILES = [
-  'jss/editor.ts', 'jss/dom.ts', 'jsg/editor.ts', 'jsg/ispl-editor.ts', 'jsg/shared.ts', 'studio/ui/app.ts', 'pages/project/EditorPage.tsx',
+  'jss/editor.ts', 'jss/dom.ts', 'jsg/editor.ts', 'jsg/ispl-editor.ts', 'jsg/shared.ts', 'jsg/pictureTools.ts', 'studio/ui/app.ts', 'pages/project/EditorPage.tsx',
   // WP-21: the editor host (the keys the three editor pages share)
   'editors/host/useHostKeys.ts', 'editors/host/CommandPalette.tsx', 'editors/host/FindBar.tsx',
   // WP-22: the platform's quick switcher

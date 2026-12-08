@@ -105,4 +105,5 @@
 .pdfv .vbar .pg .of { white-space: nowrap; }
 .pdfv:not(.compact) .vbar .find .input { width: 160px; }
 /* the contents panel (the PDF bookmarks): a panel of the app in both themes */
+.pdfv-toc-rz:hover, .pdfv-toc-rz:focus-visible, .pdfv-toc-rz.drag { width: 3px; background: var(--accent); }
 .pdfv-toc { width: 230px; flex-shrink: 0; overflow: auto; background: var(--surface-panel); border-right: 1px solid var(--border-default); padding: var(--space-2) var(--space-1); font-size: var(--fs-xs); }

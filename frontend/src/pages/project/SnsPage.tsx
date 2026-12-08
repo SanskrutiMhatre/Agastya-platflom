@@ -16,7 +16,7 @@ import { Callout, ConfirmModal, EmptyState, Loading, errText, useAsync } from '.
 import { useProject } from '../../layouts/ProjectShell';
 import { may } from '../../lib/roles';
 import { useUi } from '../../store/ui';
-import { EditEntries, EntryDialog, ImportDialog, NewStructureDialog, exportStructure, type EntryTarget } from './sns/StructureDialogs';
+import { EditEntries, EntryDialog, DefaultSnsDialog, ImportDialog, exportStructure, type EntryTarget } from './sns/StructureDialogs';
 import '../../styles/pages/dm-manager.css';
 
 const MAIN = 'project';
@@ -28,7 +28,7 @@ const KIND = ['system', 'subsystem', 'assembly'];
 const LARGE = 200;
 
 type Scope = { kind: 'all' } | { kind: 'set' } | { kind: 'node'; path: string } | { kind: 'outside' };
-type Dialog = { what: 'labels' | 'import' | 'entries' | 'delete-set' } | { what: 'new'; preset?: boolean } | { what: 'entry'; target: EntryTarget } | { what: 'delete-entry'; node: SnsLite } | { what: 'details'; dmc: string } | { what: 'icn'; dm: ManagedDm } | { what: 'reserve'; setId: string; path: string };
+type Dialog = { what: 'labels' | 'import' | 'entries' | 'delete-set' } | { what: 'default' } | { what: 'entry'; target: EntryTarget } | { what: 'delete-entry'; node: SnsLite } | { what: 'details'; dmc: string } | { what: 'icn'; dm: ManagedDm } | { what: 'reserve'; setId: string; path: string };
 
 export function SnsPage() {
   const { id, can, summary } = useProject();
@@ -53,8 +53,9 @@ export function SnsPage() {
   const [busy, setBusy] = useState(false);
   const write = may(can, 'dm.write'); const manage = may(can, 'config.write'); const graphics = may(can, 'graphics.write');
   const o: Overview | null = data.data ?? null;
-  // the project SNS is shown once it has entries: a new project starts with no structure at all
-  const sets = useMemo(() => (o?.snsSets ?? []).filter((s) => s.id !== MAIN || s.nodes.length), [o]);
+  // a project has one SNS: its own (shown even while empty, so the first system can be added). Structures made before this rule stay as they are.
+  const sets = useMemo(() => o?.snsSets ?? [], [o]);
+  const noEntries = !sets.some((s) => s.nodes.length);
   const set: SnsSet | undefined = sets.find((s) => s.id === setId) ?? sets[0];
 
   const rows = useMemo(() => {
@@ -127,9 +128,9 @@ export function SnsPage() {
     : [summary.project.name, set?.name ?? '', ...(scope.kind === 'node' ? scope.path.split('/').map((_, i, all) => { const p = all.slice(0, i + 1).join('/'); const n = set?.nodes.find((x) => x.path === p); return `${n?.code ?? ''}${n?.title ? ` – ${n.title}` : ''}`; }) : [])];
 
   return (
-    <div className="v2-page pp" data-testid="dm-manager">
-      <PageHeader icon="tree" title="SNS Management" sub="The standard numbering system structures of this project, and the data modules numbered from them."
-        stats={[{ label: 'SNS structures', value: sets.length }, { label: 'Entries in the selected one', value: set?.nodes.length ?? 0 }, { label: 'Data modules', value: o.dms.length }, { label: 'Outside every structure', value: outside, tone: outside ? 'warn' : undefined }]}
+    <div className="v2-page pp dmm-wide" data-testid="dm-manager">
+      <PageHeader icon="tree" title="SNS Management" sub="The standard numbering system of this project, and the data modules numbered from it."
+        stats={[{ label: 'SNS entries', value: set?.nodes.length ?? 0 }, { label: 'Data modules', value: o.dms.length }, { label: 'Outside every structure', value: outside, tone: outside ? 'warn' : undefined }]}
         actions={<>
           <button type="button" className="btn" data-testid="dmm-labels" onClick={() => setDialog({ what: 'labels' })}><Icon name="flag" size={14} />Labels</button>
           {write ? <button type="button" className="btn" data-testid="dmm-new" onClick={() => nav(`/projects/${id}/editor?create=1${set && scope.kind === 'node' ? `&sns=${encodeURIComponent(set.id)}&path=${encodeURIComponent(scope.path)}` : ''}`)}><Icon name="plus" size={14} />New data module</button> : null}
@@ -150,7 +151,6 @@ export function SnsPage() {
           {side ? (
             <div className="card-body pp-form">
               <div className="row wrap dmm-toolbar" role="toolbar" aria-label="SNS structures">
-                {write ? <button type="button" className="btn sm primary" data-testid="dmm-sns" onClick={() => setDialog({ what: 'new' })}><Icon name="folderPlus" size={14} />Create SNS</button> : null}
                 {write ? <button type="button" className="btn sm" data-testid="sns-import" onClick={() => setDialog({ what: 'import' })}><Icon name="upload" size={14} />Import SNS</button> : null}
                 {set?.editable ? <button type="button" className="btn sm" data-testid="sns-set-edit" disabled={set.id === MAIN} title={set.id === MAIN ? 'The project SNS is edited entry by entry' : 'Rename, or edit all entries'} onClick={() => setDialog({ what: 'entries' })}><Icon name="edit" size={14} />Edit SNS</button> : null}
                 {set?.editable ? <button type="button" className="btn sm" data-testid="sns-set-delete" disabled={set.id === MAIN} title={set.id === MAIN ? 'The project SNS cannot be deleted' : 'Delete this structure'} onClick={() => setDialog({ what: 'delete-set' })}><Icon name="trash" size={14} />Delete SNS</button> : null}
@@ -165,12 +165,12 @@ export function SnsPage() {
                   </button>
                 </div>
                 {rootOpen ? <>
-                  {sets.length === 0 ? (
+                  {noEntries ? (
                     <div className="dmm-empty" data-testid="sns-empty">
-                      <p className="faint">This project has no SNS yet.</p>
+                      <p className="faint">This project has no SNS entries yet.</p>
                       {write ? <div className="row wrap">
-                        <button type="button" className="btn sm primary" data-testid="sns-empty-create" onClick={() => setDialog({ what: 'new' })}>Create SNS</button>
-                        <button type="button" className="btn sm" data-testid="sns-empty-default" onClick={() => setDialog({ what: 'new', preset: true })}>Create from S1000D default</button>
+                        <button type="button" className="btn sm primary" data-testid="sns-empty-create" onClick={() => { choose(MAIN); setDialog({ what: 'entry', target: { parent: '' } }); }}>Add a system</button>
+                        <button type="button" className="btn sm" data-testid="sns-empty-default" onClick={() => setDialog({ what: 'default' })}>Create from S1000D default</button>
                         <button type="button" className="btn sm" onClick={() => setDialog({ what: 'import' })}>Import SNS</button>
                       </div> : null}
                     </div>
@@ -255,7 +255,7 @@ export function SnsPage() {
         </section>
       </div>
       {dialog?.what === 'labels' ? <LabelsDialog projectId={id} labels={o.labels} can={write} onClose={close} onChanged={data.reload} /> : null}
-      {dialog?.what === 'new' ? <NewStructureDialog projectId={id} sets={sets} fromPreset={dialog.preset} onClose={close} onCreated={saved} /> : null}
+      {dialog?.what === 'default' ? <DefaultSnsDialog projectId={id} onClose={close} onDone={() => saved(MAIN)} /> : null}
       {dialog?.what === 'import' ? <ImportDialog projectId={id} sets={o.snsSets.filter((s) => s.editable)} selected={set?.id ?? ''} onClose={close} onDone={saved} /> : null}
       {dialog?.what === 'entries' && set ? <EditEntries projectId={id} set={set} onClose={close} onSaved={() => saved()} /> : null}
       {dialog?.what === 'entry' && set ? <EntryDialog projectId={id} set={set} target={dialog.target} onClose={close} onSaved={(path) => { close(); data.reload(); if (path) setScope({ kind: 'set' }); }} /> : null}

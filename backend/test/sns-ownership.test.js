@@ -74,10 +74,12 @@ test('a module numbered from a private structure shows its titles, read only; sh
 test('ICNs in quantity: reserved without a picture, never given twice, valid in both codings, given pictures later', async () => {
   for (const quantity of [0, 101, 1.5, 'many']) assert.equal((await anna.post(`${base()}/icn/reserve`, { parts: PARTS, quantity })).status, 400, `quantity ${quantity}`);
   assert.equal((await ben.post(`${base()}/icn/reserve`, { parts: PARTS, quantity: 1, setId: annaSet })).status, 400, 'not from a structure he cannot see');
-  const first = await anna.post(`${base()}/icn/reserve`, { parts: PARTS, quantity: 5, setId: annaSet, path: '29/10', note: 'pump views' });
+  const first = await anna.post(`${base()}/icn/reserve`, { parts: PARTS, quantity: 5, setId: annaSet, path: '29/10', note: 'pump views', titles: ['Pump front view', '', '  Pump side view  '] });
   assert.equal(first.status, 201, JSON.stringify(first.json));
   const icns = first.json.reserved.map((r) => r.icn);
   assert.equal(new Set(icns).size, 5);
+  // a title per number, in order: kept trimmed, absent where none was given
+  assert.deepEqual(first.json.reserved.map((r) => r.title), ['Pump front view', undefined, 'Pump side view', undefined, undefined]);
   const cage = await ben.post(`${base()}/icn/reserve`, { parts: { ...PARTS, method: 'cage' }, quantity: 100 });
   assert.equal(cage.status, 201);
   const all = [...icns, ...cage.json.reserved.map((r) => r.icn)];
@@ -97,6 +99,14 @@ test('ICNs in quantity: reserved without a picture, never given twice, valid in 
   assert.ok(!list.some((r) => r.icn === icns[0]));
   assert.equal(list.find((r) => r.icn === icns[1]).releasable, true);
   assert.equal(list.find((r) => r.byName === 'ben Person').releasable, false);
+  // a title can be added later by the one who reserved the number or the Project Manager, and taken away again
+  assert.equal((await ben.post(`${base()}/icn/title`, { icn: icns[1], title: 'Not mine' })).status, 403);
+  assert.equal((await anna.post(`${base()}/icn/title`, { icn: icns[1], title: '  Pump rear view  ' })).json.title, 'Pump rear view');
+  assert.equal((await paula.post(`${base()}/icn/title`, { icn: icns[1], title: 'Pump rear' })).json.title, 'Pump rear');
+  assert.equal((await anna.post(`${base()}/icn/title`, { icn: 'ICN-NO-SUCH', title: 'x' })).status, 404);
+  list = (await anna.get(`${base()}/icn/reserved`)).json.reserved;
+  assert.equal(list.find((r) => r.icn === icns[1]).title, 'Pump rear');
+  assert.equal((await anna.post(`${base()}/icn/title`, { icn: icns[1], title: '' })).json.title, '');
   // released by the one who reserved it, or the Project Manager
   assert.equal((await ben.post(`${base()}/icn/release`, { icns: [icns[1]] })).status, 403);
   assert.equal((await anna.post(`${base()}/icn/release`, { icns: [icns[1]] })).status, 200);
@@ -110,7 +120,7 @@ test('an upload numbers every picture; symbols stay symbols; one bad file and no
   const bad = await upload(anna, `${base()}/icn/batch`, PARTS, [['good.svg', svg(1)], ['ICN-WRONG.svg', svg(2)]]);
   assert.equal(bad.status, 400, JSON.stringify(bad.json)); assert.equal(bad.json.code, 'GRAPHICS_REFUSED');
   assert.equal(fs.readdirSync(path.join(h.ws, 'projects', pid, 'csdb')).length, before, 'nothing half added');
-  const out = await upload(anna, `${base()}/icn/batch`, { ...PARTS, symbol: 'true' }, [['warning.svg', svg(3)], ['lock.svg', svg(4)]]);
+  const out = await upload(anna, `${base()}/icn/batch`, { ...PARTS, symbol: 'true', titles: JSON.stringify(['Warning sign', '']) }, [['warning.svg', svg(3)], ['lock.svg', svg(4)]]);
   assert.equal(out.status, 201, JSON.stringify(out.json));
   const [a, b] = out.json.added;
   assert.notEqual(a.icn, b.icn);
@@ -119,6 +129,13 @@ test('an upload numbers every picture; symbols stay symbols; one bad file and no
   assert.ok(!reserved.includes(a.icn) && !reserved.includes(b.icn));
   const graphics = (await anna.get(`${base()}/graphics`)).json.graphics;
   assert.equal(graphics.find((g) => g.name === a.name).kind, 'symbol');
+  // the title typed with a picture is kept with it; a picture without one can be given one later, and it can be taken away
+  assert.equal(graphics.find((g) => g.name === a.name).title, 'Warning sign');
+  assert.equal(graphics.find((g) => g.name === b.name).title, undefined);
+  assert.equal((await anna.post(`${base()}/icn/title`, { icn: b.icn, title: 'Padlock' })).json.title, 'Padlock');
+  assert.equal((await anna.get(`${base()}/graphics`)).json.graphics.find((g) => g.name === b.name).title, 'Padlock');
+  assert.equal((await anna.post(`${base()}/icn/title`, { icn: b.icn, title: '' })).json.title, '');
+  assert.equal((await anna.get(`${base()}/graphics`)).json.graphics.find((g) => g.name === b.name).title, undefined);
   // the same file under the number it was given is refused: one number, one picture
   const again = await upload(anna, `${base()}/icn/batch`, PARTS, [[a.name, svg(5)]]);
   assert.equal(again.status, 400);

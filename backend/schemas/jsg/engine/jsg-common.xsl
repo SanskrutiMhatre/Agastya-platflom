@@ -229,6 +229,10 @@
     <fo:block text-align="justify" line-height="15.9pt"><xsl:apply-templates mode="inline"/></fo:block>
   </xsl:template>
   <xsl:template match="list" mode="list-part"><xsl:apply-templates select="." mode="body"/></xsl:template>
+  <!-- a notice of one step is the size of any other notice: the full text width, not set in with the step -->
+  <xsl:template match="note | warning | caution" mode="list-part">
+    <fo:block start-indent="0pt" end-indent="0pt"><xsl:apply-templates select="." mode="body"/></fo:block>
+  </xsl:template>
 
   <!-- ===== figures: the picture(s), then "Figure n: title" (the stencil's Caption: bold, centred, keep-with-next) ===== -->
   <xsl:template name="graphic">
@@ -286,6 +290,7 @@
 
   <xsl:template match="table" mode="body">
     <xsl:variable name="n"><xsl:number level="any" count="table[@title]"/></xsl:variable>
+    <xsl:if test="@id"><fo:block id="{@id}" keep-with-next.within-page="always"/></xsl:if>
     <xsl:if test="@title">
       <fo:block id="tabc-{$n}" font-weight="bold" text-align="center" space-before="6pt" space-after="6pt" keep-with-next.within-page="always">Table <xsl:value-of select="$n"/>: <xsl:value-of select="@title"/></fo:block>
     </xsl:if>

@@ -281,6 +281,7 @@ function stage2Params(eff) {
     add('systemimage.max.height', fmx.systemImageHeight);
 
     add('toc.section.depth', (L.toc || {}).sectionDepth);
+    add('divider.section.depth', (L.toc || {}).dividerDepth);
 
     /*
       Margin notes (Settings > Margin notes), S1000D engine only.

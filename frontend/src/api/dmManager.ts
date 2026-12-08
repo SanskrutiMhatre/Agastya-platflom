@@ -11,7 +11,7 @@ export interface SnsSet {
   ownerName: string; shared: boolean; mine: boolean; editable: boolean;
 }
 /** An ICN set aside for a picture still to come. */
-export interface ReservedIcn { icn: string; setId: string; path: string; note: string; byId: string; byName: string; at: string; releasable?: boolean }
+export interface ReservedIcn { icn: string; setId: string; path: string; note: string; title?: string; byId: string; byName: string; at: string; releasable?: boolean }
 export type LabelColor = 'accent' | 'info' | 'success' | 'warning' | 'danger';
 export interface Label { id: string; name: string; color: LabelColor; count: number }
 export interface ManagedDm {
@@ -41,10 +41,11 @@ export const dmManagerApi = {
   nextIcn: (id: string, p: IcnParts) => get<{ icn: string }>(`${P(id)}/icn/next?${new URLSearchParams(p as unknown as Record<string, string>)}`, { fresh: true }),
   checkIcn: (id: string, icn: string) => get<{ icn: string; problem: string | null; usedBy: string | null; reserved?: boolean }>(`${P(id)}/icn/check?icn=${encodeURIComponent(icn)}`, { fresh: true }),
   /** `p` as parts = the ICN is generated; as a string = the author's own ICN, which the server checks. A used ICN is refused. */
-  createIcn: (id: string, p: IcnParts | string, file: File, symbol = false) => { const f = new FormData(); for (const [k, v] of Object.entries(typeof p === 'string' ? { icn: p } : p)) f.append(k, v as string); if (symbol) f.append('symbol', 'true'); f.append('file', file); return post<{ icn: string; name: string }>(`${P(id)}/icn`, f); },
-  createIcnBatch: (id: string, p: IcnParts, files: File[], symbol: boolean) => { const f = new FormData(); for (const [k, v] of Object.entries(p)) f.append(k, v as string); if (symbol) f.append('symbol', 'true'); for (const file of files) f.append('files', file); return post<{ added: Array<{ file: string; icn: string; name: string }> }>(`${P(id)}/icn/batch`, f); },
+  createIcn: (id: string, p: IcnParts | string, file: File, symbol = false, title = '') => { const f = new FormData(); for (const [k, v] of Object.entries(typeof p === 'string' ? { icn: p } : p)) f.append(k, v as string); if (symbol) f.append('symbol', 'true'); if (title.trim()) f.append('title', title.trim()); f.append('file', file); return post<{ icn: string; name: string }>(`${P(id)}/icn`, f); },
+  createIcnBatch: (id: string, p: IcnParts, files: File[], symbol: boolean, titles: string[] = []) => { const f = new FormData(); for (const [k, v] of Object.entries(p)) f.append(k, v as string); if (symbol) f.append('symbol', 'true'); if (titles.some((t) => t.trim())) f.append('titles', JSON.stringify(files.map((_, i) => titles[i] ?? ''))); for (const file of files) f.append('files', file); return post<{ added: Array<{ file: string; icn: string; name: string }> }>(`${P(id)}/icn/batch`, f); },
   reservedIcns: (id: string) => get<{ reserved: ReservedIcn[] }>(`${P(id)}/icn/reserved`, { fresh: true }),
-  reserveIcns: (id: string, b: { parts: IcnParts; quantity: number; setId: string; path: string; note: string }) => post<{ reserved: ReservedIcn[] }>(`${P(id)}/icn/reserve`, b),
+  reserveIcns: (id: string, b: { parts: IcnParts; quantity: number; setId: string; path: string; note: string; /** one title per number, in order */ titles?: string[] }) => post<{ reserved: ReservedIcn[] }>(`${P(id)}/icn/reserve`, b),
+  titleIcn: (id: string, icn: string, title: string) => post<{ icn: string; title: string }>(`${P(id)}/icn/title`, { icn, title }),
   releaseIcns: (id: string, icns: string[]) => post<{ released: number }>(`${P(id)}/icn/release`, { icns }),
   procedTemplate: (id: string) => get<{ template: ProcTemplate | null }>(`${P(id)}/proced-template`, { fresh: true }),
   saveProcedTemplate: (id: string, template: ProcTemplate | null) => put<{ template: ProcTemplate | null }>(`${P(id)}/proced-template`, { template }),

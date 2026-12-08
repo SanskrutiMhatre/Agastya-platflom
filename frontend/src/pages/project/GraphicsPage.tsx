@@ -4,12 +4,13 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { graphicsApi, type Graphic } from '../../api';
+import { dmManagerApi } from '../../api/dmManager';
 import { Icon } from '../../components/Icon';
 import { GraphicsView } from '../../components/GraphicsView';
 import { IcnDialog } from '../../components/IcnDialog';
 import { NumberUploadDialog, ReservedIcns } from '../../components/IcnNumbering';
 import { PageHeader } from '../../components/PageHeader';
-import { Callout, ConfirmModal, Loading, Spinner, errText, useAsync } from '../../components/ui';
+import { Callout, ConfirmModal, Field, Loading, Modal, Spinner, errText, useAsync } from '../../components/ui';
 import { canWrite, useProject } from '../../layouts/ProjectShell';
 import { useUi } from '../../store/ui';
 
@@ -27,6 +28,7 @@ export function ProjectGraphicsPage() {
   const [icn, setIcn] = useState<{ file?: File } | null>(null);
   const [numbering, setNumbering] = useState<File[] | null>(null);
   const [tick, setTick] = useState(0);
+  const [titling, setTitling] = useState<{ g: Graphic; value: string } | null>(null);
 
   const s1000d = (summary.project.format ?? 's1000d') === 's1000d' && summary.project.type !== 'CIR';
 
@@ -52,6 +54,12 @@ export function ProjectGraphicsPage() {
   const remove = async (g: Graphic, force = false) => {
     try { await graphicsApi.remove(id, g.name, force); toast(`Deleted ${g.name}`, 'success'); setDel(null); list.reload(); }
     catch (e) { toast(errText(e), 'error'); setDel(null); }
+  };
+
+  const saveTitle = async () => {
+    if (!titling) return;
+    try { await dmManagerApi.titleIcn(id, titling.g.name, titling.value); toast(titling.value.trim() ? 'Title saved' : 'Title removed', 'success'); setTitling(null); list.reload(); }
+    catch (e) { toast(errText(e), 'error'); }
   };
 
   const all = list.data ?? [];
@@ -91,7 +99,7 @@ export function ProjectGraphicsPage() {
       <section className="card" aria-labelledby="gfx-lib-h">
         <div className="card-head"><h3 id="gfx-lib-h"><Icon name="library" />Library</h3><span className="faint">{all.length} graphic{all.length === 1 ? '' : 's'}</span></div>
         <div className="card-body">
-          {list.loading && !list.data ? <Loading /> : <GraphicsView projectId={id} graphics={all} onDelete={writable ? setDel : undefined} empty="This project has no graphics yet." />}
+          {list.loading && !list.data ? <Loading /> : <GraphicsView projectId={id} graphics={all} onDelete={writable ? setDel : undefined} onTitle={writable && s1000d ? (g) => setTitling({ g, value: g.title ?? '' }) : undefined} empty="This project has no graphics yet." />}
         </div>
       </section>
       {s1000d ? (
@@ -102,6 +110,14 @@ export function ProjectGraphicsPage() {
       ) : null}
       {icn ? <IcnDialog projectId={id} initialFile={icn.file} onClose={() => setIcn(null)} onCreated={() => { list.reload(); setTick((t) => t + 1); }} /> : null}
       {numbering ? <NumberUploadDialog projectId={id} files={numbering} symbol={kind === 'symbol'} onClose={() => setNumbering(null)} onDone={() => { list.reload(); setTick((t) => t + 1); }} onPlain={() => { const f = numbering; setNumbering(null); void upload(f, true); }} /> : null}
+      {titling ? (
+        <Modal title={`Title of ${titling.g.name}`} onClose={() => setTitling(null)} width={520} buttons={<>
+          <button type="button" className="btn" onClick={() => setTitling(null)}>Cancel</button>
+          <button type="button" className="btn primary" data-testid="graphic-title-save" onClick={() => void saveTitle()}>Save</button>
+        </>}>
+          <Field label="Title of this ICN" hint="What the picture shows. Leave it empty to take the title away."><input className="input" autoFocus data-testid="graphic-title-input" maxLength={120} value={titling.value} onChange={(e) => setTitling({ ...titling, value: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') void saveTitle(); }} /></Field>
+        </Modal>
+      ) : null}
       {del ? (
         <ConfirmModal title="Delete graphic?" danger icon="trash" confirmLabel={del.usedBy.length ? 'Delete anyway' : 'Delete'} onClose={() => setDel(null)}
           body={<><p><strong>{del.name}</strong> is removed from this project.</p>{del.usedBy.length ? <p className="v2-error">It is used by {del.usedBy.length} data module{del.usedBy.length === 1 ? '' : 's'} ({del.usedBy.slice(0, 3).join(', ')}{del.usedBy.length > 3 ? ', …' : ''}); those figures will be blank.</p> : null}</>}

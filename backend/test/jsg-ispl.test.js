@@ -93,6 +93,22 @@ test('save and the PDF: plates, views, pictures with labels, the 11- and 10-colu
   assert.equal(fs.existsSync(path.join(dir, '_jss-book.xml')), false); assert.equal(fs.existsSync(path.join(dir, 'jss-output.pdf')), false);
 });
 
+test('a parts table with columns the author chose: saved as written, printed in that order with their headings and values', async () => {
+  const doc = (await w.get(`/api/projects/${id}/jsg`)).json;
+  const cols = '<column key="item"/><column key="extra1" title="Weight (kg)"/><column key="designation" title="Name of part"/><column key="qty"/>';
+  const xml = doc.xml.replace(/(<plate [^>]*ref="I-A\/1"[^>]*>)/, `$1${cols}`).replace('designation="BUCKLE MALE"', 'designation="BUCKLE MALE" extra1="0.45" format="extra1:bold"');
+  const saved = await w.put(`/api/projects/${id}/jsg`, { xml, baseHash: doc.hash });
+  assert.equal(saved.status, 200); assert.equal(saved.json.report.errors, 0, JSON.stringify(saved.json.report.findings));
+  const kept = (await w.get(`/api/projects/${id}/jsg`)).json.xml;
+  for (const s of ['<column key="extra1" title="Weight (kg)"/>', 'extra1="0.45"']) assert.ok(kept.includes(s), `the saved document lacks ${s}`);
+  const b = await w.post(`/api/projects/${id}/jsg/build`); assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 600));
+  const fo = fs.readFileSync(path.join(dir, 'jsg-output.fo'), 'utf8');
+  const order = ['Weight (kg)', 'Name of part', '0.45', 'BUCKLE MALE'].map((s) => fo.indexOf(`>${s}<`));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[2] > order[1] && order[3] > order[2], `headings then values, in the chosen order: ${order}`);
+  assert.ok(!fo.includes('>14/5340-72-058-3836<'), 'a column taken out is not printed');
+  assert.ok(fo.includes('proportional-column-width(1200)'), 'an added column has its own width');
+});
+
 test('a viewer can open an ISPL but can neither save nor build it; a stranger does not even learn the project exists', async () => {
   const admin = new h.Client('admin2'); await admin.post('/api/auth/login', { username: 'admin', password: PW });
   const m = await admin.post('/api/team/users', { username: 'ivan', fullName: 'Ivan', role: 'author' });

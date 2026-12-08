@@ -18,8 +18,8 @@ export type Inline =
   | { t: 'xref'; to: string; children: Inline[] };
 
 export interface Para { k: 'para'; indent: number; align?: Align; inline: Inline[] }
-/** What a list item or a table cell holds: a run of text, a paragraph, or a nested list. */
-export type Part = { k: 'text'; inline: Inline[] } | Para | List | { k: 'graphic'; graphic: Graphic };
+/** What a list item or a table cell holds: a run of text, a paragraph, or a nested list; a list item may also hold a notice, a cell a picture. */
+export type Part = { k: 'text'; inline: Inline[] } | Para | List | Notice | { k: 'graphic'; graphic: Graphic };
 export interface ListItem { parts: Part[] }
 export interface List { k: 'list'; type: ListType; indent: number; items: ListItem[] }
 export interface Cell { colspan?: number; rowspan?: number; align?: Align; bold?: boolean; parts: Part[] }
@@ -49,8 +49,8 @@ export const META_FIELDS: Array<{ key: string; label: string; hint?: string }> =
   { key: 'equipmentLife', label: 'Equipment life', hint: 'Printed at the foot of the cover' },
   { key: 'qtyUnit', label: 'Quantity unit', hint: 'ISPL only: "for 100m" gives the column "No. Off (for 100m)"' },
   { key: 'classification', label: 'Classification', hint: 'RESTRICTED: printed in the running head and foot of every page' },
-  { key: 'emblem', label: 'Emblem picture', hint: 'a file of this project, e.g. Media/emblem.png' },
-  { key: 'logo', label: 'Supplier logo', hint: 'a file of this project, e.g. Media/logo.png' },
+  { key: 'emblem', label: 'Emblem picture', hint: 'Empty: the national emblem' },
+  { key: 'logo', label: 'Supplier logo', hint: 'Empty: the stencil’s supplier logo' },
 ];
 
 export interface Front {
@@ -80,16 +80,36 @@ export interface Front {
 }
 
 /** One line of an ISPL parts table. */
-export interface PartRow { item: string; plateRef: string; provide: string; nsn: string; designation: string; qty: string; qtySet: string; drg: string; firmPart: string; price: string; remark: string }
+export interface PartRow { item: string; plateRef: string; provide: string; nsn: string; designation: string; qty: string; qtySet: string; drg: string; firmPart: string; price: string; remark: string; /** the columns an author added to a plate's parts table */ extra1?: string; extra2?: string; extra3?: string; extra4?: string; extra5?: string; extra6?: string; /** how single cells print, e.g. "designation:bold,center;qty:italic"; absent = the stencil's */ format?: string }
+export type PartKey = Exclude<keyof PartRow, 'format'>;
+/** The words ("bold", "italic", "underline", "left", "center", "right") set on one cell of a parts line. */
+export const partWords = (row: PartRow, key: PartKey): string[] => (row.format ?? '').split(';').find((e) => e.startsWith(`${key}:`))?.slice(key.length + 1).split(',').filter(Boolean) ?? [];
+export function setPartWords(row: PartRow, key: PartKey, words: string[]): void {
+  const rest = (row.format ?? '').split(';').filter((e) => e && !e.startsWith(`${key}:`));
+  const all = [...rest, ...(words.length ? [`${key}:${words.join(',')}`] : [])];
+  if (all.length) row.format = all.join(';'); else delete row.format;
+}
 export interface PlateView { caption: string; graphics: Graphic[]; parts: PartRow[]; /** the lines printed under the parts table ("Note: ...") */ notes: Inline[][] }
-export interface Plate { id?: string; ref: string; title: string; caption: string; divider: boolean; setColumn: boolean; views: PlateView[] }
+/** One column of a plate's parts table; no title = the stencil's heading. */
+export interface PlateColumn { key: PartKey; title?: string }
+export interface Plate { id?: string; ref: string; title: string; caption: string; divider: boolean; setColumn: boolean; /** absent = the stencil's columns */ columns?: PlateColumn[]; views: PlateView[] }
+export const EXTRA_KEYS: PartKey[] = ['extra1', 'extra2', 'extra3', 'extra4', 'extra5', 'extra6'];
 
-export const PART_COLUMNS: Array<{ key: keyof PartRow; label: string; set?: boolean; width: number; align?: 'left' | 'right' | 'center' }> = [
+export const PART_COLUMNS: Array<{ key: PartKey; label: string; set?: boolean; width: number; align?: 'left' | 'right' | 'center' }> = [
   { key: 'item', label: 'Item No.', width: 54 }, { key: 'plateRef', label: 'Plate Ref. No.', width: 84 }, { key: 'provide', label: "'P'", width: 44 },
   { key: 'nsn', label: 'NSN', width: 150 }, { key: 'designation', label: 'Designation', width: 220, align: 'left' },
   { key: 'qty', label: 'No. Off', width: 70 }, { key: 'qtySet', label: 'No. Off (1 Set)', width: 84, set: true },
   { key: 'drg', label: 'Drg. No.', width: 130 }, { key: 'firmPart', label: 'Firms Part No.', width: 100 }, { key: 'price', label: 'Unit Price Rs.', width: 96, align: 'right' }, { key: 'remark', label: 'Remark', width: 160, align: 'left' },
 ];
+/** The columns of a plate's parts table, in order, with their headings. */
+export function plateColumns(p: Pick<Plate, 'setColumn' | 'columns'> | undefined): typeof PART_COLUMNS {
+  const set = !!p?.setColumn;
+  if (!p?.columns) return PART_COLUMNS.filter((c) => !c.set || set);
+  return p.columns.filter((c) => c.key !== 'qtySet' || set).map((c) => {
+    const stencil = PART_COLUMNS.find((x) => x.key === c.key);
+    return { ...(stencil ?? { key: c.key, width: 120 }), label: c.title ?? stencil?.label ?? '' };
+  });
+}
 export const newPart = (item = ''): PartRow => ({ item, plateRef: '', provide: '', nsn: '', designation: '', qty: '', qtySet: '', drg: '', firmPart: '', price: '', remark: '' });
 export const newView = (): PlateView => ({ caption: '', graphics: [], parts: [], notes: [] });
 export const newPlate = (ref = 'I-A', title = 'New plate'): Plate => ({ ref, title, caption: '', divider: false, setColumn: false, views: [newView()] });

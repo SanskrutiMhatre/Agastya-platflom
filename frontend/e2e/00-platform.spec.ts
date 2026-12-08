@@ -429,8 +429,9 @@ test('project settings: general, publishing (reused screen), team', async () => 
   await expect(page.getByLabel('Project name')).toHaveValue('Hydraulic Pump Manual');
   await page.getByRole('tab', { name: 'Publishing' }).click();
   await expect(page.getByRole('heading', { name: /Publication|Publishing|Settings/ }).first()).toBeVisible();
-  // this project uses the direct S1000D engine: the JSS cover's Code No. / Rev No. do not apply
-  await expect(page.getByText('Code no (cover)').locator('xpath=ancestor::label[1]').locator('input')).toBeDisabled();
+  // this project uses the direct S1000D engine: its title page is a data module, so the JSS cover settings (Code No. / Rev No.) are not offered
+  await expect(page.getByText('The title page is a data module')).toBeVisible();
+  await expect(page.getByText('Code no (cover)')).toHaveCount(0);
   await shot(page, '14-settings-publishing');
   await page.getByRole('tab', { name: 'Team' }).click();
   await expect(page.getByTestId('team-members')).toContainText('@asha');

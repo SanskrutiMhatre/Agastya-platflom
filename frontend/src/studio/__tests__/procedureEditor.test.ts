@@ -42,7 +42,7 @@ describe('procedure editor', () => {
           if (!g.has(kind.name)) continue;
           const entry = addEntry(s, newEntry(doc, kind.name, defaults(doc), (n) => createSkeleton(doc, g, n)), g);
           made.push([s, entry]);
-          if (def.columns.length === 4) addField(entry, 'remarks', defaults(doc), g);
+          if (kind.withRemark || (def.columns.length === 4 && def.items.length === 1)) addField(entry, 'remarks', defaults(doc), g);   // the menu's two kinds: with the remark, and without
         }
         expect(s.getElementsByTagName(def.none).length).toBe(0);
       }

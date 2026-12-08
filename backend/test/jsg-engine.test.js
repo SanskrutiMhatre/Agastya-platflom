@@ -168,3 +168,18 @@ test('a table row keeps the height set in the editor, and a demolition sub-headi
   const { readPdf } = require('./pdftools');
   assert.match((await readPdf(path.join(h.ws, 'projects', pid, 'jsg-output.pdf'))).text(), /METHOD OF DESTRUCTION/);
 });
+
+test('a notice inside a list step, a merged table and a reference to it are valid and print', async () => {
+  const r = await w.post('/api/projects', { name: 'Jsg step notices', format: 'jsg', domain: 'land', manualType: 'uhb' });
+  const pid = r.json.project.id;
+  const d = (await w.get(`/api/projects/${pid}/jsg`)).json;
+  const added = '<list><item><text>Switch off. See <xref to="ref-tab-1">Table 1</xref>.</text><warning><para>High voltage.</para></warning></item><item><text>Open the cover.</text><note><para>Keep the screws.</para></note></item></list>'
+    + '<table id="ref-tab-1" title="Merged" widths="1 1 1"><body><row><cell colspan="2" rowspan="2"><text>A</text></cell><cell><text>B</text></cell></row><row><cell><text>C</text></cell></row><row><cell colspan="3"><text>D</text></cell></row></body></table>';
+  const xml = d.xml.replace(/(<section [^>]*>)/, `$1${added}`);
+  assert.notEqual(xml, d.xml);
+  const saved = await w.put(`/api/projects/${pid}/jsg`, { xml, baseHash: d.hash });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json).slice(0, 300));
+  assert.equal(saved.json.report.errors, 0, JSON.stringify(saved.json.report.findings));
+  const b = await w.post(`/api/projects/${pid}/jsg/build`);
+  assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 400));
+});

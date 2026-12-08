@@ -35,7 +35,7 @@ export interface Section { k: 'section'; id?: string; title: string; orientation
 export interface Chapter { k: 'chapter'; number: number; id?: string; title: string; children: Array<Block | Section> }
 export interface JssDocument { docType: string; schemaVersion: string; meta: Record<string, string>; chapters: Chapter[] }
 
-export const META_ORDER = ['bookName', 'systemName', 'security', 'publicationNo', 'codeNo', 'revNo', 'inbrNo', 'nsn', 'contractNo', 'projectCode', 'ltDocumentNo', 'month', 'year'];
+export const META_ORDER = ['bookName', 'systemName', 'security', 'publicationNo', 'codeNoLabel', 'codeNo', 'revNo', 'inbrNo', 'nsn', 'contractNo', 'projectCode', 'ltDocumentNo', 'month', 'year'];
 
 export const isSection = (n: Block | Section): n is Section => n.k === 'section';
 export const text = (s: string): Inline[] => (s ? [{ t: 'text', text: s }] : []);

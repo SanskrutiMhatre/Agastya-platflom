@@ -10,6 +10,13 @@
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"
   xmlns:fo="http://www.w3.org/1999/XSL/Format">
 
+    <xsl:variable name="ls-margin-top"><xsl:choose><xsl:when test="$landscape.margin.top != ''"><xsl:value-of select="$landscape.margin.top"/></xsl:when><xsl:otherwise><xsl:value-of select="$page-margin-top"/></xsl:otherwise></xsl:choose></xsl:variable>
+    <xsl:variable name="ls-margin-bottom"><xsl:choose><xsl:when test="$landscape.margin.bottom != ''"><xsl:value-of select="$landscape.margin.bottom"/></xsl:when><xsl:otherwise><xsl:value-of select="$page-margin-bottom"/></xsl:otherwise></xsl:choose></xsl:variable>
+    <xsl:variable name="ls-body-top"><xsl:choose><xsl:when test="$landscape.body.margin.top != ''"><xsl:value-of select="$landscape.body.margin.top"/></xsl:when><xsl:otherwise><xsl:value-of select="$body-margin-top"/></xsl:otherwise></xsl:choose></xsl:variable>
+    <xsl:variable name="ls-body-bottom"><xsl:choose><xsl:when test="$landscape.body.margin.bottom != ''"><xsl:value-of select="$landscape.body.margin.bottom"/></xsl:when><xsl:otherwise><xsl:value-of select="$body-margin-bottom"/></xsl:otherwise></xsl:choose></xsl:variable>
+    <xsl:variable name="ls-before-extent"><xsl:choose><xsl:when test="$landscape.body.margin.top != ''"><xsl:value-of select="$landscape.body.margin.top"/></xsl:when><xsl:otherwise><xsl:value-of select="$region-before-extent"/></xsl:otherwise></xsl:choose></xsl:variable>
+    <xsl:variable name="ls-after-extent"><xsl:choose><xsl:when test="$landscape.body.margin.bottom != ''"><xsl:value-of select="$landscape.body.margin.bottom"/></xsl:when><xsl:otherwise><xsl:value-of select="$region-after-extent"/></xsl:otherwise></xsl:choose></xsl:variable>
+
     <xsl:template name="layout-master-set">
         <fo:layout-master-set>
 
@@ -177,35 +184,35 @@
                  binding edge stays consistent with the portrait pages. -->
             <fo:simple-page-master master-name="body-landscape-odd"
               page-width="{$page-height}" page-height="{$page-width}"
-              margin-top="{$page-margin-top}" margin-bottom="{$page-margin-bottom}"
+              margin-top="{$ls-margin-top}" margin-bottom="{$ls-margin-bottom}"
               margin-left="{$margin-inner}" margin-right="{$margin-outer}">
-                <fo:region-body margin-top="{$body-margin-top}" margin-bottom="{$body-margin-bottom}">
+                <fo:region-body margin-top="{$ls-body-top}" margin-bottom="{$ls-body-bottom}">
                     <xsl:call-template name="watermark-bg-attrs"/>
                 </fo:region-body>
-                <fo:region-before region-name="body-before-odd" extent="{$region-before-extent}" display-align="before"/>
-                <fo:region-after region-name="body-after-odd" extent="{$region-after-extent}" display-align="after"/>
+                <fo:region-before region-name="body-before-odd" extent="{$ls-before-extent}" display-align="before"/>
+                <fo:region-after region-name="body-after-odd" extent="{$ls-after-extent}" display-align="after"/>
             </fo:simple-page-master>
 
             <fo:simple-page-master master-name="body-landscape-even"
               page-width="{$page-height}" page-height="{$page-width}"
-              margin-top="{$page-margin-top}" margin-bottom="{$page-margin-bottom}"
+              margin-top="{$ls-margin-top}" margin-bottom="{$ls-margin-bottom}"
               margin-left="{$margin-outer}" margin-right="{$margin-inner}">
-                <fo:region-body margin-top="{$body-margin-top}" margin-bottom="{$body-margin-bottom}">
+                <fo:region-body margin-top="{$ls-body-top}" margin-bottom="{$ls-body-bottom}">
                     <xsl:call-template name="watermark-bg-attrs"/>
                 </fo:region-body>
-                <fo:region-before region-name="body-before-even" extent="{$region-before-extent}" display-align="before"/>
-                <fo:region-after region-name="body-after-even" extent="{$region-after-extent}" display-align="after"/>
+                <fo:region-before region-name="body-before-even" extent="{$ls-before-extent}" display-align="before"/>
+                <fo:region-after region-name="body-after-even" extent="{$ls-after-extent}" display-align="after"/>
             </fo:simple-page-master>
 
             <!-- Blank-verso equivalent for a chapter that ends mid-landscape-run.
                  Same dedicated, undeclared flow names as body-blank above. -->
             <fo:simple-page-master master-name="body-landscape-blank"
               page-width="{$page-height}" page-height="{$page-width}"
-              margin-top="{$page-margin-top}" margin-bottom="{$page-margin-bottom}"
+              margin-top="{$ls-margin-top}" margin-bottom="{$ls-margin-bottom}"
               margin-left="{$margin-outer}" margin-right="{$margin-inner}">
-                <fo:region-body region-name="body-blank-body" margin-top="{$body-margin-top}" margin-bottom="{$body-margin-bottom}" background-image="url('{$blank.page.bg}')" background-repeat="no-repeat" background-position-horizontal="center" background-position-vertical="center"/>
-                <fo:region-before region-name="body-before-blank" extent="{$region-before-extent}" display-align="before"/>
-                <fo:region-after region-name="body-after-blank" extent="{$region-after-extent}" display-align="after"/>
+                <fo:region-body region-name="body-blank-body" margin-top="{$ls-body-top}" margin-bottom="{$ls-body-bottom}" background-image="url('{$blank.page.bg}')" background-repeat="no-repeat" background-position-horizontal="center" background-position-vertical="center"/>
+                <fo:region-before region-name="body-before-blank" extent="{$ls-before-extent}" display-align="before"/>
+                <fo:region-after region-name="body-after-blank" extent="{$ls-after-extent}" display-align="after"/>
             </fo:simple-page-master>
 
             <fo:page-sequence-master master-name="bodypages-landscape">
@@ -219,13 +226,13 @@
             <!-- ============ BODY A3 LANDSCAPE (very wide tables) ============ -->
             <fo:simple-page-master master-name="body-a3-landscape"
               page-width="420mm" page-height="297mm"
-              margin-top="{$page-margin-top}" margin-bottom="{$page-margin-bottom}"
+              margin-top="{$ls-margin-top}" margin-bottom="{$ls-margin-bottom}"
               margin-left="{$margin-inner}" margin-right="{$margin-outer}">
-                <fo:region-body margin-top="{$body-margin-top}" margin-bottom="{$body-margin-bottom}">
+                <fo:region-body margin-top="{$ls-body-top}" margin-bottom="{$ls-body-bottom}">
                     <xsl:call-template name="watermark-bg-attrs"/>
                 </fo:region-body>
-                <fo:region-before region-name="body-before-odd" extent="{$region-before-extent}" display-align="before"/>
-                <fo:region-after region-name="body-after-odd" extent="{$region-after-extent}" display-align="after"/>
+                <fo:region-before region-name="body-before-odd" extent="{$ls-before-extent}" display-align="before"/>
+                <fo:region-after region-name="body-after-odd" extent="{$ls-after-extent}" display-align="after"/>
             </fo:simple-page-master>
 
             <!--
@@ -240,11 +247,11 @@
             -->
             <fo:simple-page-master master-name="body-a3-landscape-blank"
               page-width="420mm" page-height="297mm"
-              margin-top="{$page-margin-top}" margin-bottom="{$page-margin-bottom}"
+              margin-top="{$ls-margin-top}" margin-bottom="{$ls-margin-bottom}"
               margin-left="{$margin-outer}" margin-right="{$margin-inner}">
-                <fo:region-body region-name="body-blank-body" margin-top="{$body-margin-top}" margin-bottom="{$body-margin-bottom}" background-image="url('{$blank.page.bg}')" background-repeat="no-repeat" background-position-horizontal="center" background-position-vertical="center"/>
-                <fo:region-before region-name="body-before-blank" extent="{$region-before-extent}" display-align="before"/>
-                <fo:region-after region-name="body-after-blank" extent="{$region-after-extent}" display-align="after"/>
+                <fo:region-body region-name="body-blank-body" margin-top="{$ls-body-top}" margin-bottom="{$ls-body-bottom}" background-image="url('{$blank.page.bg}')" background-repeat="no-repeat" background-position-horizontal="center" background-position-vertical="center"/>
+                <fo:region-before region-name="body-before-blank" extent="{$ls-before-extent}" display-align="before"/>
+                <fo:region-after region-name="body-after-blank" extent="{$ls-after-extent}" display-align="after"/>
             </fo:simple-page-master>
 
             <fo:page-sequence-master master-name="bodypages-a3-landscape">
@@ -522,6 +529,9 @@
           chapter opening on a left-hand one, and still owes the reader a page
           marked as deliberately empty.
         -->
+        <xsl:variable name="centre">
+            <xsl:if test="$landscape.furniture.align = 'center' and ($orientation = 'landscape' or $orientation = 'a3-landscape')">1</xsl:if>
+        </xsl:variable>
         <fo:page-sequence master-reference="{$master}" format="1">
             <xsl:attribute name="force-page-count">
                 <xsl:choose>
@@ -537,17 +547,20 @@
             </xsl:attribute>
             <fo:static-content flow-name="body-before-odd">
                 <xsl:call-template name="running-head">
+                    <xsl:with-param name="centre" select="$centre"/>
                     <xsl:with-param name="classification-color">black</xsl:with-param>
                 </xsl:call-template>
             </fo:static-content>
             <fo:static-content flow-name="body-before-even">
                 <xsl:call-template name="running-head">
+                    <xsl:with-param name="centre" select="$centre"/>
                     <xsl:with-param name="align">left</xsl:with-param>
                     <xsl:with-param name="classification-color">black</xsl:with-param>
                 </xsl:call-template>
             </fo:static-content>
             <fo:static-content flow-name="body-after-odd">
                 <xsl:call-template name="running-foot">
+                    <xsl:with-param name="centre" select="$centre"/>
                     <xsl:with-param name="align">right</xsl:with-param>
                     <xsl:with-param name="chapter-number" select="$chapter-number"/>
                     <xsl:with-param name="page-h" select="$page-h"/>
@@ -557,6 +570,7 @@
             </fo:static-content>
             <fo:static-content flow-name="body-after-even">
                 <xsl:call-template name="running-foot">
+                    <xsl:with-param name="centre" select="$centre"/>
                     <xsl:with-param name="align">left</xsl:with-param>
                     <xsl:with-param name="chapter-number" select="$chapter-number"/>
                     <xsl:with-param name="page-h" select="$page-h"/>
@@ -568,12 +582,14 @@
                  legend ("This page is intentionally left blank") comes from the background image. A forced blank page is always a verso. -->
             <fo:static-content flow-name="body-before-blank">
                 <xsl:call-template name="running-head">
+                    <xsl:with-param name="centre" select="$centre"/>
                     <xsl:with-param name="align">left</xsl:with-param>
                     <xsl:with-param name="classification-color">black</xsl:with-param>
                 </xsl:call-template>
             </fo:static-content>
             <fo:static-content flow-name="body-after-blank">
                 <xsl:call-template name="running-foot">
+                    <xsl:with-param name="centre" select="$centre"/>
                     <xsl:with-param name="align">left</xsl:with-param>
                     <xsl:with-param name="chapter-number" select="$chapter-number"/>
                     <xsl:with-param name="page-h" select="$page-h"/>

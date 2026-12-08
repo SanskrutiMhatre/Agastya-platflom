@@ -14,7 +14,7 @@ type Use = 'all' | 'used' | 'unused';
 const LABEL: Record<GraphicKind, string> = { icn: 'ICN', symbol: 'Symbol' };
 const PAGE_SIZES = [24, 48, 96];
 
-export function GraphicsView({ projectId, graphics, onDelete, empty }: { projectId: string; graphics: Graphic[]; onDelete?: (g: Graphic) => void; empty?: string }) {
+export function GraphicsView({ projectId, graphics, onDelete, onTitle, empty }: { projectId: string; graphics: Graphic[]; onDelete?: (g: Graphic) => void; /** set or change the title of a graphic's ICN (omitted: read-only) */ onTitle?: (g: Graphic) => void; empty?: string }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [use, setUse] = useState<Use>('all');
   const [sort, setSort] = useState<Sort>('name');
@@ -27,7 +27,7 @@ export function GraphicsView({ projectId, graphics, onDelete, empty }: { project
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const list = graphics.filter((g) => (filter === 'all' || g.kind === filter) && (use === 'all' || (use === 'used') === g.usedBy.length > 0) && (!needle || g.name.toLowerCase().includes(needle)));
+    const list = graphics.filter((g) => (filter === 'all' || g.kind === filter) && (use === 'all' || (use === 'used') === g.usedBy.length > 0) && (!needle || `${g.name} ${g.title ?? ''}`.toLowerCase().includes(needle)));
     return list.sort((a, b) => (sort === 'size' ? b.size - a.size : sort === 'used' ? b.usedBy.length - a.usedBy.length || a.name.localeCompare(b.name) : a.name.localeCompare(b.name, undefined, { numeric: true })));
   }, [graphics, filter, use, sort, q]);
 
@@ -36,6 +36,10 @@ export function GraphicsView({ projectId, graphics, onDelete, empty }: { project
   const at = Math.min(page, pages - 1);
   const slice = shown.slice(at * size, at * size + size);
 
+  // the title of an ICN, or (for one who may) the way to give it one
+  const titleLine = (g: Graphic) => (g.title
+    ? <div className="v2-trunc" title={g.title} data-testid="graphic-title">{g.title}{onTitle ? <> <button type="button" className="btn btn-sm" data-testid="graphic-title-edit" aria-label={`Change the title of ${g.name}`} onClick={() => onTitle(g)}>Edit</button></> : null}</div>
+    : g.name.toUpperCase().startsWith('ICN-') && onTitle ? <button type="button" className="btn btn-sm" data-testid="graphic-title-add" aria-label={`Add a title to ${g.name}`} onClick={() => onTitle(g)}>+ Add title</button> : null);
   const thumb = (g: Graphic) => <img src={graphicsApi.url(projectId, g.name)} alt={g.name} loading="lazy" />;
 
   return (
@@ -49,7 +53,7 @@ export function GraphicsView({ projectId, graphics, onDelete, empty }: { project
           ))}
         </div>
         <div className="v2-gfx-tools">
-          <input className="v2-input" placeholder="Find by name…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter graphics" />
+          <input className="v2-input" placeholder="Find by name or title…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter graphics" />
           <select className="v2-select" value={use} onChange={(e) => setUse(e.target.value as Use)} aria-label="Use"><option value="all">Used and unused</option><option value="used">Used in data modules</option><option value="unused">Not used</option></select>
           <select className="v2-select" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by"><option value="name">Sort: name</option><option value="size">Sort: largest first</option><option value="used">Sort: most used</option></select>
           <div className="v2-seg" role="group" aria-label="View">
@@ -66,6 +70,7 @@ export function GraphicsView({ projectId, graphics, onDelete, empty }: { project
               <button type="button" className="v2-gfx-thumb v2-zoom" onClick={() => setOpen(g)} aria-label={`Open ${g.name}`} title={`Preview ${g.name}`}>{thumb(g)}</button>
               <div className="v2-gfx-meta">
                 <div className="v2-trunc" title={g.name}><b>{g.name}</b></div>
+                {titleLine(g)}
                 <div className="v2-gfx-tags">
                   <Badge tone={g.kind === 'icn' ? 'accent' : undefined}>{LABEL[g.kind]}</Badge>
                   <span className="v2-hint">{fmtSize(g.size)}</span>
@@ -77,11 +82,11 @@ export function GraphicsView({ projectId, graphics, onDelete, empty }: { project
           ))}
         </div>
       ) : (
-        <table className="v2-table" data-testid="graphics-list"><thead><tr><th className="v2-gfx-list-thumb" /><th>Name</th><th>Kind</th><th>Size</th><th>Used in</th><th /></tr></thead><tbody>
+        <table className="v2-table" data-testid="graphics-list"><thead><tr><th className="v2-gfx-list-thumb" /><th>Name</th><th>Title</th><th>Kind</th><th>Size</th><th>Used in</th><th /></tr></thead><tbody>
           {slice.map((g) => (
             <tr key={g.name} data-testid="graphic" data-name={g.name} data-kind={g.kind}>
               <td className="v2-gfx-list-thumb"><button type="button" className="v2-zoom" onClick={() => setOpen(g)} aria-label={`Open ${g.name}`} title={`Preview ${g.name}`}>{thumb(g)}</button></td>
-              <td className="v2-mono v2-trunc" title={g.name}>{g.name}</td><td>{LABEL[g.kind]}</td><td>{fmtSize(g.size)}</td>
+              <td className="v2-mono v2-trunc" title={g.name}>{g.name}</td><td>{titleLine(g)}</td><td>{LABEL[g.kind]}</td><td>{fmtSize(g.size)}</td>
               <td title={g.usedBy.join('\n')}>{g.usedBy.length ? `${g.usedBy.length} data module${g.usedBy.length === 1 ? '' : 's'}` : 'not used'}</td>
               <td>{onDelete ? <button className="icon-btn" aria-label={`Delete ${g.name}`} title="Delete" onClick={() => onDelete(g)}><Icon name="trash" size={14} /></button> : null}</td>
             </tr>

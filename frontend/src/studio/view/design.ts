@@ -11,6 +11,8 @@ import { buildGrid } from '../core/table';
 import { Renderer } from './render';
 import { requirementSectionOf } from './procedure';
 import { catalogOf } from './ipd';
+import { titlePageOf } from './titlePage';
+import { runTitlePageAction } from '../ui/titlePageActions';
 import { runIpdAction } from '../ui/ipdActions';
 import { runProcedureAction } from '../ui/procedureActions';
 import { internalRefLabel } from './labels';
@@ -121,7 +123,7 @@ export class DesignView {
       const tbl = closestXml(n, 'table') ?? closestXml(n, 'tgroup');
       if (tbl) n = tbl;
       // a requirements table is drawn as one: a change in an entry redraws its section
-      const section = this.showTags ? null : requirementSectionOf(n) ?? catalogOf(n);
+      const section = this.showTags ? null : requirementSectionOf(n) ?? catalogOf(n) ?? titlePageOf(n);
       if (section) n = section;
       // attribute changes on an element inside the identification header affect its summary line
       let cur: Node | null = n;
@@ -691,7 +693,7 @@ export class DesignView {
       let at: Element | null = button.parentElement;
       while (at && !this.renderer.xmlOf.get(at)) at = at.parentElement;
       const target = at ? (this.renderer.xmlOf.get(at) as Element) : null;
-      if (target) (button.dataset.op?.startsWith('ipd-') ? runIpdAction : runProcedureAction)(this.host, button, target);
+      if (target) (button.dataset.op?.startsWith('ipd-') ? runIpdAction : button.dataset.op?.startsWith('title-') ? runTitlePageAction : runProcedureAction)(this.host, button, target);
       return;
     }
     if (t.closest?.('[data-action="toggle-ident"]')) {

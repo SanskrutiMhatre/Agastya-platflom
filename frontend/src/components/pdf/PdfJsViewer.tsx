@@ -16,6 +16,7 @@
 // =============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePaneWidth } from '../../editors/host/Workspace';
 import * as pdfjsLib from 'pdfjs-dist';
 // Self-hosted worker (Vite bundles it locally via ?url) so the viewer works
 // fully offline — no CDN fetch, matching the rest of this app's tooling.
@@ -324,6 +325,7 @@ export const PdfJsViewer: React.FC<PdfJsViewerProps> = ({ src, downloadName = 'o
   const [visible, setVisible] = useState<Set<number>>(() => new Set([1]));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const toc = usePaneWidth('agastya.pdf.tocw', 230, 160, 520, 'left');
   const [tocOpen, setTocOpen] = useState(false); // every viewer starts with the pages; the contents panel opens from the toolbar
   const [outline, setOutline] = useState<TocItem[]>([]);
   const [findOpen, setFindOpen] = useState(compact);  // the full toolbar shows a Search button that opens the find box (mockup 4)
@@ -648,7 +650,7 @@ export const PdfJsViewer: React.FC<PdfJsViewerProps> = ({ src, downloadName = 'o
       {/* Body */}
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         {tocOpen && src && (
-          <div className="pdfv-toc">
+          <><div className="pdfv-toc" style={{ width: toc.width }}>
             {!pdf ? null : outline.length === 0 ? (
               <div style={{ padding: 12, fontSize: 'var(--fs-xs)', color: 'var(--text-tertiary)' }}>
                 This document has no table of contents.
@@ -656,7 +658,7 @@ export const PdfJsViewer: React.FC<PdfJsViewerProps> = ({ src, downloadName = 'o
             ) : outline.map((item, i) => (
               <TocRow key={i} item={item} depth={0} pdf={pdf} current={page} onGoPage={goPage} />
             ))}
-          </div>
+          </div><div {...toc.separator('Resize the contents panel', 'pdfv-toc-rz')} /></>
         )}
 
         <div ref={containerRef} className={[numPages && src && !error ? 'pdfv-pages' : '', pagesClass ?? ''].filter(Boolean).join(' ') || undefined} style={{ flex: 1, overflow: 'auto', position: 'relative' }} onMouseUp={onPagesMouseUp}>

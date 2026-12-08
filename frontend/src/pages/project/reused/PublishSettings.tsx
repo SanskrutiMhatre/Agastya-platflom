@@ -177,6 +177,11 @@ export const PublishSettings: React.FC = () => {
   const [project, setProject] = useState<any>({});
   const [media, setMedia] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>('Publication');
+  // The direct S1000D engine takes its title page from the front matter data module (a data module of its own, written in the editor), its
+  // contents and lists from Ancillary pages, and its logos from Project settings: only the page Layout is set here.
+  const direct = project?.pipeline === 's1000dtofo';
+  const tabs: Tab[] = direct ? ['Layout'] : TABS;
+  useEffect(() => { if (direct) setTab('Layout'); }, [direct]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -311,10 +316,18 @@ export const PublishSettings: React.FC = () => {
         <>
           {/* the parts of the publishing settings: the mockup's chips (as the S1000D configuration's sections) */}
           <div className="chips pp-subtabs pp-gap" role="group" aria-label="Publishing settings sections">
-            {TABS.map(t => (
+            {tabs.map(t => (
               <button key={t} type="button" onClick={() => setTab(t)} className={`chip${tab === t ? ' on' : ''}`} aria-pressed={tab === t}>{t}</button>
             ))}
           </div>
+
+          {direct && (
+            <div className="pp-gap"><Callout tone="info" title="The title page is a data module">
+              Add a front matter data module (information code 001, <em>Title page</em>) to the publication: its title, code, issue, security
+              class, picture and company are what the first page prints. Contents and lists are set under Ancillary pages; the header logo
+              under Project settings.
+            </Callout></div>
+          )}
 
           {tab === 'Publication' && (
             <>
@@ -406,6 +419,22 @@ export const PublishSettings: React.FC = () => {
 
           {tab === 'Layout' && (
             <>
+              {!direct && (
+                <Group title="Sub-headings in contents" hint="Stored on this project. Takes effect at the next build.">
+                  <Field
+                    label="List of Contents shows"
+                    value={String(getPath(project, 'overrides.layout.toc.sectionDepth') ?? '')}
+                    onChange={v => setP('overrides.layout.toc.sectionDepth', v)}
+                    options={[['', 'Template setting'], ['1', 'Headings only (1.1)'], ['2', 'Down to 1.1.1'], ['3', 'Down to 1.1.1.1']]}
+                  />
+                  <Field
+                    label="Chapter's first page shows"
+                    value={String(getPath(project, 'overrides.layout.toc.dividerDepth') ?? '')}
+                    onChange={v => setP('overrides.layout.toc.dividerDepth', v)}
+                    options={[['', 'Default (down to 1.1.1)'], ['1', 'Headings only (1.1)'], ['2', 'Down to 1.1.1'], ['3', 'Down to 1.1.1.1']]}
+                  />
+                </Group>
+              )}
               <div className="pp-gap"><Callout tone="warning">
                   These belong to the <strong>{data.templateRef}</strong> template and affect every
                   publication that uses it — not just this one.

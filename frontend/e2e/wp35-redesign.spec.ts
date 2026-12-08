@@ -119,14 +119,14 @@ test('ISPL: Delete plate asks in the application dialog, naming the plate and wh
     await page.goto(`/projects/${ispl}/editor`);
     await expect(page.locator('.jsg-plate')).toHaveCount(1, { timeout: 60_000 });
     await page.locator('.jsg-plate').first().locator('header input.ttl').click();
-    await page.getByRole('button', { name: 'Delete plate' }).click();
+    await page.locator('[data-cmd="delplate"]').click();
     const dlg = page.getByRole('dialog', { name: 'Delete the plate?' });
     await expect(dlg).toContainText(/This removes plate I .*with its 1 view and \d+ parts?\./);
     await expect(dlg.getByTestId('app-dialog-cancel')).toBeFocused();                            // a destructive question starts on the safe answer
     await dlg.getByTestId('app-dialog-cancel').click();
     await expect(dlg).toHaveCount(0);
     await expect(page.locator('.jsg-plate')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Delete plate' }).click();
+    await page.locator('[data-cmd="delplate"]').click();
     await page.getByRole('dialog', { name: 'Delete the plate?' }).getByTestId('app-dialog-confirm').click();
     await expect(page.locator('.jsg-plate')).toHaveCount(0);
     expect(native).toBe(0);

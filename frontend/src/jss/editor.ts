@@ -7,6 +7,7 @@
 // with what is saved. Most stencils fix a document's chapters, so chapters are shown but cannot be added, renamed, moved or removed; a type whose chapters are the author's
 // (the Part IV volumes of the Naval technical manual: one chapter for each system or sub-system) gets those controls, and a type that also fixes its sections locks them.
 
+import { addJssIcon } from '../editors/host/toolbarIcons';
 import {
   META_FIELDS, chapterFromOutline, inlineText, isNotice, isSection, newChapter, newFigure, newId, newList, newNotice, newSection, newTable, para as newPara, tableFromTemplate, templateColumns,
   type Align, type Block, type Cell, type Chapter, type Figure, type Inline, type JssDoc, type List, type ListItem, type ListType, type NoticeKind, type Orientation, type OutlineNode, type Para, type Part, type Section, type Table, type TableTemplate,
@@ -71,6 +72,13 @@ const NOTICE_LABEL: Record<NoticeKind, string> = { note: 'NOTE', warning: 'WARNI
 
 /** What JssEditor.inspect() says about the caret's place (the workspace's Properties panel shows it; nothing in it edits the document). */
 export interface ElementInfo { element: string; label: string; attrs: Array<[string, string]>; inner?: { element: string; attrs: Array<[string, string]> }; where?: string }
+/** A typed width ("80mm", "8cm", "3in", "200pt", "300px") in millimetres to one decimal, or null when it is not a width. */
+const widthMm = (v: string): number | null => {
+  const m = /^(\d+(?:\.\d+)?)(mm|cm|in|pt|px)$/.exec(v.trim()); if (!m) return null;
+  const per = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, px: 25.4 / 96 }[m[2] as 'mm' | 'cm' | 'in' | 'pt' | 'px'];
+  return Math.round(Number(m[1]) * per * 10) / 10;
+};
+
 const BLOCK_LABEL: Record<string, string> = { para: 'Paragraph', list: 'List', table: 'Table', figure: 'Figure', note: 'Note', warning: 'Warning', caution: 'Caution', pageBreak: 'Page break' };
 
 export class JssEditor {
@@ -372,7 +380,7 @@ export class JssEditor {
     const btn = (id: string, label: string | Node, title: string, run: (b: HTMLButtonElement) => void, writes = true): HTMLButtonElement => {
       const b = h('button', { class: 'jss-tb', type: 'button', title, 'aria-label': title, 'data-cmd': id, disabled: ro && writes }, label as string);
       b.addEventListener('mousedown', (e) => e.preventDefault());                 // keep the caret where it is
-      b.addEventListener('click', () => run(b));
+      b.addEventListener('click', () => run(b)); addJssIcon(b, id);
       this.toolButtons.set(id, b); return b;
     };
 
@@ -599,9 +607,12 @@ export class JssEditor {
     if (this.opts.readOnly || this.opts.sectionsFixed) return h('span');
     const mk = (label: string, title: string, run: () => void, ok: boolean) => { const b = h('button', { type: 'button', title, 'aria-label': title, disabled: !ok, on: { mousedown: (e: Event) => e.preventDefault(), click: run } }, label); return b; };
     const at = ops.locate(this.doc, s); const sibs = at ? at.list.filter(isSection) : []; const si = sibs.indexOf(s);
+    // A section with no setting of its own is on the page of the section or chapter above it, so the list shows that; choosing a different page,
+    // portrait under a landscape one included, writes it on this section.
+    const above = this.orientationAbove(s);
     const orient = h('select', { title: 'Page orientation of this section', 'aria-label': 'Page orientation' },
-      ...(['portrait', 'landscape', 'a3-landscape'] as Orientation[]).map((o) => h('option', { value: o, selected: (s.orientation ?? 'portrait') === o }, o === 'a3-landscape' ? 'A3 landscape' : o[0].toUpperCase() + o.slice(1))));
-    orient.addEventListener('change', () => this.mutate(() => { s.orientation = (orient as HTMLSelectElement).value === 'portrait' ? undefined : ((orient as HTMLSelectElement).value as Orientation); }, () => s));
+      ...(['portrait', 'landscape', 'a3-landscape'] as Orientation[]).map((o) => h('option', { value: o, selected: (s.orientation ?? above) === o }, o === 'a3-landscape' ? 'A3 landscape' : o[0].toUpperCase() + o.slice(1))));
+    orient.addEventListener('change', () => this.mutate(() => { const v = (orient as HTMLSelectElement).value as Orientation; s.orientation = v === above ? undefined : v; }, () => s));
     return h('div', { class: 'jss-sec-tools' },
       mk('↑', 'Move section up', () => this.mutate(() => this.moveSection(s, -1), () => s), si > 0),
       mk('↓', 'Move section down', () => this.mutate(() => this.moveSection(s, 1), () => s), si >= 0 && si < sibs.length - 1),
@@ -610,6 +621,20 @@ export class JssEditor {
       orient,
       mk('✕', 'Delete this section', () => void this.deleteSection(s), true),
     );
+  }
+
+  /** The page a section would be on without a setting of its own: that of the nearest section above it that has one, else the chapter's. */
+  private orientationAbove(target: Section): Orientation {
+    const find = (children: Array<Block | Section>, inherited: Orientation): Orientation | null => {
+      for (const c of children) {
+        if (!isSection(c)) continue;
+        if (c === target) return inherited;
+        const found = find(c.children, c.orientation ?? inherited); if (found) return found;
+      }
+      return null;
+    };
+    for (const ch of this.doc.chapters) { const found = find(ch.children, ch.orientation ?? 'portrait'); if (found) return found; }
+    return 'portrait';
   }
 
   private moveSection(s: Section, dir: -1 | 1): boolean {
@@ -626,10 +651,21 @@ export class JssEditor {
       case 'list': w.append(this.listEl(b, 1)); break;
       case 'table': w.append(this.tableEl(b)); break;
       case 'figure': w.append(this.figureEl(b)); break;
-      case 'pageBreak': w.append(h('div', { class: 'jss-pb' }, h('span', {}, 'page break'))); break;
+      case 'pageBreak': w.append(this.pageBreakEl(b)); break;
       default: w.append(this.noticeEl(b));
     }
     return w;
+  }
+
+  /** A page break as the author sees it: a dashed line that can be selected, with its own delete button. */
+  private pageBreakEl(b: Block): HTMLElement {
+    const el = h('div', { class: 'jss-pb' }, h('span', {}, 'page break'));
+    if (this.opts.readOnly) return el;
+    el.tabIndex = 0; el.title = 'Page break. Press Delete to remove it.';
+    el.addEventListener('click', () => el.focus());
+    el.addEventListener('keydown', (e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); this.removeBlock(b); } });
+    el.append(h('button', { type: 'button', title: 'Delete this page break', 'aria-label': 'Delete page break', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.removeBlock(b) } }, '✕ Delete'));
+    return el;
   }
 
   // editable text -----------------------------------------------------------------------------------------------------------------
@@ -770,17 +806,73 @@ export class JssEditor {
     const ref = this.cellRefs.get(td); return ref && ref.table === t ? ref : null;
   }
 
+  /** Change the width of a figure's pictures by a step in millimetres, within the width of the page it is on, and keep the picture selected. */
+  private resizeFigure(f: Figure, step: number): void {
+    const img = this.nodeEl.get(f)?.querySelector<HTMLImageElement>('.jss-imgbox img');
+    const page = this.pageOf(f);
+    const max = page === 'a3-landscape' ? 377 : page === 'landscape' ? 254 : 167;      // the PDF's caps (backend/templates/jss-stencil.house.json)
+    // with no width yet, the PDF prints the picture at its own size (96 dots to the inch)
+    const now = widthMm(f.graphics[0]?.width ?? '') ?? Math.min(max, Math.round((img?.naturalWidth || 302) * 25.4 / 96));
+    const next = Math.max(10, Math.min(max, Math.round(now + step)));
+    if (next !== now) this.setFigureWidth(f, next);
+    this.nodeEl.get(f)?.querySelector<HTMLElement>('.jss-imgbox')?.focus({ preventScroll: true });
+  }
+
+  private setFigureWidth(f: Figure, mm: number): void { this.mutate(() => { for (const g of f.graphics) { g.width = `${mm}mm`; g.height = undefined; } }, () => f); }
+
+  /** The corner handle of a picture: drag it to change the width. The picture follows the mouse; the document changes once, when the button is let go. */
+  private resizeHandle(f: Figure, img: HTMLImageElement): HTMLElement {
+    const handle = h('span', { class: 'jss-rz', title: 'Drag to resize the picture', 'aria-hidden': 'true' });
+    handle.addEventListener('pointerdown', (down) => {
+      if (down.button !== 0) return;
+      down.preventDefault(); down.stopPropagation();
+      const page = this.pageOf(f);
+      const max = page === 'a3-landscape' ? 377 : page === 'landscape' ? 254 : 167;
+      const shown = img.getBoundingClientRect().width;
+      const start = Math.round(shown * 25.4 / 96);
+      const before = img.style.width;
+      let next = start;
+      const move = (e: PointerEvent) => {
+        // the picture is centred, so each edge moves half of any change: twice the mouse's travel keeps the corner under the pointer
+        next = Math.max(10, Math.min(max, Math.round((shown + 2 * (e.clientX - down.clientX)) * 25.4 / 96)));
+        img.style.width = `${next}mm`;
+      };
+      const stop = (e: PointerEvent) => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
+        if (e.type === 'pointerup' && next !== start) this.setFigureWidth(f, next); else img.style.width = before;
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
+    });
+    return handle;
+  }
+
+  private pageOf(block: Block): Orientation {
+    const find = (children: Array<Block | Section>, page: Orientation): Orientation | null => {
+      for (const c of children) {
+        if (c === block) return page;
+        if (isSection(c)) { const found = find(c.children, c.orientation ?? page); if (found) return found; }
+      }
+      return null;
+    };
+    for (const ch of this.doc.chapters) { const found = find(ch.children, ch.orientation ?? 'portrait'); if (found) return found; }
+    return 'portrait';
+  }
+
   private figureEl(f: Figure): HTMLElement {
     const el = h('div', { class: 'jss-figure' });
     if (!this.opts.readOnly) {
       const width = h('input', { type: 'text', value: f.graphics[0]?.width ?? '', placeholder: 'width, e.g. 80mm', 'aria-label': 'Picture width' }) as HTMLInputElement;
       width.addEventListener('change', () => {
         const v = width.value.trim();
-        if (v && !/^\d+(\.\d+)?(mm|cm|in|pt|px)$/.test(v)) { this.opts.host.notify('A width is a number with a unit: 80mm, 8cm, 3in.', 'error'); width.value = f.graphics[0]?.width ?? ''; return; }
-        this.mutate(() => { for (const g of f.graphics) g.width = v || undefined; }, () => f);
+        const mm = widthMm(v);
+        if (v && mm === null) { this.opts.host.notify('A width is a number with a unit: 80mm, 8cm, 3in.', 'error'); width.value = f.graphics[0]?.width ?? ''; return; }
+        // the PDF reads millimetres only, so every unit is written as millimetres
+        this.mutate(() => { for (const g of f.graphics) g.width = mm === null ? undefined : `${mm}mm`; }, () => f);
       });
       el.append(h('div', { class: 'jss-ftools' },
         h('button', { type: 'button', on: { mousedown: (e: Event) => e.preventDefault(), click: () => void this.changePicture(f) } }, 'Change picture…'), width,
+        h('button', { type: 'button', title: 'Make the picture 5 mm narrower', 'aria-label': 'Smaller picture', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.resizeFigure(f, -5) } }, '◂ Smaller'),
+        h('button', { type: 'button', title: 'Make the picture 5 mm wider', 'aria-label': 'Bigger picture', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.resizeFigure(f, 5) } }, 'Bigger ▸'),
         h('button', { type: 'button', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.mutate(() => { f.legend.push({ num: String(f.legend.length + 1), text: '' }); }, () => f) } }, 'Add key item'),
         h('button', { type: 'button', on: { mousedown: (e: Event) => e.preventDefault(), click: () => this.removeBlock(f) } }, 'Delete figure')));
     }
@@ -789,6 +881,21 @@ export class JssEditor {
       const img = h('img', { src: this.opts.host.imageUrl(g.src), alt: g.src, ...(g.width ? { style: `width:${g.width}` } : {}) });
       img.addEventListener('error', () => { box.textContent = ''; box.append(h('div', { class: 'jss-missing' }, `The picture ${g.src} is not in the project.`)); });
       box.append(img); el.append(box);
+      if (!this.opts.readOnly) {
+        img.draggable = false;                                  // the browser's own picture drag would swallow the resize
+        box.append(this.resizeHandle(f, img));
+        box.tabIndex = 0;
+        box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Picture. Arrow keys change its size; hold Shift for 1 mm steps.');
+        box.title = 'Drag the corner to resize, or click and use the arrow keys (Shift: 1 mm steps)';
+        box.addEventListener('click', () => box.focus());
+        box.addEventListener('keydown', (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+          if (!dir) return;
+          e.preventDefault(); e.stopPropagation();
+          this.resizeFigure(f, dir * (e.shiftKey ? 1 : 5));
+        });
+      }
     }
     const cap = h('div', { class: 'jss-cap', style: 'margin-top:2mm' }); const no = h('span', { class: 'no' }); const titleEl = h('span', { 'data-ph': 'Figure caption' });
     this.plainEditable(titleEl, () => f.title ?? '', (v) => { f.title = v; }, { node: f, slot: 'title' });

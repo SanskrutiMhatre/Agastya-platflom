@@ -11,7 +11,7 @@
 // =============================================================================
 
 import { buildInputs, publicationPdf } from './publications';
-import { furnitureParams as defaultFurnitureParams, publisherLogoParams, mergeParams } from './sideText';
+import { furnitureParams as defaultFurnitureParams, publisherLogoParams, mergeParams, projectHeaderLogo } from './sideText';
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -290,6 +290,11 @@ function brandFurnitureParams(project: any, effective: any, dir: string, log: (m
       fs.copyFileSync(r.logo.from, dest);
     }
     for (const n of r.notes) log(n);
+    // The project's own choice about the header logo (Project settings): off, or a picture of its own, over the brand pack's
+    const params = r.params.filter(([n]: [string, string]) => n !== 'header.logo.uri');
+    const own = projectHeaderLogo(project, dir);
+    if (project.headerLogo === false) return params;
+    if (own) return [...params, ['header.logo.uri', own]];
     return r.params;
   } catch (e) {
     log(`Page furniture wording skipped: ${(e as Error).message}`);
@@ -617,6 +622,24 @@ const minimalPm = (href: string, cls: string): string => `<?xml version="1.0"?>
   </content>
 </pm>`;
 
+/** Whether a data module file is a front matter title page (the module the Xignal cover prints as page 1). */
+function isTitlePageModule(abs: string): boolean {
+  try { return /<frontMatterTitlePage[\s>]/.test(fs.readFileSync(abs, 'utf8').slice(0, 200000)); } catch { return false; }
+}
+
+/**
+ * The Quick preview of one data module prints that module and nothing around it: no contents, list of illustrations or list of abbreviations, and
+ * no title page generated from the throw-away publication module ("Preview"). The one exception is a title-page module itself, which the Xignal
+ * cover prints as page 1; it keeps the S1000D front matter style for that, with its three lists off.
+ */
+export function quickPreviewParams(base: Array<[string, string]>, titlePage: boolean): Array<[string, string]> {
+  const drop = new Set(['fm.s1000d.show.toc', 'fm.s1000d.show.loi', 'fm.s1000d.show.loa', ...(titlePage ? [] : ['frontmatter.style'])]);
+  const out = base.filter(([n]) => !drop.has(n));
+  out.push(['fm.s1000d.show.toc', '0'], ['fm.s1000d.show.loi', '0'], ['fm.s1000d.show.loa', '0']);
+  if (!titlePage) out.push(['frontmatter.style', 'jss']);
+  return out;
+}
+
 /** Server-rendered preview of ONE data module, through the SAME engine the publication uses (no front matter). */
 export function buildPreview(projectId: string, dmFile: string, watermark?: PdfMark): Promise<BuildResult> {
   return serial(`${projectId}:preview`, async () => {
@@ -646,7 +669,7 @@ export function buildPreview(projectId: string, dmFile: string, watermark?: PdfM
       workDir: dir, xsltproc: paths.XSLTPROC, fop: paths.FOP_BAT, inputXml: '_preview-pm.xml', resourceRoots: resourceRootsFor(projectId),
       foOut: 'jss-preview.fo', pdfOut: path.basename(pdfTmp), classification: cls,
       layoutParams: project.pipeline === 's1000dtofo'
-        ? furnitureFor(projectId, project, effective, !!releaseLabel, dir, engineConfig.stage2Params(effective), () => undefined)
+        ? quickPreviewParams(furnitureFor(projectId, project, effective, !!releaseLabel, dir, engineConfig.stage2Params(effective), () => undefined), isTitlePageModule(path.join(dir, href)))
         : engineConfig.stage2Params(effective), compression: 0,
       watermarkUri: wm ? wm.uri : undefined, watermarkRepeat: wm ? wm.repeat : undefined, releaseLabel,
       onMessage: () => undefined,

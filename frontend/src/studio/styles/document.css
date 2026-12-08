@@ -342,3 +342,18 @@ body.export { overflow: auto; background: var(--export-canvas); }
 .x-graphic-del { position: absolute; top: 4px; right: 4px; z-index: 3; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--page-rule); border-radius: 50%; background: var(--page-bg); color: var(--page-text); font-size: 12px; cursor: pointer; opacity: 0; user-select: none; }
 .x-graphic-wrap:hover .x-graphic-del, .x-selected .x-graphic-del { opacity: 1; }
 .x-graphic-del:hover { border-color: var(--sel); }
+
+/* the title page of a front matter module (view/titlePage.ts): set out like the printed cover */
+.x-titlepage-bar { margin-bottom: 0.8em; }
+.x-frontMatterTitlePage > .x-productIntroName { font-size: 1.6em; font-weight: 700; text-transform: uppercase; margin: 0.8em 0 0.5em; }
+.x-frontMatterTitlePage > .x-pmTitle { font-size: 1.2em; font-weight: 700; margin: 0.4em 0 0.2em; }
+.x-frontMatterTitlePage > .x-shortPmTitle { font-weight: 600; color: var(--page-muted); margin: 0 0 0.6em; }
+.x-titlepage-line { margin: 0.1em 0; }
+.x-titlepage-value { all: unset; cursor: pointer; font-weight: 600; }
+.x-titlepage-value:hover { text-decoration: underline; }
+.x-titlepage-value:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.x-frontMatterTitlePage > .x-security .x-titlepage-value, .x-frontMatterTitlePage > .x-security { font-size: 0.9em; font-weight: 600; margin: 0.8em 0; }
+.x-frontMatterTitlePage > .x-productIllustration { margin: 0.6em 0 1em; text-align: center; }
+.x-frontMatterTitlePage > .x-responsiblePartnerCompany, .x-frontMatterTitlePage > .x-frontMatterInfo { margin-top: 1em; }
+.x-frontMatterTitlePage > .x-frontMatterInfo { font-size: 0.8em; font-weight: 700; text-transform: uppercase; }
+.is-locked .x-titlepage-value { cursor: default; }

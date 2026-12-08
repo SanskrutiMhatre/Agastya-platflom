@@ -37,6 +37,7 @@ export function IcnDialog({ projectId, dm, snsPath, setId, initialFile, onClose,
   const [view, setView] = useState('');
   const [made, setMade] = useState<{ icn: string; sequence: string } | null>(null);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState('');
   const [mode, setMode] = useState<'auto' | 'manual'>('auto'); const [own, setOwn] = useState('');
   const [verdict, setVerdict] = useState<{ icn: string; problem: string | null; usedBy: string | null; reserved?: boolean } | null>(null);
 
@@ -97,7 +98,7 @@ export function IcnDialog({ projectId, dm, snsPath, setId, initialFile, onClose,
     if (!p || !file || !ready) return;
     setBusy(true); setError('');
     try {
-      const out = await dmManagerApi.createIcn(projectId, mode === 'auto' ? p : own.trim(), file);
+      const out = await dmManagerApi.createIcn(projectId, mode === 'auto' ? p : own.trim(), file, false, title);
       toast(`Created ${out.icn}`, 'success'); onCreated?.(out.name); onClose();
     } catch (e) { setError(errText(e)); setBusy(false); }
   };
@@ -173,6 +174,7 @@ export function IcnDialog({ projectId, dm, snsPath, setId, initialFile, onClose,
             </fieldset>
           </>}
           <Field label="Picture"><input type="file" data-testid="icn-file" accept=".png,.jpg,.jpeg,.gif,.svg,.bmp,.webp" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(''); }} />{file ? <span className="faint">{file.name}</span> : null}</Field>
+          <Field label="Title of this ICN" hint="What the picture shows. Optional: it can be added later from the graphic."><input className="input" data-testid="icn-title" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
           <div className="dmm-icn-result">
             <Callout tone={mode === 'manual' && verdict && (verdict.problem || verdict.usedBy) ? 'danger' : icn && (mode === 'auto' || verdict) ? 'success' : 'info'} title="ICN to be saved">
               <div className="mono dmm-icn-number" data-testid="icn-preview">{icn || '—'}</div>

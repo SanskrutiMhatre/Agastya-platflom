@@ -267,7 +267,19 @@
           (cover, prelims).
         -->
         <xsl:param name="classification-color" select="$classification.color"/>
+        <!-- '1' on a landscape page whose head is centred (landscape.furniture.align = center) -->
+        <xsl:param name="centre"/>
         <xsl:choose>
+        <xsl:when test="$centre = '1' and $lref and not($xjss)">
+            <fo:block font-size="{$header-footer-size}" line-height="12pt" border-bottom="0.5pt solid black" padding-top="2.7pt" padding-bottom="0.5pt" text-align="center">
+                <xsl:if test="$restricted.scope = 'all'">
+                    <xsl:call-template name="classification-banner"><xsl:with-param name="color" select="$classification-color"/></xsl:call-template>
+                </xsl:if>
+                <fo:block><xsl:value-of select="$book.name"/></fo:block>
+                <fo:block><xsl:value-of select="$system.name"/></fo:block>
+                <xsl:if test="normalize-space($release.label) != ''"><fo:block font-weight="bold"><xsl:value-of select="$release.label"/></fo:block></xsl:if>
+            </fo:block>
+        </xsl:when>
         <!-- L&T reference (ref.layout = 1): the book name over the system name on the outer edge, 10 pt on a 12 pt line, over a 0.5 pt rule the width of the text area; the text stands 5.4 pt
              in from the end of the rule, as the reference's header table sets it. The classification is in the middle column only when restricted.scope = all. -->
         <xsl:when test="$lref and not($xjss)">
@@ -383,6 +395,7 @@
         <xsl:param name="page-w" select="$page-width"/>
         <!-- Black on chapter pages, red only on the cover: see running-head. -->
         <xsl:param name="classification-color" select="$classification.color"/>
+        <xsl:param name="centre"/>
         <!-- $align is 'right' on a recto and 'left' on a verso, which is also
              which edge is the OUTER one, so the notes follow it.
 
@@ -397,6 +410,18 @@
             </xsl:call-template>
         </xsl:if>
         <xsl:choose>
+        <xsl:when test="$centre = '1' and $lref and not($xjss)">
+            <fo:block font-size="{$header-footer-size}" line-height="12pt" border-top="0.5pt solid black" padding-top="1.5pt" text-align="center">
+                <xsl:if test="$restricted.scope = 'all'">
+                    <xsl:call-template name="classification-banner"><xsl:with-param name="color" select="$classification-color"/></xsl:call-template>
+                </xsl:if>
+                <fo:block>
+                    <xsl:text>Page | </xsl:text>
+                    <xsl:if test="$chapter-number != ''"><xsl:value-of select="$chapter-number"/><xsl:text>-</xsl:text></xsl:if>
+                    <fo:page-number/>
+                </fo:block>
+            </fo:block>
+        </xsl:when>
         <!-- L&T reference (ref.layout = 1): a 0.5 pt rule the width of the text area, then "Page | n" in 10 pt on the outer edge, 5.4 pt in from the end of the rule. -->
         <xsl:when test="$lref and not($xjss)">
             <fo:block font-size="{$header-footer-size}" line-height="12pt" border-top="0.5pt solid black" padding-top="1.5pt">

@@ -99,13 +99,21 @@ function useIcnParts(projectId: string, place: SnsPlace) {
   return { p, setId, fields, next, problem, loading: !p && !base.error, error: base.error };
 }
 
-const listText = (rows: ReservedIcn[]) => `icn,structure,sns,note\r\n${rows.map((r) => csvRow([r.icn, r.setId, r.path, r.note])).join('\r\n')}\r\n`;
+const listText = (rows: ReservedIcn[]) => `icn,title,structure,sns,note\r\n${rows.map((r) => csvRow([r.icn, r.title ?? '', r.setId, r.path, r.note])).join('\r\n')}\r\n`;
+
+/** The numbers a reservation of `count` will give, from the first: only the unique identifier counts up. */
+function numbersFrom(first: string, count: number): string[] {
+  const m = /^(.*-)(\d{5})(-.*)$/.exec(first);
+  if (!m) return first ? [first] : [];
+  return Array.from({ length: count }, (_, i) => `${m[1]}${String(Number(m[2]) + i).padStart(5, '0')}${m[3]}`);
+}
 
 /** Set aside a quantity of ICNs for a place in an SNS structure. */
 export function ReserveIcnDialog({ projectId, place, onClose, onDone }: { projectId: string; place: SnsPlace; onClose: () => void; onDone: () => void }) {
   const toast = useUi((s) => s.toast);
   const f = useIcnParts(projectId, place);
   const [quantity, setQuantity] = useState('1'); const [note, setNote] = useState('');
+  const [titles, setTitles] = useState<string[]>([]);
   const [made, setMade] = useState<ReservedIcn[] | null>(null);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const n = Number(quantity); const ok = Number.isInteger(n) && n >= 1 && n <= 100;
@@ -114,7 +122,7 @@ export function ReserveIcnDialog({ projectId, place, onClose, onDone }: { projec
     setBusy(true); setError('');
     try {
       const path = f.p.method === 'mic' ? `${f.p.system}/${f.p.subSystem}${f.p.subSubSystem}/${f.p.assy}` : '';
-      const r = await dmManagerApi.reserveIcns(projectId, { parts: f.p, quantity: n, setId: f.setId, path, note });
+      const r = await dmManagerApi.reserveIcns(projectId, { parts: f.p, quantity: n, setId: f.setId, path, note, titles: Array.from({ length: n }, (_, i) => titles[i] ?? '') });
       setMade(r.reserved); toast(`${r.reserved.length} ICN${r.reserved.length === 1 ? '' : 's'} created`, 'success'); onDone();
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
@@ -125,7 +133,7 @@ export function ReserveIcnDialog({ projectId, place, onClose, onDone }: { projec
       {made ? (
         <div className="v2-stack" data-testid="reserve-result">
           <Callout tone="success" title={`${made.length} ICN${made.length === 1 ? '' : 's'} reserved`}>They are listed as Reserved until a picture is added under each.</Callout>
-          <ul className="dmm-icn-list">{made.map((r) => <li key={r.icn} className="mono" data-testid="reserve-icn">{r.icn}</li>)}</ul>
+          <ul className="dmm-icn-list">{made.map((r) => <li key={r.icn} data-testid="reserve-icn"><span className="mono">{r.icn}</span>{r.title ? <> – {r.title}</> : null}</li>)}</ul>
         </div>
       ) : f.loading ? <Loading /> : !f.p ? <Callout tone="danger">{f.error}</Callout> : (
         <div className="v2-stack" data-testid="reserve-dialog">
@@ -135,6 +143,14 @@ export function ReserveIcnDialog({ projectId, place, onClose, onDone }: { projec
             <Field label="Note (optional)"><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What the pictures are for" /></Field>
           </div>
           <Callout tone={f.problem ? 'danger' : f.next ? 'success' : 'info'} title="First number"><div className="mono dmm-icn-number" data-testid="reserve-next">{f.next || '—'}</div>{f.problem}</Callout>
+          {ok && f.next ? (
+            <fieldset className="dmm-group" data-testid="reserve-titles">
+              <legend>Title of each ICN (optional)</legend>
+              {numbersFrom(f.next, n).map((num, i) => (
+                <Field key={num} label={num}><input className="input" maxLength={120} data-testid="reserve-title" value={titles[i] ?? ''} placeholder="What this picture shows" onChange={(e) => setTitles((t) => { const x = [...t]; x[i] = e.target.value; return x; })} /></Field>
+              ))}
+            </fieldset>
+          ) : null}
           {error ? <Callout tone="danger">{error}</Callout> : null}
         </div>
       )}
@@ -147,13 +163,14 @@ export function NumberUploadDialog({ projectId, files, symbol, onClose, onDone, 
   const toast = useUi((s) => s.toast);
   const f = useIcnParts(projectId, {});
   const [asSymbol, setAsSymbol] = useState(symbol);
+  const [titles, setTitles] = useState<string[]>([]);       // one per file, in order
   const [done, setDone] = useState<Array<{ file: string; icn: string }> | null>(null);
   const [error, setError] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const add = async () => {
     if (!f.p) return;
     setBusy(true); setError([]);
     try {
-      const r = await dmManagerApi.createIcnBatch(projectId, f.p, files, asSymbol);
+      const r = await dmManagerApi.createIcnBatch(projectId, f.p, files, asSymbol, titles);
       setDone(r.added); toast(`Added ${r.added.length} numbered graphic${r.added.length === 1 ? '' : 's'}`, 'success'); onDone();
     } catch (e) { const p = (e as { body?: { problems?: string[] } }).body?.problems; setError(p?.length ? p : [errText(e)]); } finally { setBusy(false); }
   };
@@ -171,7 +188,10 @@ export function NumberUploadDialog({ projectId, files, symbol, onClose, onDone, 
       ) : f.loading ? <Loading /> : !f.p ? <Callout tone="danger">{f.error}</Callout> : (
         <div className="v2-stack" data-testid="num-dialog">
           <p className="faint">Each picture gets the next ICN of these parts. A file already named as a valid ICN keeps its name.</p>
-          <ul className="dmm-icn-list">{files.slice(0, 20).map((x) => <li key={x.name}>{x.name}</li>)}{files.length > 20 ? <li className="faint">and {files.length - 20} more</li> : null}</ul>
+          <ul className="dmm-icn-list dmm-num-titles">{files.slice(0, 20).map((x, i) => (
+            <li key={`${x.name}-${i}`}><span className="v2-trunc" title={x.name}>{x.name}</span>
+              <input className="input" data-testid="num-title" aria-label={`Title of ${x.name}`} placeholder="Title of this ICN (optional)" maxLength={120} value={titles[i] ?? ''} onChange={(e) => setTitles((t) => { const n = [...t]; n[i] = e.target.value; return n; })} /></li>
+          ))}{files.length > 20 ? <li className="faint">and {files.length - 20} more (without a title: add it later from the graphic)</li> : null}</ul>
           {f.fields}
           <label className="check"><input type="checkbox" data-testid="num-symbol" checked={asSymbol} onChange={(e) => setAsSymbol(e.target.checked)} />These are symbols (reusable icons, for text and table cells)</label>
           <Callout tone={f.problem ? 'danger' : f.next ? 'success' : 'info'} title="First number"><div className="mono dmm-icn-number" data-testid="num-next">{f.next || '—'}</div>{f.problem}</Callout>
@@ -189,31 +209,59 @@ export function ReservedIcns({ projectId, can, tick = 0, within, onChanged }: { 
   const input = useRef<HTMLInputElement>(null);
   const target = useRef('');
   const [error, setError] = useState(''); const [busy, setBusy] = useState('');
-  const rows = (data.data?.reserved ?? []).filter((r) => !within?.setId || (r.setId === within.setId && (!within.path || r.path === within.path || r.path.startsWith(`${within.path}/`))));
-  const run = async (key: string, fn: () => Promise<unknown>, done: string) => {
+  const [q, setQ] = useState('');
+  const [editing, setEditing] = useState<{ icn: string; value: string } | null>(null);       // the title being typed
+  const inPlace = (data.data?.reserved ?? []).filter((r) => !within?.setId || (r.setId === within.setId && (!within.path || r.path === within.path || r.path.startsWith(`${within.path}/`))));
+  const needle = q.trim().toLowerCase();
+  const rows = inPlace
+    .filter((r) => !needle || `${r.icn} ${r.title ?? ''} ${r.note} ${r.path.replace(/\//g, '-')}`.toLowerCase().includes(needle))
+    .sort((a, b) => a.path.localeCompare(b.path) || a.icn.localeCompare(b.icn));
+  const run = async (key: string, fn: () => Promise<unknown>, done: string, after?: () => void) => {
     setBusy(key); setError('');
-    try { await fn(); toast(done, 'success'); data.reload(); onChanged?.(); } catch (e) { setError(errText(e)); } finally { setBusy(''); }
+    try { await fn(); toast(done, 'success'); after?.(); data.reload(); onChanged?.(); } catch (e) { setError(errText(e)); } finally { setBusy(''); }
   };
   if (!data.data) return data.error ? <Callout tone="danger">{errText(data.error)}</Callout> : <Loading />;
   return (
     <div className="v2-stack" data-testid="reserved-icns">
       <input ref={input} type="file" hidden accept=".png,.jpg,.jpeg,.gif,.svg,.bmp,.webp" data-testid="reserved-file" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; const icn = target.current; if (file) void run(icn, () => dmManagerApi.createIcn(projectId, icn, file), `Picture added under ${icn}`); }} />
       {error ? <Callout tone="danger">{error}</Callout> : null}
-      {rows.length === 0 ? <EmptyState icon="hash" title="No reserved ICNs">Create ICNs from an SNS entry; they wait here for their pictures.</EmptyState> : (
-        <div className="table-wrap"><table className="table">
-          <thead><tr><th>ICN</th><th>SNS</th><th>Reserved by</th><th><span className="dmm-sr">Actions</span></th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.icn} data-testid="reserved-row">
-              <td><span className="mono">{r.icn}</span> <span className="badge warning">Reserved</span>{r.note ? <div className="faint">{r.note}</div> : null}</td>
-              <td className="mono">{r.path.replace(/\//g, '-') || '—'}</td>
-              <td title={r.at}>{r.byName} · {ago(r.at)}</td>
-              <td className="dmm-row-actions">
-                {can ? <button type="button" className="btn sm" data-testid="reserved-attach" disabled={!!busy} onClick={() => { target.current = r.icn; input.current?.click(); }}>{busy === r.icn ? <Spinner /> : <Icon name="upload" size={14} />}Add picture</button> : null}
-                {can && r.releasable ? <button type="button" className="icon-btn" title="Release this number" aria-label={`Release ${r.icn}`} disabled={!!busy} onClick={() => void run(`r-${r.icn}`, () => dmManagerApi.releaseIcns(projectId, [r.icn]), 'ICN released')}><Icon name="trash" size={14} /></button> : null}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+      {inPlace.length === 0 ? <EmptyState icon="hash" title="No reserved ICNs">Create ICNs from an SNS entry; they wait here for their pictures.</EmptyState> : (
+        <>
+          <div className="dmm-reserved-bar">
+            <input className="input search dmm-find" type="search" placeholder="Search a title, an ICN or an SNS code" aria-label="Search the reserved ICNs" data-testid="reserved-search" value={q} onChange={(e) => setQ(e.target.value)} />
+            <span className="faint" data-testid="reserved-count">{rows.length === inPlace.length ? `${inPlace.length} waiting for a picture` : `${rows.length} of ${inPlace.length} shown`}</span>
+          </div>
+          {rows.length === 0 ? <p className="faint dmm-empty">No reserved ICN matches “{q}”.</p> : (
+            <div className="table-wrap"><table className="table dmm-reserved">
+              <thead><tr><th>Title</th><th>ICN</th><th>SNS</th><th><span className="dmm-sr">Actions</span></th></tr></thead>
+              <tbody>{rows.map((r) => (
+                <tr key={r.icn} data-testid="reserved-row" title={`Reserved by ${r.byName}, ${ago(r.at)}`}>
+                  <td className="dmm-reserved-title">
+                    {editing?.icn === r.icn ? (
+                      <form className="dmm-title-edit" onSubmit={(e) => { e.preventDefault(); const t = editing.value; void run(`t-${r.icn}`, () => dmManagerApi.titleIcn(projectId, r.icn, t), t.trim() ? 'Title saved' : 'Title removed', () => setEditing(null)); }}>
+                        <input className="input" autoFocus maxLength={120} aria-label={`Title of ${r.icn}`} data-testid="reserved-title-input" value={editing.value} placeholder="What this picture shows" onChange={(e) => setEditing({ icn: r.icn, value: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} />
+                        <button type="submit" className="btn sm primary" data-testid="reserved-title-save" disabled={!!busy}>Save</button>
+                        <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
+                      </form>
+                    ) : (
+                      <>
+                        {r.title ? <b data-testid="reserved-title">{r.title}</b> : <span className="faint">No title</span>}
+                        {can && r.releasable ? <button type="button" className="btn sm dmm-title-btn" data-testid="reserved-title-edit" aria-label={r.title ? `Change the title of ${r.icn}` : `Add a title to ${r.icn}`} onClick={() => setEditing({ icn: r.icn, value: r.title ?? '' })}><Icon name={r.title ? 'edit' : 'plus'} size={14} />{r.title ? 'Edit' : 'Add title'}</button> : null}
+                        {r.note ? <div className="faint">{r.note}</div> : null}
+                      </>
+                    )}
+                  </td>
+                  <td><span className="mono dmm-reserved-icn">{r.icn}</span></td>
+                  <td className="mono">{r.path.replace(/\//g, '-') || '—'}</td>
+                  <td className="dmm-row-actions">
+                    {can ? <button type="button" className="btn sm" data-testid="reserved-attach" disabled={!!busy} onClick={() => { target.current = r.icn; input.current?.click(); }}>{busy === r.icn ? <Spinner /> : <Icon name="upload" size={14} />}Add picture</button> : null}
+                    {can && r.releasable ? <button type="button" className="btn sm" title="Give this number back: it never gets a picture" aria-label={`Release ${r.icn}`} disabled={!!busy} onClick={() => void run(`r-${r.icn}`, () => dmManagerApi.releaseIcns(projectId, [r.icn]), 'ICN released')}><Icon name="trash" size={14} />Release</button> : null}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </>
       )}
     </div>
   );

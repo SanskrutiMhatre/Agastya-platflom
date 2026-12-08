@@ -131,7 +131,7 @@ test('ISPL: opens the ISPL editor with the stencil preface, the tables and the f
 test('ISPL: add a plate with a picture and parts, paste rows; Ctrl+S saves valid JSG XML', async () => {
   // a sub-plate of the selected plate, with a picture uploaded through the chooser
   await page.locator('.jsg-plate').first().locator('header input.ref').click();
-  await page.getByRole('button', { name: '+ Sub-plate' }).click();
+  await page.locator('[data-cmd="subplate"]').click();                              // the ribbon: Plates tab
   const plate = page.locator('.jsg-plate').nth(1);
   await expect(plate.locator('header input.ref')).toHaveValue('I-A');
   await plate.locator('header input.ttl').fill('Bridging System');
@@ -139,10 +139,12 @@ test('ISPL: add a plate with a picture and parts, paste rows; Ctrl+S saves valid
   await plate.getByRole('button', { name: '+ picture' }).click();
   await page.locator('dialog input[type=file]').setInputFiles(ART);
   await expect(plate.locator('.jsg-view .pic img')).toHaveCount(1, { timeout: 20_000 });
-  await plate.getByRole('button', { name: '+ part' }).click();
+  const tableCmd = async (cmd: string) => { await page.getByRole('tab', { name: 'Table', exact: true }).click(); await page.locator(`[data-cmd="${cmd}"]`).click(); };
+  await plate.getByText('No parts yet').click();
+  await tableCmd('row+');                                                            // table editing is in the toolbar only
   await plate.locator('.jsg-grid tbody tr, .jsg-grid tr').nth(1).locator('input').nth(4).fill('PONTOON ASSY');
   // WP-35 (GAP-002): the paste box is the application's own dialog, not the browser's prompt
-  await plate.getByRole('button', { name: 'Paste rows' }).click();
+  await tableCmd('paste');
   const paste = page.getByRole('dialog', { name: 'Paste parts' });
   await expect(paste).toContainText('Paste rows copied from a spreadsheet (tab-separated, one part per line).');
   await paste.getByTestId('app-dialog-input').fill('02\tI-A/2\tP\t14/5420-72-058-7194\tDECK ASSY\t25\t28\tAIF4200000000\t\t205,920\t');
@@ -276,3 +278,192 @@ test('ISPL sample and ancillary pages: create the sample, tick pages off, edit t
   await expect(page.getByTestId('jsg-status')).toContainText('appendices');
   await expect(page.locator('[id^="jsg-ap-"]')).toHaveCount(7);
 });
+
+test('UHB: a warning inside a step, a table reference, dragged cells merged, and a section added from its heading', async () => {
+  const made = await api.post('/api/projects', { data: { name: `E2E JSG cells ${Date.now() % 100000}`, format: 'jsg', domain: 'land', manualType: 'uhb' } });
+  const id = (await made.json()).project.id;
+  await page.goto(`/projects/${id}/editor`);
+  const sheet = page.getByTestId('jsg-sheet');
+  await expect(sheet).toBeVisible();
+  const bar = page.locator('.jsg-bar');
+  const cmdTab = async (tab: string, cmd: string) => { await bar.getByRole('tab', { name: tab }).click(); await bar.locator(`[data-cmd="${cmd}"]`).click(); };
+  const item = (name: string) => page.locator('.jsg-menu button', { hasText: name }).first();
+
+  await sheet.locator('.jsg-p').first().click();
+  await cmdTab('Insert', 'table');
+  const table = sheet.locator('table.jsg-table').first();
+  await table.locator('[data-r="1"][data-c="0"]').hover();
+  await page.mouse.down();
+  await table.locator('[data-r="2"][data-c="1"]').hover();
+  await page.mouse.up();
+  await expect(table.locator('.jsg-cellsel')).toHaveCount(4);
+  await cmdTab('Table', 'merge');
+  await expect(table.locator('[data-r="1"][data-c="0"]')).toHaveAttribute('colspan', '2');
+
+  await sheet.locator('.jsg-p').first().click();
+  await cmdTab('Insert', 'list');
+  await item('1. 2. 3.').click();
+  await sheet.locator('.jsg-li .b [contenteditable]').first().click();
+  await page.keyboard.type('Switch off. See ');
+  await cmdTab('Insert', 'xref');
+  await item('Table 1').click();
+  await cmdTab('Insert', 'notice');
+  await item('Warning in this step').click();
+  await expect(sheet.locator('.jsg-li .jsg-notice')).toHaveCount(1);
+  // the toolbar is a ribbon: the tabs, and what the chosen tab offers under them
+  const tabAt = (await bar.getByRole('tab', { name: 'Insert' }).boundingBox())!;
+  expect((await bar.locator('[data-cmd="notice"]').boundingBox())!.y).toBeGreaterThanOrEqual(tabAt.y + tabAt.height);
+  await sheet.locator('.jsg-li .jsg-notice [contenteditable]').click();
+  await page.keyboard.type('High voltage');
+  // a notice in a step is as wide as any other notice
+  await cmdTab('Insert', 'notice');
+  await page.locator('.jsg-menu button', { hasText: /^Note(?!.*step)/ }).first().click();
+  const wide = await sheet.locator('.jsg-notice').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
+  expect(wide.length).toBe(2);
+  expect(Math.abs(wide[0][0] - wide[1][0])).toBeLessThanOrEqual(2);
+  expect(Math.abs(wide[0][1] - wide[1][1])).toBeLessThanOrEqual(2);
+  // a picture in a cell: click it to resize it, and to remove it
+  const cell = table.locator('[data-r="0"][data-c="0"] [contenteditable="true"]').first();
+  const addPicture = async () => {
+    await cell.click();
+    await cmdTab('Table', 'tsymbol');
+    await page.getByLabel('Upload a symbol picture').setInputFiles(ART);
+    await expect(cell.locator('img.doc-symbol')).toHaveCount(1);
+  };
+  await addPicture();
+  await cell.locator('img.doc-symbol').click();
+  const picbar = page.getByRole('toolbar', { name: 'Picture' });
+  await picbar.getByRole('button', { name: 'Make the picture larger' }).click();
+  await expect(cell.locator('img.doc-symbol')).toHaveAttribute('data-height', '6mm');
+  await page.screenshot({ path: path.join(SHOTS, 'uhb-picture.png') });
+  await picbar.getByRole('button', { name: 'Remove this picture' }).click();
+  await expect(cell.locator('img.doc-symbol')).toHaveCount(0);
+  await addPicture();
+  await cell.locator('img.doc-symbol').click();
+  await picbar.getByLabel('Picture height in millimetres').fill('9');
+  await picbar.getByLabel('Picture height in millimetres').press('Enter');
+  await expect(cell.locator('img.doc-symbol')).toHaveAttribute('data-height', '9mm');
+  await sheet.getByRole('button', { name: 'Add a section after this one' }).first().click();
+  await expect(sheet.locator('.jsg-sectionh', { hasText: 'New section' })).toHaveCount(1);
+  await page.screenshot({ path: path.join(SHOTS, 'uhb-cells.png') });
+
+  // the keyboard: Esc selects the notice, Delete removes it, Ctrl+Z brings it back; Delete on a picture removes it
+  const note = sheet.locator('.jsg-notice', { hasNot: page.locator('.jsg-notice-x') });
+  await note.locator('[contenteditable]').click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Delete');
+  await expect(sheet.locator('.jsg-notice')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(sheet.locator('.jsg-notice')).toHaveCount(2);
+  await note.locator('[contenteditable]').click();
+  await page.keyboard.press('Backspace');                                             // it is empty
+  await expect(sheet.locator('.jsg-notice')).toHaveCount(1);
+  await cell.locator('img.doc-symbol').click();
+  await page.keyboard.press('Delete');
+  await expect(cell.locator('img.doc-symbol')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(cell.locator('img.doc-symbol')).toHaveCount(1);
+
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => (await (await api.get(`/api/projects/${id}/jsg`)).json()).xml).toContain('High voltage');
+  const saved = await (await api.get(`/api/projects/${id}/jsg`)).json();
+  expect(saved.report.errors, JSON.stringify(saved.report.findings)).toBe(0);
+  expect(saved.xml).toContain('colspan="2"');
+  expect(saved.xml).toMatch(/<symbol [^>]*height="9mm"/);
+  expect(saved.xml).toMatch(/<xref to="ref-tab-\d+">Table 1<\/xref>/);
+  expect((await api.post(`/api/projects/${id}/jsg/build`)).ok()).toBeTruthy();
+});
+
+test('ISPL: the ribbon has undo and redo and the table commands; cells merge; a note keeps its "Note:" when text is pasted', async () => {
+  const made = await api.post('/api/projects', { data: { name: `E2E ISPL table ${Date.now() % 100000}`, format: 'jsg', domain: 'land', manualType: 'ispl' } });
+  const id = (await made.json()).project.id;
+  await page.goto(`/projects/${id}/editor`);
+  const sheet = page.getByTestId('jsg-sheet'); await expect(sheet).toBeVisible({ timeout: 30_000 });
+  const bar = page.locator('.jsg-bar');
+  const cmd = async (tab: string, name: string) => { await bar.getByRole('tab', { name: tab, exact: true }).click(); await bar.locator(`[data-cmd="${name}"]`).click(); };
+  await expect(bar.locator('[data-cmd="undo"]')).toBeVisible(); await expect(bar.locator('[data-cmd="redo"]')).toBeVisible();
+  await cmd('Insert', 'appendix');
+  const table = sheet.locator('table.jsg-table').last();
+  await expect(sheet.locator('.jsg-grid button')).toHaveCount(0);                    // no table buttons beside the table
+  await table.locator('[data-r="1"][data-c="0"] [contenteditable]').click();
+  await cmd('Table', 'row+');
+  await expect(table.locator('tr')).toHaveCount(3);
+  await table.locator('[data-r="1"][data-c="0"]').hover(); await page.mouse.down();
+  await table.locator('[data-r="2"][data-c="1"]').hover(); await page.mouse.up();
+  await expect(table.locator('.jsg-cellsel')).toHaveCount(4);
+  await cmd('Table', 'merge');
+  await expect(table.locator('[data-r="1"][data-c="0"]')).toHaveAttribute('colspan', '2');
+  await bar.locator('[data-cmd="undo"]').click();
+  await expect(table.locator('[data-r="1"][data-c="0"]')).not.toHaveAttribute('colspan', '2');
+  await bar.locator('[data-cmd="redo"]').click();
+  await expect(table.locator('[data-r="1"][data-c="0"]')).toHaveAttribute('colspan', '2');
+
+  // the parts list: drag over cells, then apply properties to all of them
+  await sheet.locator('.jsg-isplview').first().getByText('No parts yet').click();
+  await cmd('Table', 'row+'); await cmd('Table', 'row+');
+  const parts = sheet.locator('.jsg-parts').first();
+  const partCell = (r: number, c: number) => parts.locator('tr').nth(r + 1).locator('td').nth(c);
+  await partCell(0, 0).hover(); await page.mouse.down(); await partCell(1, 1).hover(); await page.mouse.up();
+  await expect(parts.locator('td.jsg-cellsel')).toHaveCount(4);
+  await cmd('Table', 'tbold');
+  await cmd('Table', 'talign'); await page.locator('.jsg-menu button', { hasText: 'Selected cells: Right' }).click();
+  await expect(parts.locator('td.jsg-cellsel')).toHaveCount(4);
+  await expect(partCell(1, 1).locator('input')).toHaveCSS('font-weight', '700');
+  await page.screenshot({ path: path.join(SHOTS, 'ispl-parts-selected.png') });
+  // columns of the parts list: add one, name it, fill it
+  await partCell(0, 1).locator('input').click();
+  await cmd('Table', 'col+');
+  await page.keyboard.type('Weight');
+  await expect(parts.locator('th').nth(2)).toHaveText('Weight');
+  await partCell(0, 2).locator('input').fill('12 kg');
+  await page.screenshot({ path: path.join(SHOTS, 'ispl-columns.png') });
+
+  await sheet.locator('.jsg-isplview').first().locator('b').first().click();
+  await cmd('Insert', 'note');
+  const note = sheet.locator('.jsg-noterow .jsg-rich').first();
+  await expect(sheet.locator('.jsg-noterow .lab').first()).toHaveText('Note:');
+  await note.click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText('XXXXXXX');
+  await expect(sheet.locator('.jsg-noterow').first()).toContainText(/Note:\s*XXXXXXX/);
+  await page.screenshot({ path: path.join(SHOTS, 'ispl-ribbon.png') });
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => (await (await api.get(`/api/projects/${id}/jsg`)).json()).xml).toContain('Note: XXXXXXX');
+  const saved = await (await api.get(`/api/projects/${id}/jsg`)).json();
+  expect(saved.report.errors, JSON.stringify(saved.report.findings)).toBe(0);
+  expect(saved.xml).toContain('colspan="2"');
+  expect(saved.xml).toContain('format="item:bold,right;plateRef:bold,right"');
+  expect(saved.xml).toContain('<column key="extra1" title="Weight"/>');
+  expect(saved.xml).toContain('extra1="12 kg"');
+  expect((await api.post(`/api/projects/${id}/jsg/build`)).ok()).toBeTruthy();
+});
+
+for (const type of ['uhb', 'ispl'] as const) {
+  test(`JSG ${type}: the cover emblem and supplier logo are chosen or dropped; Settings has no JSS publishing tab`, async () => {
+    const made = await api.post('/api/projects', { data: { name: `E2E JSG logo ${type} ${Date.now() % 100000}`, format: 'jsg', domain: 'land', manualType: type } });
+    const id = (await made.json()).project.id;
+    await page.goto(`/projects/${id}`);
+    await page.getByRole('link', { name: 'Ancillary pages' }).click();
+    const editor = page.getByTestId('jsg-anc-editor');
+    await expect(editor).toBeVisible({ timeout: 30_000 });
+    for (const view of ['Page', 'Form']) {
+      await editor.page().getByRole('group', { name: 'How to edit' }).or(page.getByRole('radiogroup', { name: 'How to edit' })).getByText(view, { exact: true }).click();
+      await expect(editor.getByRole('group', { name: 'Supplier logo' })).toBeVisible();
+      await expect(editor.getByRole('group', { name: 'Emblem picture' })).toBeVisible();
+    }
+    await editor.getByLabel('Supplier logo: upload a picture').setInputFiles(ART);
+    await expect(editor.getByRole('group', { name: 'Supplier logo' }).locator('img')).toBeVisible({ timeout: 20_000 });
+    const data = await page.evaluateHandle(async (b64) => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'emblem-drop.png', { type: 'image/png' })); return dt; }, fs.readFileSync(ART).toString('base64'));
+    await editor.getByRole('group', { name: 'Emblem picture' }).dispatchEvent('drop', { dataTransfer: data });
+    await expect(editor.getByRole('group', { name: 'Emblem picture' }).locator('img')).toBeVisible({ timeout: 20_000 });
+    await page.screenshot({ path: path.join(SHOTS, `${type}-cover-logos.png`) });
+    await page.getByTestId('jsg-anc-save').click();
+    await expect(page.getByTestId('jsg-anc-save')).toBeDisabled({ timeout: 20_000 });
+    const d = await (await api.get(`/api/projects/${id}/jsg`)).json();
+    expect(d.xml).toMatch(/<logo>Media\/[^<]+<\/logo>/); expect(d.xml).toMatch(/<emblem>Media\/[^<]*emblem-drop[^<]*<\/emblem>/i);
+    expect((await api.post(`/api/projects/${id}/jsg/build`)).ok()).toBeTruthy();
+    await page.goto(`/projects/${id}/settings/publishing`);
+    await expect(page).toHaveURL(/\/settings\/general$/);
+    await expect(page.getByRole('tab', { name: 'General' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Publishing' })).toHaveCount(0);
+  });
+}
+

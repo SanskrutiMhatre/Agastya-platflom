@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import '../../styles/pages/structure.css';   // WP-35: this page's styles load with its chunk
 import { useNavigate } from 'react-router-dom';
+import { usePaneWidth } from '../../editors/host/Workspace';
 import { contentApi } from '../../api';
 import { ApiError } from '../../api/client';
 import { jsgApi } from '../../api/jsg';
@@ -50,6 +51,7 @@ export function DocPublicationPage() {
   const rules = useAsync(async () => (jss ? await jssApi.read(id) : null), [id, jss]);     // the stencil's rules (are the chapters and sections the author's?) and its first chapter
   const base = useMemo(() => (codes.data ? buildPublication(codes.data) : null), [codes.data]);
 
+  const structure = usePaneWidth('agastya.pub.structurew', window.innerWidth <= 1280 ? 232 : 264, 200, 560, 'left');     // dragged or moved with the arrow keys
   const [edits, setEditsRaw] = useState<Edit[]>([]);
   // WP-22 (GAP-003): undo is a stack with redo; a new edit clears what could be redone, as in the editors
   const [undone, setUndone] = useState<Edit[]>([]);
@@ -302,10 +304,11 @@ export function DocPublicationPage() {
   const profile = jss ? `JSS ${summary.project.domain === 'naval' ? 'Naval' : 'Land'}${summary.project.manualType ? ` ${summary.project.manualType.toUpperCase()}` : ''} stencil` : `JSG ${summary.project.manualType === 'ispl' ? 'ISPL' : 'UHB'} layout`;
   // UI redesign 2026-11-28 (mockup 4): structure on the left, the built PDF on a themed canvas in the middle, build settings and history on the right
   return (
-    <div className="pub" data-testid="pub-layout">
+    <div className="pub" data-testid="pub-layout" style={{ '--pub-left': `${structure.width}px` } as CSSProperties}>
       <h1 className="pub-sr">Publication</h1>
       <PubTopbar downloadHref={hasBuild ? pdfHref : null} downloadTestId="download-pdf" canBuild={canBuild(can)} busy={busy !== null} onBuild={() => void build()} popout={{ id, kind: summary.project.format === 'jsg' ? 'jsg' : 'jss' }} />
       <PubStatus jobs={jobs} pdf={lastPdf} view={pdfView} busy={busy === 'build'} />
+      <div {...structure.separator('Resize the structure panel', 'pub-rz')} />
       <aside className="pane" aria-label="Publication structure">
         <div className="pane-head">
           <span className="trunc" title={`${view.chapters.length} chapters, ${total} modules`}>Structure</span>

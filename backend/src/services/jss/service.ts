@@ -443,6 +443,8 @@ export const STENCIL_HEADING_FONT = 'Arial Narrow,Arial,Liberation Sans,DejaVu S
  *   chapter.title.align        the other difference: the Land system's chapter titles start at the left, the Naval system's are centred
  *   heading.underline, red.color   the reference underlines every section heading and prints its notices in pure red
  *   roc.layout, abbrev.layout, safety.footer.show   the list stencils' Amendments table, numbered abbreviations and safety warning without the first-aid line (registry: listFrame)
+ *   landscape.*                landscape pages (owner's request of 2026-12-08): the head 20 mm below the top edge and the foot 18 mm above the bottom edge, the text 15 mm under the head's top
+ *                              (the UHB / MM stencils' landscape sections: header 10 mm, top margin 25 mm), head and foot centred; the figure height caps are lowered to the room that leaves
  *   chapter.divider            the list stencils and Part IV have no chapter divider page: the chapter opens with its heading (registry: chapterDivider)
  *   chapter.pageBreak          a page break the author places directly in a chapter (the figure sheet of the SMT / STE list) breaks the page, as it does in a section
  */
@@ -458,6 +460,14 @@ export function layoutParamsFor(type: JssDocType, base: Array<[string, string]>)
   if (!type.coverInbr) set.push(['cover.inbr.show', '0']);
   if (type.listFrame) set.push(['roc.layout', 'amendments'], ['abbrev.layout', 'numbered'], ['safety.footer.show', '0']);
   if (type.chapterDivider === false) set.push(['chapter.divider', '0']);
+  if (!base.some(([n, v]) => n === 'layout.profile' && v === 'xignal-jss')) {
+    set.push(['landscape.margin.top', '20mm'], ['landscape.margin.bottom', '18mm'], ['landscape.body.margin.top', '15mm'], ['landscape.body.margin.bottom', '10mm'], ['landscape.furniture.align', 'center']);
+    // a lower cap a project has set itself is kept
+    for (const [name, max] of [['graphic.cap.landscape.h', 130], ['graphic.cap.a3landscape.h', 215]] as const) {
+      const own = Number(base.find(([n]) => n === name)?.[1]);
+      set.push([name, String(own > 0 && own < max ? own : max)]);
+    }
+  }
   const names = new Set(set.map(([n]) => n));
   return [...base.filter(([n]) => !names.has(n)), ...set];
 }
@@ -490,6 +500,8 @@ export function composeBook(projectId: string, effective: any): { text: string; 
     if (!meta[f]) continue;
     block = block.replace(new RegExp(`<${f}>[^<]*</${f}>`), () => `<${f}>${esc(meta[f])}</${f}>`);   // a function: "$&", "$$", "$'" in a name stay text (PUB-024)
   }
+  // The author's own wording for the cover's "Code No." line (Settings have no such field, so the frame has no element to fill).
+  if (meta.codeNoLabel) block = block.replace('</bookmeta>', () => `<codeNoLabel>${esc(meta.codeNoLabel)}</codeNoLabel></bookmeta>`);
 
   const dir = projectDirFor(projectId);
   const type = jssTypeOfProject(projectId);

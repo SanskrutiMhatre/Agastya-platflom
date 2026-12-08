@@ -80,7 +80,7 @@
                                         <fo:block font-weight="bold"><xsl:value-of select="title"/></fo:block>
                                     </fo:table-cell>
                                 </fo:table-row>
-                                <xsl:for-each select="section">
+                                <xsl:for-each select="section[$divider.section.depth = ''] | descendant::section[$divider.section.depth != ''][not(@split)][count(ancestor::section[not(@split)]) &lt; $divider.section.depth]">
                                     <fo:table-row height="19.8pt">
                                         <fo:table-cell border-bottom="0.5pt solid black"><fo:block/></fo:table-cell>
                                         <fo:table-cell padding="0pt 5.4pt" border-bottom="0.5pt solid black" display-align="center">
@@ -135,7 +135,7 @@
                                   under its parent, and the number-to-title gap
                                   stays identical to every other row.
                                 -->
-                                <xsl:for-each select="section">
+                                <xsl:for-each select="section[$divider.section.depth = ''] | descendant::section[$divider.section.depth != ''][not(@split)][count(ancestor::section[not(@split)]) &lt; $divider.section.depth]">
                                     <fo:table-row>
                                         <fo:table-cell padding="1.5mm" padding-left="8mm"
                                                        border-bottom="0.5pt solid black">
@@ -357,10 +357,14 @@
          falling back to the chapter's own setting. -->
     <xsl:template name="effective-orientation">
         <xsl:variable name="marked" select="(ancestor-or-self::section[@orientation])[last()]"/>
-        <xsl:choose>
-            <xsl:when test="$marked"><xsl:value-of select="$marked/@orientation"/></xsl:when>
-            <xsl:otherwise><xsl:value-of select="ancestor::chapter[1]/@orientation"/></xsl:otherwise>
-        </xsl:choose>
+        <xsl:variable name="value">
+            <xsl:choose>
+                <xsl:when test="$marked"><xsl:value-of select="$marked/@orientation"/></xsl:when>
+                <xsl:otherwise><xsl:value-of select="ancestor::chapter[1]/@orientation"/></xsl:otherwise>
+            </xsl:choose>
+        </xsl:variable>
+        <!-- "portrait" is how a section under a landscape one goes back; it is the same page as no setting at all, so it must not start a run of its own -->
+        <xsl:if test="$value != 'portrait'"><xsl:value-of select="$value"/></xsl:if>
     </xsl:template>
 
     <!--
@@ -550,7 +554,6 @@
                 <fo:list-item-label end-indent="label-end()">
                     <fo:block font-weight="bold" font-size="{$hsize}">
                         <xsl:if test="$hfont != ''"><xsl:attribute name="font-family"><xsl:value-of select="$hfont"/></xsl:attribute></xsl:if>
-                        <xsl:if test="contains(concat(' ', $heading.underline, ' '), concat(' ', $lvl, ' '))"><xsl:attribute name="text-decoration">underline</xsl:attribute></xsl:if>
                         <xsl:call-template name="section-number"/>
                     </fo:block>
                 </fo:list-item-label>

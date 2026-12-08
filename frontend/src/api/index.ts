@@ -31,7 +31,7 @@ export interface PackageDetection { token: string; name: string; format: 's1000d
   archive?: { format: 's1000d' | 'jss' | 'jsg'; domain: string | null; manualType: string | null; name: string } }
 export interface ProjectCard {
   id: string; name: string; type: string; pipeline: 's1000dtofo' | 's1000dtojss'; templateRef: string; folder: string; status: string;
-  format: 's1000d' | 'jss' | 'jsg'; domain: string | null; manualType: string | null; authoring: 'jss-xml' | null; jssDocType: string | null; sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean;
+  format: 's1000d' | 'jss' | 'jsg'; domain: string | null; manualType: string | null; authoring: 'jss-xml' | null; jssDocType: string | null; sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean; headerLogoFile?: string; publisherLogo?: boolean;
   role: ProjectRole; accessVia: 'project' | 'folder' | 'admin' | 'group' | 'auditor'; dmCount: number; hasPdf: boolean;
   /** WP-13 (FE-019): what the signed-in person may do here, computed by the server from its route guards (lib/roles.ts may()). */
   can?: Partial<Record<string, boolean>>;
@@ -88,7 +88,7 @@ export interface ReviewComment { id: number; kind: 'comment' | 'changes'; body: 
 export interface Review { state: ReviewState; round: number; comments: ReviewComment[]; open: number; canComment: boolean }
 
 export type GraphicKind = 'icn' | 'symbol';
-export interface Graphic { name: string; kind: GraphicKind; dir: 'csdb' | 'Media'; size: number; modified: string; usedBy: string[] }
+export interface Graphic { name: string; kind: GraphicKind; dir: 'csdb' | 'Media'; size: number; modified: string; usedBy: string[]; /** the title given to its ICN */ title?: string }
 export interface CirModule { id: string; file: string; title: string | null; infoName: string | null; dmc: string | null; infoCode: string | null; kind: string | null; note: string | null; addedBy: string | null; addedByName: string | null; addedAt: string }
 export interface ConfigField { key: string; label: string; type?: 'text' | 'boolean'; required?: boolean; mono?: boolean; width?: number | string }
 export interface ConfigSpec { id: string; title: string; noun: string; description: string; fields: ConfigField[] }
@@ -151,7 +151,7 @@ export const workspaceApi = {
   createJssSample: (folder?: string, domain: 'land' | 'naval' = 'land') => post<{ project: ProjectCard }>('/api/projects/sample-jss', { folder, domain }).then((r) => r.project),
   createJsgSample: (folder?: string, kind: 'uhb' | 'ispl' = 'uhb') => post<{ project: ProjectCard }>('/api/projects/sample-jsg', { folder, kind }).then((r) => r.project),
   copyProject: (id: string, b: { name?: string; folder?: string }) => post<{ project: ProjectCard }>(`/api/projects/${id}/copy`, b).then((r) => r.project),
-  updateProject: (id: string, b: { name?: string; folder?: string; pipeline?: string; templateRef?: string; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean }) => patch<{ project: ProjectCard }>(`/api/projects/${id}`, b).then((r) => r.project),
+  updateProject: (id: string, b: { name?: string; folder?: string; pipeline?: string; templateRef?: string; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean; headerLogoFile?: string | null; publisherLogo?: boolean }) => patch<{ project: ProjectCard }>(`/api/projects/${id}`, b).then((r) => r.project),
   deleteProject: (id: string, confirmName: string) => del(`/api/projects/${id}?confirm=${encodeURIComponent(confirmName)}`),
   open: (id: string) => post(`/api/projects/${id}/open`),
   summary: (id: string) => get<Summary>(`/api/projects/${id}/summary`),

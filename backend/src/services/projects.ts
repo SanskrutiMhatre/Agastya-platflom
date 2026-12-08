@@ -57,7 +57,7 @@ export interface ProjectCard {
   /** 'jss-xml' when the project's source is a JSS document written in the JSS editor (services/jss); null otherwise. */
   authoring: 'jss-xml' | null; jssDocType: string | null;
   /** Page furniture of S1000D publications: rotated side text in the left margin, and the default header logo. On by default. */
-  sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean; publisherLogo: boolean;
+  sideText: { enabled: boolean; publisher: string; draftNote: boolean }; headerLogo: boolean; /** a picture of the project's own for the header (Media/<name>), '' = the platform's default logo */ headerLogoFile: string; publisherLogo: boolean;
   folder: string; status: string; role: string; accessVia: 'project' | 'folder' | 'admin' | 'group' | 'auditor';
   /** WP-13 (FE-019): what the caller may do here, computed from the route guards (services/permissions.ts). */
   can: Record<string, boolean>;
@@ -87,6 +87,7 @@ export function projectCard(row: any, role: string, via: ProjectCard['accessVia'
     templateRef: pj.templateRef || row.template || 'default',
     sideText: { enabled: pj.sideText?.enabled !== false, publisher: pj.sideText?.publisher ?? '', draftNote: pj.sideText?.draftNote !== false },
     headerLogo: pj.headerLogo !== false,
+    headerLogoFile: typeof pj.headerLogoFile === 'string' ? pj.headerLogoFile : '',
     publisherLogo: pj.publisherLogo !== false,
     format: pj.format || ((pj.type || row.type) === 'JSS' || pj.templateRef === 'uhb' ? 'jss' : 's1000d'),
     domain: pj.domain ?? null,
@@ -280,7 +281,7 @@ export async function createProject(user: User, input: CreateProjectInput): Prom
   return projectCard(store.getProjectRow(id), 'owner', user.role === 'admin' ? 'admin' : 'project');
 }
 
-export async function updateProject(user: User, id: string, patch: { name?: string; folder?: string; pipeline?: string; templateRef?: string; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean; publisherLogo?: boolean }): Promise<ProjectCard> {
+export async function updateProject(user: User, id: string, patch: { name?: string; folder?: string; pipeline?: string; templateRef?: string; sideText?: { enabled?: boolean; publisher?: string; draftNote?: boolean }; headerLogo?: boolean; headerLogoFile?: string | null; publisherLogo?: boolean }): Promise<ProjectCard> {
   const row = store.getProjectRow(id);
   if (!row) throw notFound();
   assertNotCir(id, 'change');
@@ -296,6 +297,12 @@ export async function updateProject(user: User, id: string, patch: { name?: stri
   }
   if (patch.sideText && typeof patch.sideText === 'object') updateProjectJson(id, (pj) => { const s = patch.sideText!; pj.sideText = { ...(pj.sideText ?? {}), ...(s.enabled !== undefined ? { enabled: s.enabled === true } : {}), ...(s.draftNote !== undefined ? { draftNote: s.draftNote === true } : {}), ...(s.publisher !== undefined ? { publisher: String(s.publisher).slice(0, 120) } : {}) }; });
   if (patch.headerLogo !== undefined) updateProjectJson(id, (pj) => { pj.headerLogo = patch.headerLogo === true; });
+  if (patch.headerLogoFile !== undefined) {
+    // a picture of the project's own (uploaded to Media), or null for the platform's default logo
+    const rel = patch.headerLogoFile === null || patch.headerLogoFile === '' ? '' : String(patch.headerLogoFile);
+    if (rel && !(/^Media\/[A-Za-z0-9][A-Za-z0-9._ -]{0,100}\.(png|jpe?g|svg)$/i.test(rel) && fs.existsSync(path.join(projectDirFor(id), rel)))) throw bad('The header logo must be a PNG, JPEG or SVG picture in the project\'s Media folder.', 'BAD_HEADER_LOGO');
+    updateProjectJson(id, (pj) => { if (rel) pj.headerLogoFile = rel; else delete pj.headerLogoFile; });
+  }
   if (patch.publisherLogo !== undefined) updateProjectJson(id, (pj) => { pj.publisherLogo = patch.publisherLogo === true; });
   if (patch.pipeline !== undefined) {
     updateProjectJson(id, (pj) => { pj.pipeline = patch.pipeline === 's1000dtofo' ? 's1000dtofo' : 's1000dtojss'; });

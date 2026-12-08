@@ -394,3 +394,20 @@ test('Xignal cover: the publisher logo is the title page own one, else the platf
   // any other layout keeps its own publisher block, and ignores the default
   assert.ok(!render(PM(''), { 'frontmatter.style': 's1000d', ...DEF }).includes('_publisher-logo.png'));
 });
+
+test('Xignal cover: the intro name, short title, product and notices of the title page are printed, in the order of the page', { skip: SKIP }, () => {
+  const rich = COVER
+    .replace('<pmTitle>', '<productIntroName><name>Intro Name Line</name></productIntroName><pmTitle>')
+    .replace('</pmTitle>', '</pmTitle><shortPmTitle>Short Title Line</shortPmTitle>')
+    .replace('<productIllustration>', '<productAndModel><productName><name>Radar</name></productName><productModel><modelName><name>RX-9</name></modelName></productModel></productAndModel><productIllustration>')
+    .replace('</frontMatterTitlePage>', '<frontMatterInfo><title>Notice heading</title><reducedPara>First notice paragraph.</reducedPara><reducedPara>Second notice paragraph.</reducedPara></frontMatterInfo><frontMatterInfo><reducedPara>A second block.</reducedPara></frontMatterInfo></frontMatterTitlePage>');
+  const fo = render(PM(rich), { 'layout.profile': 'xignal', 'frontmatter.style': 's1000d' });
+  const cover = sequences(fo)[0];
+  const at = (t) => { const i = cover.indexOf(t); assert.ok(i >= 0, `"${t}" is on the cover`); return i; };
+  const order = ['Intro Name Line', 'Cover Title From DM', 'Short Title Line', 'TST-1234Y-00001-00', 'Issue No.', 'Radar - RX-9', 'Publisher:', 'Notice heading', 'First notice paragraph.', 'Second notice paragraph.', 'A second block.'].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'in the order of the page');
+  assert.equal(count(fo, 'font-size="24pt"'), 1, 'only the title is set large');
+  // a title page with none of these prints what it always did
+  const plain = sequences(render(PM(COVER), { 'layout.profile': 'xignal', 'frontmatter.style': 's1000d' }))[0];
+  assert.doesNotMatch(plain, /Intro Name Line|Short Title Line|Notice heading/);
+});

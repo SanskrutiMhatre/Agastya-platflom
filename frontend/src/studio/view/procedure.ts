@@ -7,7 +7,7 @@
 import { elementChildren } from '../core/xml';
 import type { Renderer } from './render';
 
-export interface RequirementKind { name: string; label: string }
+export interface RequirementKind { name: string; label: string; /** the entry is made with its remark too (every cell of the row is there) */ withRemark?: boolean }
 export interface RequirementSection {
   /** the element that holds the items (the section itself, or a group under it) */
   group: string | null;
@@ -31,9 +31,9 @@ export const REQUIREMENT_SECTIONS: Record<string, RequirementSection> = {
       { name: 'reqCondExternalPub', label: 'Condition with an external publication' },
     ],
   },
-  reqSupportEquips: { group: 'supportEquipDescrGroup', none: 'noSupportEquips', columns: EQUIPMENT_COLUMNS, addLabel: 'Add support equipment', empty: 'No support equipment', items: [{ name: 'supportEquipDescr', label: 'Support equipment' }] },
-  reqSupplies: { group: 'supplyDescrGroup', none: 'noSupplies', columns: EQUIPMENT_COLUMNS, addLabel: 'Add supplies', empty: 'No consumables, materials or expendables', items: [{ name: 'supplyDescr', label: 'Consumable, material or expendable' }] },
-  reqSpares: { group: 'spareDescrGroup', none: 'noSpares', columns: EQUIPMENT_COLUMNS, addLabel: 'Add spares', empty: 'No spares', items: [{ name: 'spareDescr', label: 'Spare' }] },
+  reqSupportEquips: { group: 'supportEquipDescrGroup', none: 'noSupportEquips', columns: EQUIPMENT_COLUMNS, addLabel: 'Add support equipment', empty: 'No support equipment', items: [{ name: 'supportEquipDescr', label: 'Support equipment' }, { name: 'supportEquipDescr', label: 'Support equipment with a remark', withRemark: true }] },
+  reqSupplies: { group: 'supplyDescrGroup', none: 'noSupplies', columns: EQUIPMENT_COLUMNS, addLabel: 'Add supplies', empty: 'No consumables, materials or expendables', items: [{ name: 'supplyDescr', label: 'Consumable, material or expendable' }, { name: 'supplyDescr', label: 'Consumable, material or expendable with a remark', withRemark: true }] },
+  reqSpares: { group: 'spareDescrGroup', none: 'noSpares', columns: EQUIPMENT_COLUMNS, addLabel: 'Add spares', empty: 'No spares', items: [{ name: 'spareDescr', label: 'Spare' }, { name: 'spareDescr', label: 'Spare with a remark', withRemark: true }] },
   reqSafety: {
     group: 'safetyRqmts', none: 'noSafety', columns: [], addLabel: 'Add safety condition', empty: 'No safety requirements',
     items: [{ name: 'warning', label: 'Warning' }, { name: 'caution', label: 'Caution' }, { name: 'note', label: 'Note' }],

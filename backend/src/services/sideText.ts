@@ -58,6 +58,16 @@ function publisherName(projectId: string, root: string, s: SideTextSettings): st
 }
 
 /**
+ * The header logo a project chose for itself (project.json `headerLogoFile`: a picture in the project's Media folder), as a path relative to the project;
+ * undefined when none is set or the file is not there (the platform's default logo is used then). Only a plain Media/<name>.png|jpg|jpeg|svg is accepted.
+ */
+export function projectHeaderLogo(pj: { headerLogoFile?: unknown }, projectDir: string): string | undefined {
+  const rel = typeof pj.headerLogoFile === 'string' ? pj.headerLogoFile.trim() : '';
+  if (!/^Media\/[A-Za-z0-9][A-Za-z0-9._ -]{0,100}\.(png|jpe?g|svg)$/i.test(rel)) return undefined;
+  return fs.existsSync(path.join(projectDir, rel)) ? rel : undefined;
+}
+
+/**
  * Stylesheet parameters for one build. `released`: the publication has an approved release (no draft note). Writes the default logo into the build directory
  * (a build artefact, like _watermark.svg) when it is used. Returns nothing at all for a project that switched the side text off and has its own logo.
  */
@@ -72,7 +82,9 @@ export function furnitureParams(projectId: string, opts: { released: boolean; di
     if (draft) out.push(['side.text.1', draft]);
     if (pub) out.push(['side.text.2', pub]);
   }
-  if (pj.headerLogo !== false && fs.existsSync(LOGO_SOURCE)) {
+  const own = projectHeaderLogo(pj, opts.dir);
+  if (pj.headerLogo !== false && own) out.push(['header.logo.uri', own]);
+  else if (pj.headerLogo !== false && fs.existsSync(LOGO_SOURCE)) {
     try { fs.copyFileSync(LOGO_SOURCE, path.join(opts.dir, DEFAULT_LOGO_FILE)); out.push(['header.logo.uri', DEFAULT_LOGO_FILE]); } catch { /* no logo this time */ }
   }
   return out;

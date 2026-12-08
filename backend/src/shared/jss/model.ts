@@ -47,8 +47,9 @@ export interface Chapter { k: 'chapter'; number: number; id?: string; title: str
 export const META_FIELDS: Array<{ key: string; label: string; hint?: string }> = [
   { key: 'bookName', label: 'Title of the publication', hint: 'Printed in the running head of every page' },
   { key: 'systemName', label: 'System name', hint: 'The equipment this publication is for ("FOR ...")' },
-  { key: 'codeNo', label: 'Code No.', hint: 'Printed at the top left of the cover' },
+  { key: 'codeNo', label: 'Code No.', hint: 'Printed at the top of the cover' },
   { key: 'revNo', label: 'Rev No.', hint: 'Printed under the Code No.' },
+  { key: 'codeNoLabel', label: 'Cover wording for "Code No."', hint: 'Leave empty to print "Code No.", or type your own, for example "Doc No."' },
   { key: 'security', label: 'Security classification', hint: 'RESTRICTED, CONFIDENTIAL ...' },
   { key: 'publicationNo', label: 'Publication No.' },
   { key: 'inbrNo', label: 'INBR No.' },

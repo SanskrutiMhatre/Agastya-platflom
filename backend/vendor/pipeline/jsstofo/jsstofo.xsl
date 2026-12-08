@@ -228,6 +228,14 @@
     <xsl:param name="chapter.title.align">left</xsl:param>
     <xsl:param name="heading.underline"/>
 
+    <!-- Landscape pages (A4 and A3) may stand their head and foot differently from the portrait ones: the page margins and the room the head and foot take. Empty (the default) = as portrait. -->
+    <xsl:param name="landscape.margin.top"/>
+    <xsl:param name="landscape.margin.bottom"/>
+    <xsl:param name="landscape.body.margin.top"/>
+    <xsl:param name="landscape.body.margin.bottom"/>
+    <!-- center = the running head and foot of a landscape page are centred instead of standing on the outer edge. Empty (the default) = outer edge. -->
+    <xsl:param name="landscape.furniture.align"/>
+
     <!-- ==================================================================== -->
     <!--                         CONTENT PARAMETERS                            -->
     <!-- ==================================================================== -->
@@ -280,6 +288,8 @@
          top-level sections of each chapter, as the stencil does; raise it to
          include subsections. -->
     <xsl:param name="toc.section.depth">1</xsl:param>
+    <!-- How far down the topic list of a chapter's divider page goes, counted as toc.section.depth (1 = 1.1 only, 2 = also 1.1.1, 3 = also 1.1.1.1). Empty (the default) = 2, as before. -->
+    <xsl:param name="divider.section.depth"/>
 
     <!-- List spacing, all tunable from Settings > Lists. Values are plain mm
          numbers (no unit), so the stylesheet can do the indent arithmetic.

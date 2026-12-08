@@ -117,13 +117,15 @@ export const JSS_CSS = `
 
 .jss-figure { text-align: center; margin: 4mm 0 5mm; }
 .jss-figure img { max-width: 100%; max-height: 170mm; display: inline-block; }
-.jss-figure .jss-imgbox { border: 1px dashed var(--sheet-guide); padding: 3mm; display: inline-block; max-width: 100%; }
+.jss-figure .jss-imgbox { position: relative; border: 1px dashed var(--sheet-guide); padding: 3mm; display: inline-block; max-width: 100%; }
+.jss-rz { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: var(--accent); border: 2px solid var(--sheet); border-radius: 3px; cursor: nwse-resize; touch-action: none; }
 .jss-figure .jss-missing { color: var(--sheet-error); font-size: 10pt; padding: 8mm; }
 .jss-legend { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 8mm; text-align: left; font-size: 10pt; margin-top: 2mm; }
 .jss-legend .row { display: flex; gap: 2mm; align-items: baseline; }
 .jss-legend .row b { min-width: 7mm; }
-.jss-ftools { display: none; gap: 6px; flex-wrap: wrap; justify-content: center; font-family: system-ui, sans-serif; font-size: 12px; margin-bottom: 2mm; align-items: center; }
-.jss-block:focus-within .jss-ftools, .jss-figure:hover .jss-ftools { display: flex; }
+/* the row keeps its room while hidden: appearing on hover must not push the picture (and its resize corner) away from the mouse */
+.jss-ftools { display: flex; visibility: hidden; gap: 6px; flex-wrap: wrap; justify-content: center; font-family: system-ui, sans-serif; font-size: 12px; margin-bottom: 2mm; align-items: center; }
+.jss-block:focus-within .jss-ftools, .jss-figure:hover .jss-ftools { visibility: visible; }
 .jss-ftools button, .jss-ftools input { border: 1px solid var(--border-strong); background: var(--bg-elev); color: var(--text); border-radius: 5px; padding: 2px 7px; font: inherit; }
 .jss-ftools input { width: 90px; }
 
@@ -139,6 +141,8 @@ export const JSS_CSS = `
 .jss-notice .txt > .jss-para { margin: 0 0 1.5mm; }
 .jss-pb { border-top: 1px dashed var(--sheet-placeholder); margin: 5mm 0; text-align: center; font: 10px system-ui, sans-serif; color: var(--sheet-hint); line-height: 0; }
 .jss-pb span { background: var(--sheet); padding: 0 8px; }
+.jss-pb button { margin-left: 4px; padding: 2px 8px; line-height: 1.4; vertical-align: middle; font: 11px system-ui, sans-serif; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-elev); color: var(--text); cursor: pointer; }
+.jss-pb:focus { outline: 2px solid var(--sheet-sel-edge); outline-offset: 6px; }
 .jss-problem-mark { position: absolute; left: -9mm; top: 0; font: 700 11px system-ui, sans-serif; width: 6mm; text-align: center; border-radius: 3px; color: var(--sheet-on-band); }
 .jss-has-error > .jss-problem-mark.e { background: var(--sheet-mark-error); } .jss-has-warn > .jss-problem-mark.w { background: var(--sheet-mark-warning); }
 .jss-flash { animation: jss-flash 1.6s ease-out; }

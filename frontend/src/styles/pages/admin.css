@@ -28,8 +28,6 @@
    .select, .field, .row, .stack, .faint) come from styles/components.css unchanged; this block holds only what the admin mockup adds in its
    own <style> (.adm-cols, .hh, .swatches, .disk) and the few layout helpers of these pages. Scoped to `.adm`; colours are tokens only.
    ========================================================================= */
-/* the mockup .page: content-max includes the side padding, so the content is 64 px narrower than the shared .v2-page makes it on a wide screen */
-.v2-page.adm { padding-left: max(var(--space-8), calc((100% - var(--content-max)) / 2 + var(--space-8))); padding-right: max(var(--space-8), calc((100% - var(--content-max)) / 2 + var(--space-8))); }
 @media (max-width: 1180px) { .v2-page.adm { padding-left: var(--space-5); padding-right: var(--space-5); } }
 .adm .page-head h1, .adm .page-head h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
 .adm .page-head p { margin-bottom: 0; }

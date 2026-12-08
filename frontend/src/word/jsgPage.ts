@@ -2,6 +2,7 @@
 // stylesheets print with marks keeps its bold, italic, underline and symbols; table cells and cover lines are plain words. The test ids and field
 // names are those of the form view, so both say the same thing.
 
+import { COVER_PICTURES, pictureField } from '../jsg/shared';
 import { inlineHtml, readInline } from '../jsg/editor';
 import { META_FIELDS, newPara, text, type Align, type Front, type Inline, type JsgDoc, type List, type Para } from '../jsg/model';
 import type { SymbolHost } from '../lib/symbols';
@@ -124,6 +125,10 @@ export function mountJsgPage(host: HTMLElement, o: JsgPageOptions): { destroy():
         for (const f of META_FIELDS) {
           if (skip.includes(f.key)) continue;
           const row = make('div', 'wp-cover-row');
+          if (o.symbols && COVER_PICTURES.includes(f.key)) {
+            row.append(make('span', 'wp-cover-label', f.label), pictureField(f.label, () => o.doc.meta[f.key] ?? '', (v) => { o.doc.meta[f.key] = v; o.touch(); }, o.readOnly, { uploadGraphic: (file) => o.symbols!.uploadGraphic(file), url: o.imageUrl }));
+            box.append(row); continue;
+          }
           row.append(make('span', 'wp-cover-label', f.label), words(f.label, () => o.doc.meta[f.key] ?? '', (v) => { o.doc.meta[f.key] = v; }, { cls: `wp-cover-${f.key}`, ph: f.hint ?? f.label }));
           box.append(row);
         }

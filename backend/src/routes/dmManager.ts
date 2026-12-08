@@ -13,7 +13,7 @@ import { isS1000dProject } from '../services/projects';
 import { versionGuard } from '../services/versionGuard';
 import * as M from '../services/dmManager';
 import * as P from '../services/publications';
-import { checkIcn, icnHolder, icnParts, listReserved, nextIcn, picturesStored, releaseIcns, reserveIcns } from '../services/icn';
+import { checkIcn, icnHolder, icnParts, listReserved, nextIcn, picturesStored, releaseIcns, reserveIcns, setIcnTitle } from '../services/icn';
 import { readTemplate, writeTemplate } from '../services/procedTemplate';
 import * as publisher from '../services/publisher';
 import { readMark } from '../services/watermarkMark';
@@ -67,7 +67,7 @@ export function registerDmManagerRoutes(app: Express): void {
       const place = placeGraphic(req.project.id, `${icn}${ext}`, 'icn');
       if (fs.existsSync(place.abs)) throw new HttpError(409, `${icn} is already used by a graphic of this project (${place.name}).`, 'DUPLICATE');
       fs.copyFileSync(String(file.path), place.abs);
-      picturesStored(req.project.id, [place.name], req.body?.symbol === 'true');
+      picturesStored(req.project.id, [place.name], req.body?.symbol === 'true', { [place.name.replace(/\.[^.]+$/, '').toLowerCase()]: String(req.body?.title ?? '') });
       log(req, 'graphics.added', { files: [place.name] });
       res.status(201).json({ icn, name: place.name, graphics: listGraphics(req.project.id).length });
     } finally { discard(file ? [file] : []); }
@@ -95,12 +95,15 @@ export function registerDmManagerRoutes(app: Express): void {
       }
       if (problems.length) throw new HttpError(400, 'Nothing was added.', 'GRAPHICS_REFUSED', { problems });
       const added: Array<{ file: string; icn: string; name: string }> = [];
-      for (const f of files) {
+      // one title per file, in the order of the files (a JSON list; a file without one has none)
+      let titles: unknown[] = [];
+      try { const t = JSON.parse(String(req.body?.titles ?? '[]')); if (Array.isArray(t)) titles = t; } catch { /* no titles */ }
+      for (const [i, f] of files.entries()) {
         // a file already named as an ICN keeps its (checked) name; every other gets the next number, which the file just stored takes out of play
         const icn = /^ICN-/i.test(f.originalname) ? f.originalname.replace(/\.[^.]+$/, '').toUpperCase() : nextIcn(req.project.id, parts).icn;
         const place = placeGraphic(req.project.id, `${icn}${path.extname(f.originalname).toLowerCase()}`, 'icn');
         fs.copyFileSync(String(f.path), place.abs);
-        picturesStored(req.project.id, [place.name], symbol);
+        picturesStored(req.project.id, [place.name], symbol, { [place.name.replace(/\.[^.]+$/, '').toLowerCase()]: String(titles[i] ?? '') });
         added.push({ file: f.originalname, icn, name: place.name });
       }
       log(req, 'graphics.added', { files: added.map((a) => a.name) });
@@ -114,7 +117,7 @@ export function registerDmManagerRoutes(app: Express): void {
     const me = actorFor(req);
     const setId = String(req.body?.setId ?? '');
     if (setId) M.assertSnsSet(req.project.id, setId, me);
-    const made = reserveIcns(req.project.id, icnParts(req.body?.parts ?? {}), req.body?.quantity, { setId, path: String(req.body?.path ?? ''), note: String(req.body?.note ?? '').trim() }, me);
+    const made = reserveIcns(req.project.id, icnParts(req.body?.parts ?? {}), req.body?.quantity, { setId, path: String(req.body?.path ?? ''), note: String(req.body?.note ?? '').trim(), titles: Array.isArray(req.body?.titles) ? (req.body.titles as unknown[]).slice(0, 100).map((t) => String(t ?? '')) : [] }, me);
     log(req, 'icn.reserved', { count: made.length, first: made[0].icn });
     res.status(201).json({ reserved: made });
   }));
@@ -123,6 +126,12 @@ export function registerDmManagerRoutes(app: Express): void {
     const released = releaseIcns(req.project.id, icns, actorFor(req));
     log(req, 'icn.released', { count: released });
     res.json({ released });
+  }));
+
+  app.post(`${base}/icn/title`, view('editor', 'graphics.write'), s1000d, wrap((req, res) => {
+    const made = setIcnTitle(req.project.id, String(req.body?.icn ?? ''), req.body?.title, actorFor(req));
+    log(req, 'icn.titled', { icn: made.icn, cleared: !made.title });
+    res.json(made);
   }));
 
   // ── the procedural data module template ────────────────────────────────

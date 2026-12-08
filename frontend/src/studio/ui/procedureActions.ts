@@ -22,10 +22,11 @@ function caretIn(ed: DocumentEditor, el: Element): ModelSelection {
   return ops.caret(ops.startOf(text, g));
 }
 
-function add(ed: DocumentEditor, section: Element, kind: string): void {
+function add(ed: DocumentEditor, section: Element, kind: string, withRemark = false): void {
   let made: Element | null = null;
   ed.exec(`Add <${kind}>`, () => {
     made = addEntry(section, newEntry(ed.doc.xml, kind, defaults(ed), (n) => ops.createSkeleton(ed.doc.xml, ed.grammar, n)), ed.grammar);
+    if (withRemark) addField(made, 'remarks', defaults(ed), ed.grammar);
     return caretIn(ed, made);
   });
   const entry = made as Element | null;
@@ -53,9 +54,9 @@ export function runProcedureAction(ed: DocumentEditor, button: HTMLElement, targ
     case 'add': {
       const s = section(); const def = REQUIREMENT_SECTIONS[s.nodeName];
       const kinds = def.items.filter((k) => !g || g.has(k.name));
-      if (kinds.length === 1) { add(ed, s, kinds[0].name); return; }
+      if (kinds.length === 1) { add(ed, s, kinds[0].name, kinds[0].withRemark); return; }
       const r = button.getBoundingClientRect();
-      ed.app.popupMenu(r.left, r.bottom + 4, kinds.map((k) => ({ label: k.label, detail: `<${k.name}>`, run: () => add(ed, s, k.name) })));
+      ed.app.popupMenu(r.left, r.bottom + 4, kinds.map((k) => ({ label: k.label, detail: `<${k.name}>`, run: () => add(ed, s, k.name, k.withRemark) })));
       return;
     }
     case 'remove': {

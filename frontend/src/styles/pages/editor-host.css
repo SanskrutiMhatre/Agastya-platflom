@@ -306,24 +306,30 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
    chosen section's buttons), the sheet, and its Problems drawer as the mockup's 148 px Problems panel under the sheet */
 .ed .jss-root { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface-canvas); }
 .ed .jss-root > .jss-main { flex: 1; min-height: 0; display: flex; }
-.ed .jss-root .jss-toolbar { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 2px; height: 36px; min-height: 36px; padding: 0 var(--space-2); background: var(--surface-panel); border-bottom: 1px solid var(--border-default); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; flex: none; }
-.ed .jss-root .jss-tabs { display: flex; align-items: center; gap: 2px; flex: none; height: 100%; padding: 0; border: 0; background: none; }
-.ed .jss-root .jss-quick { display: flex; align-items: center; gap: 2px; padding-right: var(--space-1h); margin-right: var(--space-1h); border-right: 1px solid var(--border-default); height: 18px; }
-.ed .jss-root .jss-tab { height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-medium); position: static; }
-.ed .jss-root .jss-tab:hover { background: var(--surface-hover); color: var(--text-primary); }
-.ed .jss-root .jss-tab.on { background: var(--surface-selected); color: var(--text-link); border: 0; }
-.ed .jss-root .jss-tab.on::after { content: none; }
-.ed .jss-root .jss-panels { display: flex; align-items: center; height: 100%; background: none; flex: none; margin-left: var(--space-1h); padding-left: var(--space-1h); border-left: 1px solid var(--border-default); height: 18px; overflow: visible; }
-.ed .jss-root .jss-panel { display: flex; align-items: center; flex-wrap: nowrap; gap: 0; min-height: 0; padding: 0; }
-.ed .jss-root .jss-panel[hidden] { display: none; }
-.ed .jss-root .jss-tgroup { display: flex; flex-direction: row; align-items: center; gap: 0; padding: 0; margin: 0; border: 0; }
-.ed .jss-root .jss-tgroup + .jss-tgroup::before { content: ""; width: 1px; height: 18px; background: var(--border-default); margin: 0 var(--space-1h); }
-.ed .jss-root .jss-tbtns { display: flex; align-items: center; gap: 2px; }
-.ed .jss-root .jss-tlabel { display: none; }
-.ed .jss-root .jss-tb { height: 28px; min-width: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font-size: var(--fs-sm); white-space: nowrap; }
-.ed .jss-root .jss-tb:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
-.ed .jss-root .jss-tb.on { background: var(--surface-selected); color: var(--text-link); }
-.ed .jss-root .jss-tb:disabled { color: var(--text-disabled); }
+
+/* ---------------------------------------------------------------- the toolbar of the JSS and JSG editors, one design for both: a row with
+   Undo / Redo and the sections, under it the chosen section's commands in named groups, wrapping so that none is ever cut off */
+.ed .jss-root .jss-toolbar, .ed .jsg-bar.jsg-tabbed { display: flex; flex-direction: column; align-items: stretch; flex: none; gap: 0; height: auto; min-height: 0; padding: 0; overflow: visible; background: var(--surface-panel); border-bottom: 1px solid var(--border-default); box-shadow: var(--shadow-1); }
+.ed :is(.jss-tabs, .jsg-tabs) { display: flex; align-items: stretch; flex-wrap: wrap; gap: var(--space-1); min-height: 36px; padding: 0 var(--space-3); background: none; border: 0; border-bottom: 1px solid var(--border-subtle); }
+.ed :is(.jss-quick, .jsg-quick) { display: flex; align-items: center; gap: 2px; margin: 0 var(--space-2) 0 0; padding-right: var(--space-2); border-right: 1px solid var(--border-default); }
+.ed .jss-root .jss-tab, .ed .jsg-bar .jsg-tab { position: relative; height: auto; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; background: none; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.ed .jss-root .jss-tab:hover, .ed .jsg-bar .jsg-tab:hover { background: var(--surface-hover); color: var(--text-primary); }
+.ed .jss-root .jss-tab.on, .ed .jsg-bar .jsg-tab.on { background: var(--surface-selected); color: var(--text-link); border: 0; }
+.ed .jss-root .jss-tab.on::after, .ed .jsg-bar .jsg-tab.on::after { content: ""; position: absolute; left: var(--space-2); right: var(--space-2); bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.ed :is(.jss-panels, .jsg-panels) { display: block; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
+.ed :is(.jss-panel, .jsg-panel) { display: flex; align-items: stretch; flex-wrap: wrap; gap: var(--space-1h); min-height: 0; padding: var(--space-1h) var(--space-2) var(--space-1); }
+.ed :is(.jss-panel, .jsg-panel)[hidden] { display: none; }
+.ed :is(.jss-tgroup, .jsg-tgroup) { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: var(--space-1); margin: 0; padding: var(--space-1) var(--space-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-canvas); }
+.ed :is(.jss-tbtns, .jsg-tbtns) { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.ed .jss-root .jss-tlabel, .ed .jsg-bar .jsg-tlabel { display: block; font-size: var(--fs-2xs); font-weight: var(--fw-medium); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); }
+.ed .jss-root .jss-tb, .ed .jsg-bar .jsg-tb { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); height: 30px; min-width: 28px; padding: 0 var(--space-1h); border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--text-primary); font-size: var(--fs-sm); white-space: nowrap; }
+.ed :is(.jss-tb, .jsg-tb) > .icon { flex: none; color: var(--text-link); }
+.ed .jss-root .jss-tb:hover:not(:disabled), .ed .jsg-bar .jsg-tb:hover:not(:disabled) { background: var(--surface-panel); border-color: var(--border-default); box-shadow: var(--shadow-1); color: var(--text-primary); }
+.ed .jss-root .jss-tb.on, .ed .jsg-bar .jsg-tb.on { background: var(--surface-selected); color: var(--text-link); }
+.ed .jss-root .jss-tb:disabled, .ed .jsg-bar .jsg-tb:disabled { color: var(--text-disabled); }
+.ed :is(.jss-tb, .jsg-tb):disabled > .icon { color: var(--text-disabled); }
+.ed .jss-root .jss-thint, .ed .jsg-bar .jsg-thint { align-self: center; max-width: 52ch; font-size: var(--fs-xs); color: var(--text-secondary); white-space: normal; }
+
 .ed .jss-root .jss-scroll, .ed .jss-root .jss-source { flex: 1; min-height: 0; background: var(--surface-canvas); }
 .ed .jss-root .jss-problems { flex: none; background: var(--surface-panel); border-top: 1px solid var(--border-default); max-height: var(--problems-h); display: flex; flex-direction: column; overflow: hidden; margin: 0; }
 .ed .jss-root .jss-problems[open] { height: var(--problems-h); }
@@ -345,24 +351,7 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .ed .jsg-ed { background: var(--surface-canvas); height: 100%; }
 .ed .jsg-main { min-width: 0; }
 .ed .jsg-bar { background: var(--surface-panel); border-bottom: 1px solid var(--border-default); order: 0; padding: 0 var(--space-2); min-height: 36px; }
-.ed .jsg-bar.jsg-tabbed { display: flex; align-items: center; flex-wrap: nowrap; height: 36px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; padding: 0 var(--space-2); }
-.ed .jsg-bar .jsg-tabs { display: flex; align-items: center; gap: 2px; padding: 0 var(--space-1h) 0 0; margin-right: var(--space-1h); border: 0; border-right: 1px solid var(--border-default); height: 18px; flex: none; }
-.ed .jsg-bar .jsg-tab { height: 28px; margin: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-.ed .jsg-bar .jsg-tab:hover { background: var(--surface-hover); color: var(--text-primary); }
-.ed .jsg-bar .jsg-tab.on { background: var(--surface-selected); color: var(--text-link); border: 0; }
-.ed .jsg-bar .jsg-panels { display: flex; align-items: center; background: none; flex: none; }
-.ed .jsg-bar .jsg-panel { display: flex; align-items: center; flex-wrap: nowrap; gap: 2px; min-height: 0; padding: 0; }
-.ed .jsg-bar .jsg-panel[hidden] { display: none; }
-.ed .jsg-bar button { height: 28px; border-radius: var(--radius-md); white-space: nowrap; }
-.ed .jsg-bar .jsg-quick { display: flex; align-items: center; gap: 2px; margin: 0 var(--space-1h) 0 0; padding-right: var(--space-1h); border-right: 1px solid var(--border-default); height: 18px; }
-.ed .jsg-bar .jsg-tgroup { display: flex; flex-direction: row; align-items: center; gap: 0; padding: 0; border: 0; }
-.ed .jsg-bar .jsg-tgroup + .jsg-tgroup::before { content: ""; width: 1px; height: 18px; background: var(--border-default); margin: 0 var(--space-1h); }
-.ed .jsg-bar .jsg-tbtns { flex-wrap: nowrap; gap: 2px; }
-.ed .jsg-bar .jsg-tlabel { display: none; }
-.ed .jsg-bar .jsg-tb { color: var(--text-secondary); font-size: var(--fs-sm); border: 0; }
-.ed .jsg-bar .jsg-tb:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
-.ed .jsg-bar .jsg-tb.on { background: var(--surface-selected); color: var(--text-link); }
-.ed .jsg-bar .jsg-thint { white-space: nowrap; font-size: var(--fs-xs); color: var(--text-tertiary); }
+/* a ribbon, as in a word processor: the tabs in one row, everything the chosen tab offers under it (it wraps, so nothing is out of sight) */
 .ed .jsg-main > .jsg-status { order: 1; height: 24px; flex: none; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-tertiary); background: var(--surface-panel); border-top: 0; border-bottom: 1px solid var(--border-subtle); overflow: hidden; white-space: nowrap; }
 .ed .jsg-main > .jsg-status select { height: 20px; font-size: var(--fs-2xs); }
 .ed .jsg-main > .jsg-find { order: 2; }
@@ -392,9 +381,9 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .app.app--embedded .doc-tab.doctab .doc-tab-close { width: 18px; height: 18px; border-radius: var(--radius-sm); color: var(--text-tertiary); opacity: 1; }
 .app.app--embedded .doc-tab.doctab .doc-tab-dirty { color: var(--warning); font-size: 10px; }
 .app.app--embedded .doc-tab-new { width: 24px; height: 24px; align-self: center; margin-left: var(--space-1); }
-.app.app--embedded > .studio-toolbar { grid-area: toolbar; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; height: 36px; }
-.app.app--embedded > .studio-toolbar .quick-btn, .app.app--embedded > .studio-toolbar > .icon-btn { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); }
-.app.app--embedded > .studio-toolbar .quick-btn:hover:not(:disabled), .app.app--embedded > .studio-toolbar > .icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.app.app--embedded > .studio-toolbar { grid-area: toolbar; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; height: 44px; padding-block: var(--space-1); }
+.app.app--embedded > .studio-toolbar .quick-btn, .app.app--embedded > .studio-toolbar > .icon-btn { width: 28px; height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--text-primary); }
+.app.app--embedded > .studio-toolbar .quick-btn:hover:not(:disabled), .app.app--embedded > .studio-toolbar > .icon-btn:hover { background: var(--surface-canvas); border-color: var(--border-default); box-shadow: var(--shadow-1); }
 .app.app--embedded > .studio-toolbar .quick-btn.pressed, .app.app--embedded > .studio-toolbar > .icon-btn[aria-pressed="true"] { background: var(--surface-selected); color: var(--text-link); }
 .app.app--embedded > .studio-toolbar .quick-btn:disabled { color: var(--text-disabled); }
 .app.app--embedded > .studio-toolbar .select { width: 116px; height: 28px; font-size: var(--fs-sm); margin-right: var(--space-1); }
@@ -517,3 +506,13 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .ed-node-people .v2-face { width: 18px; height: 18px; font-size: 9px; }
 .v2-edcomments-new { display: grid; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); }
 .v2-edcomments-new .btn { justify-self: start; }
+
+/* JSS toolbar as large buttons, the picture over its name (owner's request of 2026-12-08). Undo and Redo, beside the tabs, stay small. */
+.ed .jss-root .jss-panel .jss-tgroup { padding: var(--space-1); border: 0; border-right: 1px solid var(--border-default); border-radius: 0; background: none; }
+.ed .jss-root .jss-panel .jss-tbtns { align-items: stretch; }
+.ed .jss-root .jss-panel .jss-tb { flex-direction: column; justify-content: center; gap: var(--space-1); height: 62px; min-width: 46px; max-width: 78px; padding: var(--space-1); font-size: var(--fs-xs); line-height: 1.15; white-space: normal; text-align: center; }
+.ed .jss-root .jss-panel .jss-tb > .icon { width: 22px; height: 22px; }
+.ed .jss-root .jss-panel .jss-tb[data-caption] > :is(b, i, u), .ed .jss-root .jss-panel .jss-tb[data-caption="Superscript"], .ed .jss-root .jss-panel .jss-tb[data-caption="Subscript"] { font-size: var(--fs-lg); line-height: 22px; }
+.ed .jss-root .jss-panel .jss-tb[data-caption]::after { content: attr(data-caption); font-size: var(--fs-xs); font-weight: var(--fw-regular); font-style: normal; line-height: 1.2; text-decoration: none; }
+.ed .jss-root .jss-quick .jss-tb > .icon { width: 15px; height: 15px; }
+.ed .jss-root .jss-imgbox:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

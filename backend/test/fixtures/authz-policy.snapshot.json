@@ -322,6 +322,7 @@
   "POST /api/projects/:id/icn/batch": "requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
   "POST /api/projects/:id/icn/release": "requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
   "POST /api/projects/:id/icn/reserve": "requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
+  "POST /api/projects/:id/icn/title": "requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
   "POST /api/projects/:id/import/apply": "requireProject(viewer,param) > requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
   "POST /api/projects/:id/import/assign": "requireProject(viewer,param) > requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",
   "POST /api/projects/:id/import/scan": "requireProject(editor,param) :: 401 403 403 404 404 ok 403 | 403 403 ok ok ok",

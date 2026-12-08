@@ -270,6 +270,46 @@
       "decision": "Owner request 2026-12-04, item 1",
       "batch": "S1000D enhancements",
       "date": "2026-12-04"
+    },
+    {
+      "category": "testids",
+      "checklistRow": "SNS Management",
+      "decision": "Owner request 2026-12-07: one SNS per project",
+      "batch": "one-sns",
+      "date": "2026-12-07",
+      "key": "dmm-sns",
+      "reason": "The Create SNS button: a project has one SNS, so no further structure is made",
+      "newHome": "SNS Management: Add a system / Create from S1000D default / Import SNS in the project's own SNS (data-testid sns-empty-create, sns-empty-default, sns-import)"
+    },
+    {
+      "category": "testids",
+      "checklistRow": "SNS Management",
+      "decision": "Owner request 2026-12-07: one SNS per project",
+      "batch": "one-sns",
+      "date": "2026-12-07",
+      "key": "sns-set-name",
+      "reason": "The name of a new structure: there is no new structure",
+      "newHome": "Create from S1000D default (data-testid sns-set-from, sns-set-create)"
+    },
+    {
+      "category": "testids",
+      "checklistRow": "SNS Management",
+      "decision": "Owner request 2026-12-07: one SNS per project",
+      "batch": "one-sns",
+      "date": "2026-12-07",
+      "key": "sns-set-csv",
+      "reason": "The CSV box of a new structure",
+      "newHome": "Import SNS (data-testid sns-import-text)"
+    },
+    {
+      "category": "testids",
+      "checklistRow": "SNS Management",
+      "decision": "Owner request 2026-12-07: one SNS per project",
+      "batch": "one-sns",
+      "date": "2026-12-07",
+      "key": "sns-import-name",
+      "reason": "The name of the structure an import would make: an import goes into the project's SNS",
+      "newHome": "Import SNS: Import into (data-testid sns-import-target)"
     }
   ]
 }

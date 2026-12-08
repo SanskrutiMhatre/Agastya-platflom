@@ -34,7 +34,7 @@
       <xsl:call-template name="ispl-head-foot"><xsl:with-param name="blank" select="true()"/></xsl:call-template>
       <fo:flow flow-name="xsl-region-body">
         <fo:block text-align="right" font-weight="bold" font-size="14pt" space-after="10pt"><xsl:value-of select="meta/docNo"/>&#160;</fo:block>
-        <fo:table table-layout="fixed" width="100%" border="0.75pt solid black" space-after="10pt">
+        <fo:table table-layout="fixed" width="100%" border="0.75pt solid {$color.red}" space-after="10pt">
           <fo:table-column column-width="100%"/>
           <fo:table-body><fo:table-row><fo:table-cell padding="3pt">
             <fo:block color="{$color.red}" text-align="justify">THE INFORMATION GIVEN IN THIS DOCUMENT IS NOT TO BE PUBLISHED OR COMMUNICATED, EITHER DIRECTLY OR INDIRECTLY TO THE PRESS OR TO ANY PERSON NOT AUTHORISED TO RECEIVE IT.</fo:block>
@@ -149,9 +149,16 @@
     <xsl:param name="pad">3.7pt</xsl:param><xsl:param name="lh">15.8pt</xsl:param>
     <!-- the id the cell's text jumps to when clicked (the contents); empty = plain text -->
     <xsl:param name="link" select="''"/>
+    <!-- the words set on this cell of a parts line, between commas -->
+    <xsl:param name="fmt" select="''"/>
     <fo:table-cell border="0.5pt solid black" padding="{$pad} 5.4pt" display-align="center" number-columns-spanned="{$span}">
       <fo:block text-align="{$align}" line-height="{$lh}">
-        <xsl:if test="$bold"><xsl:attribute name="font-weight">bold</xsl:attribute></xsl:if>
+        <xsl:if test="$bold or contains($fmt, ',bold,')"><xsl:attribute name="font-weight">bold</xsl:attribute></xsl:if>
+        <xsl:if test="contains($fmt, ',italic,')"><xsl:attribute name="font-style">italic</xsl:attribute></xsl:if>
+        <xsl:if test="contains($fmt, ',underline,')"><xsl:attribute name="text-decoration">underline</xsl:attribute></xsl:if>
+        <xsl:if test="contains($fmt, ',left,')"><xsl:attribute name="text-align">left</xsl:attribute></xsl:if>
+        <xsl:if test="contains($fmt, ',center,')"><xsl:attribute name="text-align">center</xsl:attribute></xsl:if>
+        <xsl:if test="contains($fmt, ',right,')"><xsl:attribute name="text-align">right</xsl:attribute></xsl:if>
         <xsl:choose>
           <xsl:when test="$link != ''"><fo:basic-link internal-destination="{$link}"><xsl:value-of select="$text"/></fo:basic-link></xsl:when>
           <xsl:when test="string($text) != ''"><xsl:value-of select="$text"/></xsl:when><xsl:otherwise>&#160;</xsl:otherwise>
@@ -350,7 +357,10 @@
             <fo:block break-before="page" text-align="center" font-weight="bold" font-size="14pt" color="{$color.red}" space-after="12pt" keep-with-next.within-page="always">
               <xsl:for-each select="$plate"><xsl:call-template name="plate-caption"/></xsl:for-each>
             </fo:block>
-            <xsl:call-template name="ispl-parts"><xsl:with-param name="plate" select="$plate"/></xsl:call-template>
+            <xsl:choose>
+              <xsl:when test="$plate/column"><xsl:call-template name="ispl-parts-columns"><xsl:with-param name="plate" select="$plate"/></xsl:call-template></xsl:when>
+              <xsl:otherwise><xsl:call-template name="ispl-parts"><xsl:with-param name="plate" select="$plate"/></xsl:call-template></xsl:otherwise>
+            </xsl:choose>
             <xsl:for-each select="note"><fo:block text-align="left" line-height="15.9pt" space-before="6pt"><xsl:apply-templates mode="inline"/></fo:block></xsl:for-each>
           </xsl:if>
           <xsl:if test="not($last)"><fo:block break-after="page" font-size="1pt" line-height="1pt">&#160;</fo:block></xsl:if>
@@ -420,6 +430,56 @@
     </xsl:if>
   </xsl:template>
 
+  <!-- a parts table whose columns the author chose (<column> under the plate): the stencil's widths and alignment by column, 1200 for an added one -->
+  <xsl:variable name="column-defs">
+    <c key="item" w="704" a="center">Item No.</c><c key="plateRef" w="992" a="center">Plate Ref. No.</c><c key="provide" w="708" a="center">'P' Provide</c>
+    <c key="nsn" w="2411" a="center">NSN</c><c key="designation" w="2551" a="left">Designation</c><c key="qty" w="1135" a="center">No. Off</c>
+    <c key="qtySet" w="1132" a="center">No. Off (For 1 Set)</c><c key="drg" w="1843" a="center">Drg. No.</c><c key="firmPart" w="1135" a="center">Firms Part No.</c>
+    <c key="price" w="1419" a="right">Unit Price Rs.</c><c key="remark" w="1098" a="left">Remark</c>
+  </xsl:variable>
+  <xsl:template name="ispl-parts-columns">
+    <xsl:param name="plate"/>
+    <xsl:variable name="defs" select="document('')/*/xsl:variable[@name='column-defs']/c"/>
+    <xsl:variable name="cols" select="$plate/column[@key != 'qtySet' or $plate/@setColumn = 'true']"/>
+    <xsl:variable name="unit" select="/jsgdoc/meta/qtyUnit"/>
+    <fo:table table-layout="fixed" width="100%" font-size="12pt" border-collapse="collapse">
+      <xsl:for-each select="$cols">
+        <xsl:variable name="k" select="@key"/>
+        <xsl:variable name="w"><xsl:choose><xsl:when test="$defs[@key = $k]"><xsl:value-of select="$defs[@key = $k]/@w"/></xsl:when><xsl:otherwise>1200</xsl:otherwise></xsl:choose></xsl:variable>
+        <fo:table-column column-width="proportional-column-width({$w})"/>
+      </xsl:for-each>
+      <fo:table-header>
+        <fo:table-row>
+          <xsl:for-each select="$cols">
+            <xsl:variable name="k" select="@key"/>
+            <xsl:variable name="head"><xsl:choose>
+              <xsl:when test="@title"><xsl:value-of select="@title"/></xsl:when>
+              <xsl:when test="$k = 'qty' and $plate/@setColumn = 'true' and $unit != ''">No. Off (<xsl:value-of select="$unit"/>)</xsl:when>
+              <xsl:otherwise><xsl:value-of select="$defs[@key = $k]"/></xsl:otherwise>
+            </xsl:choose></xsl:variable>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="string($head)"/><xsl:with-param name="bold" select="true()"/>
+              <xsl:with-param name="align"><xsl:choose><xsl:when test="$k = 'designation'">left</xsl:when><xsl:otherwise>center</xsl:otherwise></xsl:choose></xsl:with-param></xsl:call-template>
+          </xsl:for-each>
+        </fo:table-row>
+      </fo:table-header>
+      <fo:table-body>
+        <xsl:for-each select="part">
+          <xsl:variable name="part" select="."/>
+          <fo:table-row keep-together.within-page="always">
+            <xsl:for-each select="$cols">
+              <xsl:variable name="k" select="string(@key)"/>
+              <xsl:call-template name="ispl-cell">
+                <xsl:with-param name="text" select="string($part/@*[local-name() = $k])"/>
+                <xsl:with-param name="align"><xsl:choose><xsl:when test="$defs[@key = $k]"><xsl:value-of select="$defs[@key = $k]/@a"/></xsl:when><xsl:otherwise>center</xsl:otherwise></xsl:choose></xsl:with-param>
+                <xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', $part/@format, ';'), concat(';', $k, ':')), ';'), ',')"/>
+              </xsl:call-template>
+            </xsl:for-each>
+          </fo:table-row>
+        </xsl:for-each>
+      </fo:table-body>
+    </fo:table>
+  </xsl:template>
+
   <!-- the parts table: 11 columns on a plate with a "for 1 set" column, else 10 (the stencil's twips as proportions) -->
   <xsl:template name="ispl-parts">
     <xsl:param name="plate"/>
@@ -460,17 +520,17 @@
       <fo:table-body>
         <xsl:for-each select="part">
           <fo:table-row keep-together.within-page="always">
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@item"/></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@plateRef"/></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@provide"/></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@nsn"/></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@designation"/><xsl:with-param name="align">left</xsl:with-param></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@qty"/></xsl:call-template>
-            <xsl:if test="$set"><xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@qtySet"/></xsl:call-template></xsl:if>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@drg"/></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@firmPart"/></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@price"/><xsl:with-param name="align">right</xsl:with-param></xsl:call-template>
-            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@remark"/><xsl:with-param name="align">left</xsl:with-param></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@item"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';item:'), ';'), ',')"/></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@plateRef"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';plateRef:'), ';'), ',')"/></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@provide"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';provide:'), ';'), ',')"/></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@nsn"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';nsn:'), ';'), ',')"/></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@designation"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';designation:'), ';'), ',')"/><xsl:with-param name="align">left</xsl:with-param></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@qty"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';qty:'), ';'), ',')"/></xsl:call-template>
+            <xsl:if test="$set"><xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@qtySet"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';qtySet:'), ';'), ',')"/></xsl:call-template></xsl:if>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@drg"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';drg:'), ';'), ',')"/></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@firmPart"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';firmPart:'), ';'), ',')"/></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@price"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';price:'), ';'), ',')"/><xsl:with-param name="align">right</xsl:with-param></xsl:call-template>
+            <xsl:call-template name="ispl-cell"><xsl:with-param name="text" select="@remark"/><xsl:with-param name="fmt" select="concat(',', substring-before(substring-after(concat(';', @format, ';'), ';remark:'), ';'), ',')"/><xsl:with-param name="align">left</xsl:with-param></xsl:call-template>
           </fo:table-row>
         </xsl:for-each>
       </fo:table-body>
@@ -514,6 +574,7 @@
   <xsl:template match="row" mode="ispl-row">
     <xsl:param name="head" select="false()"/>
     <fo:table-row keep-together.within-page="always">
+      <xsl:if test="@height"><xsl:attribute name="height"><xsl:value-of select="@height"/></xsl:attribute></xsl:if>
       <xsl:for-each select="cell">
         <fo:table-cell border="0.5pt solid black" padding="3.7pt 5.4pt" display-align="center">
           <xsl:if test="@colspan"><xsl:attribute name="number-columns-spanned"><xsl:value-of select="@colspan"/></xsl:attribute></xsl:if>

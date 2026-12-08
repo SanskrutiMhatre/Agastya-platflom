@@ -5,13 +5,14 @@
 import { formatLabel } from '../../components/project';
 import { useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { teamApi, workspaceApi, type GlobalRole, type ProjectRole } from '../../api';
+import { contentApi, teamApi, workspaceApi, type GlobalRole, type ProjectRole } from '../../api';
 import { ActivityView } from '../../components/ActivityView';
 import { ExportProjectButton } from '../../components/DocCodes';
 import { Icon } from '../../components/Icon';
 import { PageHeader } from '../../components/PageHeader';
 import { Callout, ConfirmModal, Field, Loading, Pill, errText, initialsOf, useAsync } from '../../components/ui';
 import { canWrite, useProject } from '../../layouts/ProjectShell';
+import { getPath, withPath } from '../../lib/configPath';
 import { PROJECT_LABEL, may } from '../../lib/roles';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
@@ -37,15 +38,36 @@ function General() {
   const [name, setName] = useState(p.name);
   const [folder, setFolder] = useState(p.folder);
   const [side, setSide] = useState(p.sideText ?? { enabled: true, publisher: '', draftNote: true });
-  const [logo, setLogo] = useState(p.headerLogo !== false);
+  // the header logo: the platform's default, a picture of the project's own (kept in its Media folder), or none
+  const logoModeOf = (): 'default' | 'custom' | 'none' => (p.headerLogo === false ? 'none' : p.headerLogoFile ? 'custom' : 'default');
+  const [logoMode, setLogoMode] = useState<'default' | 'custom' | 'none'>(logoModeOf());
+  const [logoFile, setLogoFile] = useState(p.headerLogoFile ?? '');
+  const [pubLogo, setPubLogo] = useState(p.publisherLogo !== false);
+  // page numbering (direct S1000D engine): kept in the project's publishing settings, as under Ancillary pages
+  const direct = p.format === 's1000d' && p.pipeline === 's1000dtofo';
+  const pubSettings = useAsync(() => (direct ? contentApi.settings(id) : Promise.resolve(null)), [id, direct]);
+  const savedNumbering: string = getPath(pubSettings.data?.project, 'overrides.layout.pages.numbering') ?? getPath(pubSettings.data?.house, 'layout.pages.numbering') ?? 'chapter';
+  const [numberingChoice, setNumbering] = useState<string | null>(null);
+  const numbering = numberingChoice ?? savedNumbering;
+  const [uploading, setUploading] = useState(false);
   const [style, setStyle] = useState(p.templateRef);
   const [busy, setBusy] = useState(false);
   const owner = may(can, 'project.rename');   // the PATCH route's capability (owner)
-  const dirty = name !== p.name || folder !== p.folder || JSON.stringify(side) !== JSON.stringify(p.sideText ?? { enabled: true, publisher: '', draftNote: true }) || logo !== (p.headerLogo !== false) || style !== p.templateRef;
+  const dirty = name !== p.name || folder !== p.folder || JSON.stringify(side) !== JSON.stringify(p.sideText ?? { enabled: true, publisher: '', draftNote: true }) || (numbering !== savedNumbering) || pubLogo !== (p.publisherLogo !== false) || logoMode !== logoModeOf() || (logoMode === 'custom' && logoFile !== (p.headerLogoFile ?? '')) || style !== p.templateRef;
+
+  const pickLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try { const r = await contentApi.uploadMedia(id, file); setLogoFile(r.path.startsWith('Media/') ? r.path : `Media/${r.name}`); setLogoMode('custom'); }
+    catch (e) { toast(errText(e), 'error'); } finally { setUploading(false); }
+  };
 
   const save = async () => {
+    if (logoMode === 'custom' && !logoFile) { toast('Choose a picture for the header logo, or use the default logo.', 'error'); return; }
     setBusy(true);
-    try { await workspaceApi.updateProject(id, { name, folder, ...(p.format === 's1000d' ? { sideText: side, headerLogo: logo } : {}), ...(style !== p.templateRef ? { templateRef: style } : {}) }); toast('Project updated', 'success'); reload(); }
+    try {
+      if (direct && pubSettings.data && numbering !== savedNumbering) await contentApi.saveSettings(id, { project: withPath(pubSettings.data.project, 'overrides.layout.pages.numbering', numbering), baseHash: pubSettings.data.version });
+      await workspaceApi.updateProject(id, { name, folder, ...(p.format === 's1000d' ? { sideText: side, headerLogo: logoMode !== 'none', headerLogoFile: logoMode === 'custom' ? logoFile : null, publisherLogo: pubLogo } : {}), ...(style !== p.templateRef ? { templateRef: style } : {}) }); toast('Project updated', 'success'); setNumbering(null); pubSettings.reload(); reload(); }
     catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
   };
 
@@ -64,9 +86,29 @@ function General() {
           {p.format === 's1000d' ? (
             <div className="pp-form" data-testid="page-furniture">
               <div className="sec-h">Page furniture</div>
-              <label className="check"><input type="checkbox" checked={logo} disabled={!owner} onChange={(e) => setLogo(e.target.checked)} data-testid="header-logo" />Print the logo in the page header</label>
+              <fieldset className="pp-form" data-testid="header-logo">
+                <legend>Logo in the page header</legend>
+                <label className="check"><input type="radio" name="header-logo" checked={logoMode === 'default'} disabled={!owner} onChange={() => setLogoMode('default')} data-testid="header-logo-default" />The platform's default logo (L&amp;T)</label>
+                <label className="check"><input type="radio" name="header-logo" checked={logoMode === 'custom'} disabled={!owner} onChange={() => setLogoMode('custom')} data-testid="header-logo-custom" />A picture of my own (PNG, JPEG or SVG)</label>
+                {logoMode === 'custom' ? (
+                  <div className="pp-form">
+                    <input type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={!owner || uploading} aria-label="Header logo picture" data-testid="header-logo-file" onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+                    {logoFile ? <span className="faint" data-testid="header-logo-name">{logoFile}</span> : <span className="faint">No picture chosen yet.</span>}
+                  </div>
+                ) : null}
+                <label className="check"><input type="radio" name="header-logo" checked={logoMode === 'none'} disabled={!owner} onChange={() => setLogoMode('none')} data-testid="header-logo-none" />No logo (leave the header blank)</label>
+              </fieldset>
+              <label className="check"><input type="checkbox" checked={pubLogo} disabled={!owner} onChange={(e) => setPubLogo(e.target.checked)} data-testid="publisher-logo-default" />Print the default publisher logo on the cover when the title page has none of its own</label>
               <label className="check"><input type="checkbox" checked={side.enabled} disabled={!owner} onChange={(e) => setSide({ ...side, enabled: e.target.checked })} data-testid="side-text" />Print the side text in the left margin (publisher name, and a draft note until the publication is released)</label>
               {side.enabled ? <Field label="Publisher name in the side text" hint="Empty = the project's responsible partner company."><input className="input" value={side.publisher} disabled={!owner} onChange={(e) => setSide({ ...side, publisher: e.target.value })} data-testid="side-publisher" /></Field> : null}
+              {direct ? (
+                <Field label="Page numbers" hint="Where the page numbers restart. The same setting is under Ancillary pages.">
+                  <select className="select" value={numbering} disabled={!owner || !pubSettings.data} onChange={(e) => setNumbering(e.target.value)} data-testid="page-numbering">
+                    <option value="chapter">Restart at 1 for each data module</option>
+                    <option value="continuous">Continue through the whole publication</option>
+                  </select>
+                </Field>
+              ) : null}
             </div>
           ) : null}
           {p.type === 'S1000D' && p.format !== 'jss' && p.format !== 'jsg' ? (
@@ -235,12 +277,20 @@ function Danger() {
   );
 }
 
+function Publishing() {
+  const { role, can, summary } = useProject();
+  if (summary.project.format === 'jsg') return <Navigate to="../general" replace />;
+  return <>{!may(can, 'settings.write') ? <div className="pp-gap"><Callout tone="warning">You have {role} access: settings are read-only.</Callout></div> : null}<PublishSettings /></>;
+}
+
 export function ProjectSettingsPage() {
   const { role, can, summary } = useProject();
   const { pathname } = useLocation();
   const manages = may(can, 'members.manage');
+  // the Publishing settings are those of the JSS and S1000D books; a JSG handbook or parts list takes everything from its own document (owner, 2026-12-07)
+  const jsg = summary.project.format === 'jsg';
   const tabs = [
-    { to: 'general', label: 'General' }, ...(summary.project.format === 's1000d' ? [{ to: 's1000d', label: 'S1000D' }] : []), { to: 'publishing', label: 'Publishing' }, { to: 'team', label: 'Team' },
+    { to: 'general', label: 'General' }, ...(summary.project.format === 's1000d' ? [{ to: 's1000d', label: 'S1000D' }] : []), ...(jsg ? [] : [{ to: 'publishing', label: 'Publishing' }]), { to: 'team', label: 'Team' },
     ...(manages ? [{ to: 'activity', label: 'Activity' }] : []), ...(may(can, 'access.manage') ? [{ to: 'access', label: 'Access' }] : []), { to: 'danger', label: 'Danger zone' },
   ];
   const on = (to: string) => new RegExp(`/settings/${to}(/|$)`).test(pathname);
@@ -254,7 +304,7 @@ export function ProjectSettingsPage() {
         <Route index element={<Navigate to="general" replace />} />
         <Route path="general" element={<General />} />
         <Route path="s1000d" element={<S1000dConfig />} />
-        <Route path="publishing" element={<>{!may(can, 'settings.write') ? <div className="pp-gap"><Callout tone="warning">You have {role} access: settings are read-only.</Callout></div> : null}<PublishSettings /></>} />
+        <Route path="publishing" element={<Publishing />} />
         {/* the Brand pack tab and the second SNS tab were removed (2026-11-26): the reference logos are the default, and the project's SNS lives under S1000D > SNS; old links land there */}
         <Route path="brand" element={<Navigate to="../publishing" replace />} />
         <Route path="sns/*" element={<Navigate to="../s1000d" replace />} />

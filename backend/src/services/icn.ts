@@ -94,7 +94,7 @@ export function checkIcn(projectId: string, raw: unknown): { icn: string; proble
 }
 
 /** Set aside the next `quantity` ICNs for these parts. All or none. */
-export function reserveIcns(projectId: string, parts: IcnParts, quantity: unknown, meta: { setId: string; path: string; note: string }, who: { id: string; name: string }): ReservedIcn[] {
+export function reserveIcns(projectId: string, parts: IcnParts, quantity: unknown, meta: { setId: string; path: string; note: string; /** one title per number, in order; a number without one has none */ titles?: string[] }, who: { id: string; name: string }): ReservedIcn[] {
   const n = Number(quantity);
   if (!Number.isInteger(n) || n < 1 || n > MAX_RESERVE) throw bad(`The quantity is a whole number from 1 to ${MAX_RESERVE}.`, 'BAD_QUANTITY');
   const data = readManager(projectId);
@@ -107,7 +107,8 @@ export function reserveIcns(projectId: string, parts: IcnParts, quantity: unknow
   for (let i = 0; i < n; i++) {
     const icn = first.icn.replace(`-${first.sequence}-`, `-${String(start + i).padStart(5, '0')}-`);
     if (icnHolder(projectId, icn)) throw bad(`${icn} is already used.`, 'DUPLICATE');
-    made.push({ icn, setId: meta.setId.slice(0, 40), path: meta.path.slice(0, 20), note: meta.note.slice(0, 200), byId: who.id, byName: who.name, at });
+    const title = String(meta.titles?.[i] ?? '').trim().slice(0, 120);
+    made.push({ icn, setId: meta.setId.slice(0, 40), path: meta.path.slice(0, 20), note: meta.note.slice(0, 200), ...(title ? { title } : {}), byId: who.id, byName: who.name, at });
   }
   data.reserved.push(...made);
   writeManager(projectId, data);
@@ -128,14 +129,50 @@ export function releaseIcns(projectId: string, icns: string[], who: { id: string
   return hit.length;
 }
 
+const stemOf = (icn: string): string => icn.replace(/\.[^.]+$/, '').toLowerCase();
+const cleanTitle = (t: unknown): string => String(t ?? '').trim().slice(0, 120);
+
+/** The titles of the project's pictures, by ICN (lower case, no extension). */
+export const icnTitles = (projectId: string): Record<string, string> => readManager(projectId).icnTitles ?? {};
+
+/**
+ * Name (or rename) an ICN: a reserved number, or a picture the project already has. The one who reserved the number may; for a picture, anyone who
+ * adds graphics; a Project Manager or administrator always. An empty title takes it away.
+ */
+export function setIcnTitle(projectId: string, icn: string, title: unknown, who: { id: string; manage: boolean }): { icn: string; title: string } {
+  const data = readManager(projectId);
+  const key = stemOf(String(icn ?? ''));
+  const text = cleanTitle(title);
+  const hit = data.reserved.find((r) => r.icn.toLowerCase() === key);
+  if (hit) {
+    if (!who.manage && hit.byId !== who.id) throw forbidden('A title is set by the one who reserved the number, a Project Manager or an administrator.');
+    if (text) hit.title = text; else delete hit.title;
+    writeManager(projectId, data);
+    return { icn: hit.icn, title: text };
+  }
+  if (!key || !icnHolder(projectId, key)) throw notFound('No such ICN in this project.');
+  const titles = { ...(data.icnTitles ?? {}) };
+  if (text) titles[key] = text; else delete titles[key];
+  data.icnTitles = titles;
+  writeManager(projectId, data);
+  return { icn: key.toUpperCase(), title: text };
+}
+
 /** A picture arrived under these ICNs (or they are symbols): reservations end, symbols are remembered. */
-export function picturesStored(projectId: string, names: string[], symbol = false): void {
+export function picturesStored(projectId: string, names: string[], symbol = false, given: Record<string, string> = {}): void {
   const stems = names.map((f) => f.replace(/\.[^.]+$/, '').toLowerCase()).filter((s) => s.startsWith('icn-'));
   if (!stems.length) return;
   const data = readManager(projectId);
   const left = data.reserved.filter((r) => !stems.includes(r.icn.toLowerCase()));
   const symbols = symbol ? [...new Set([...data.symbols, ...stems])] : data.symbols;
-  if (left.length === data.reserved.length && symbols.length === data.symbols.length) return;
-  data.reserved = left; data.symbols = symbols;
+  // a title typed with the picture, or the one the number was reserved with, stays with the picture
+  const titles = { ...(data.icnTitles ?? {}) };
+  for (const stem of stems) {
+    const t = cleanTitle(given[stem]) || data.reserved.find((r) => r.icn.toLowerCase() === stem)?.title || '';
+    if (t) titles[stem] = t;
+  }
+  const titled = JSON.stringify(titles) !== JSON.stringify(data.icnTitles ?? {});
+  if (left.length === data.reserved.length && symbols.length === data.symbols.length && !titled) return;
+  data.reserved = left; data.symbols = symbols; data.icnTitles = titles;
   writeManager(projectId, data);
 }

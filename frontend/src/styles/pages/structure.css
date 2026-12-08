@@ -14,8 +14,12 @@
    middle (the paper stays white in both themes), build settings and the list of builds on the right (300 px). Shared classes (.pane-head, .tree
    .node, .chk, .tabs, .field, .select, .input, .check, .card-head, .badge, .hist, .progress, .alert) carry the look; what is here is the mockup's
    own page CSS and the rows the real data needs (hover actions, drop marks, the Not placed group). Tokens only. */
-.pub { flex: 1; min-height: 0; height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr) 300px; background: var(--surface-panel); position: relative; }
+.pub { --pub-left: 264px; flex: 1; min-height: 0; height: 100%; display: grid; grid-template-columns: var(--pub-left) minmax(0, 1fr) 300px; background: var(--surface-panel); position: relative; }
 .pub-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* the handle that widens the structure panel: over the edge between it and the pages, taking no column of its own */
+.pub > .panel-resize.pub-rz { position: absolute; top: 0; bottom: 0; left: calc(var(--pub-left) - 1px); z-index: 5; }
+.pub > .panel-resize.pub-rz:hover, .pub > .panel-resize.pub-rz:focus-visible, .pub > .panel-resize.pub-rz.drag { width: 3px; background: var(--accent); }
+@media (max-width: 1100px) { .pub > .panel-resize.pub-rz { display: none; } }
 .pub .pane.viewer { background: var(--viewer-canvas-themed); }
 .pub .pane-head { flex: none; }
 .pub .pane-head > .trunc { min-width: 0; }
@@ -115,7 +119,7 @@
 .pub-pool-text { display: flex; flex-direction: column; flex: 1; }
 .pub-pool-code { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-tertiary); }
 .pub .v2-pool-item:hover > .v2-mod-actions, .pub .v2-pool-item:focus-within > .v2-mod-actions { opacity: 1; }
-@media (max-width: 1280px) { .pub { grid-template-columns: 232px minmax(0, 1fr) 268px; } }
+@media (max-width: 1280px) { .pub { --pub-left: 232px; grid-template-columns: var(--pub-left) minmax(0, 1fr) 268px; } }
 @media (max-width: 1280px) { .pub.pub-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 268px; } }
 @media (max-width: 1100px) {
   .topbar .pub-top { padding: 0 var(--space-2); }

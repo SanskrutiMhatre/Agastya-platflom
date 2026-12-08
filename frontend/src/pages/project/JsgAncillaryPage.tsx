@@ -199,7 +199,7 @@ export function JsgAncillaryPage() {
             <p className="pp-note">{page.hint}</p>
             {view === 'page'
               ? <PageView key={`${page.id}:${HAS_KEY[page.id] ? front.has[HAS_KEY[page.id] as keyof Front['has']] : ''}:${writable}:${hash}`} projectId={id} doc={doc} pageId={page.id} ispl={docType === 'ispl'} readOnly={!writable} touch={touch} />
-              : <PageEditor ispl={docType === 'ispl'} page={page} doc={doc} front={front} writable={writable} touch={touch} pictures={pictures} tick={tick} />}
+              : <PageEditor projectId={id} ispl={docType === 'ispl'} page={page} doc={doc} front={front} writable={writable} touch={touch} pictures={pictures} tick={tick} />}
           </div>
         </section>
       </div>
@@ -221,12 +221,12 @@ function PageView({ projectId, doc, pageId, ispl, readOnly, touch }: { projectId
 
 // ── the editors ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-interface EditorProps { ispl: boolean; page: PageDef; doc: JsgDoc; front: Front; writable: boolean; touch: () => void; pictures: Array<{ src: string; name: string; url: string }>; tick: number }
+interface EditorProps { projectId: string; ispl: boolean; page: PageDef; doc: JsgDoc; front: Front; writable: boolean; touch: () => void; pictures: Array<{ src: string; name: string; url: string }>; tick: number }
 
-function PageEditor({ ispl, page, doc, front, writable, touch, pictures }: EditorProps) {
+function PageEditor({ projectId, ispl, page, doc, front, writable, touch, pictures }: EditorProps) {
   const ro = !writable;
   switch (page.id) {
-    case 'cover': return <CoverEditor doc={doc} ro={ro} touch={touch} skip={ispl ? ['subtitle'] : ['qtyUnit']} />;
+    case 'cover': return <CoverEditor projectId={projectId} doc={doc} ro={ro} touch={touch} skip={ispl ? ['subtitle'] : ['qtyUnit']} />;
     case 'certificate': return front.has.certificate ? (
       <Field label="Certificate sentence">
         <textarea className="input" rows={5} disabled={ro} value={toText(front.certificate ?? [])} data-testid="jsg-anc-certificate"
@@ -329,9 +329,9 @@ const NotAdded = () => <p className="pp-note">This page is not in the handbook y
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="v2-anc-field"><span>{label}</span>{children}</label>; }
 
 /** The cover details: the editor's own cover card (one input per field, the supplier and issuer lines), mounted here so it is the same control in both places. */
-function CoverEditor({ doc, ro, touch, skip }: { doc: JsgDoc; ro: boolean; touch: () => void; skip: string[] }) {
+function CoverEditor({ projectId, doc, ro, touch, skip }: { projectId: string; doc: JsgDoc; ro: boolean; touch: () => void; skip: string[] }) {
   const host = useRef<HTMLDivElement>(null);
-  useEffect(() => { const el = host.current; if (!el) return; el.innerHTML = ''; const card = coverCard(el, doc, ro, touch, skip); card.style.margin = '0'; card.style.border = '0'; card.style.background = 'transparent'; card.style.padding = '0'; return () => { el.innerHTML = ''; }; }, [doc, ro, touch]);
+  useEffect(() => { const el = host.current; if (!el) return; el.innerHTML = ''; const card = coverCard(el, doc, ro, touch, skip, pictureHost(projectId)); card.style.margin = '0'; card.style.border = '0'; card.style.background = 'transparent'; card.style.padding = '0'; return () => { el.innerHTML = ''; }; }, [projectId, doc, ro, touch]);
   // WP-07 (UX-018): the editor's cover card styled as platform fields (label above a full-width input, two columns where there is room)
   return <div ref={host} className="v2-jsg-cover" data-testid="jsg-anc-cover" />;
 }

@@ -24,42 +24,32 @@ const summary = (nodes: SnsLite[]) => {
   return `${nodes.length} entries: ${at(1)} system(s), ${at(2)} subsystem(s), ${at(3)} assembly(ies)`;
 };
 
-export function NewStructureDialog({ projectId, sets, fromPreset, onClose, onCreated }: { projectId: string; sets: SnsSet[]; /** start on the first maintained S1000D SNS */ fromPreset?: boolean; onClose: () => void; onCreated: (setId: string) => void }) {
+/** The project's SNS (there is one) filled from a maintained S1000D SNS: the entries it has stay, the preset's are added. */
+export function DefaultSnsDialog({ projectId, onClose, onDone }: { projectId: string; onClose: () => void; onDone: () => void }) {
   const toast = useUi((s) => s.toast);
   const presets = useAsync(() => s1000dApi.presets(), []);
-  const [name, setName] = useState(''); const [from, setFrom] = useState(''); const [csv, setCsv] = useState('');
+  const [from, setFrom] = useState('');
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const first = presets.data?.[0];
-    if (fromPreset && first && !from) { setFrom(`preset:${first.id}`); setName((n) => n || first.name.slice(0, 80)); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fromPreset, presets.data]);
-  const preset = from.startsWith('preset:') ? presets.data?.find((p) => p.id === from.slice(7)) : undefined;
+  useEffect(() => { const first = presets.data?.[0]; if (first && !from) setFrom(first.id); }, [presets.data, from]);
+  const preset = presets.data?.find((p) => p.id === from);
   const create = async () => {
     setBusy(true); setError('');
     try {
-      const source = from.startsWith('preset:') ? { presetId: from.slice(7) } : from.startsWith('copy:') ? { copyOf: from.slice(5) } : { text: csv, format: 'csv' as const };
-      const made = await dmManagerApi.createSet(projectId, { name, ...source });
-      toast(`Structure “${made.set.name}” created with ${made.set.nodes.length} entries`, 'success');
-      onCreated(made.set.id);
+      const report = await s1000dApi.applyPreset(projectId, from, false);
+      toast(`${report.added} entries added to the SNS`, 'success');
+      onDone();
     } catch (e) { setError(errText(e)); setBusy(false); }
   };
   return (
-    <Modal title="New SNS structure" onClose={onClose} width={640} sticky={!!name.trim() || !!csv.trim()} buttons={<>
+    <Modal title="Create the SNS from the S1000D default" onClose={onClose} width={560} buttons={<>
       <button type="button" className="btn" onClick={onClose}>Cancel</button>
-      <button type="button" className="btn primary" data-testid="sns-set-create" disabled={busy || !name.trim()} aria-busy={busy || undefined} onClick={() => void create()}>{busy ? <Spinner /> : null}Create structure</button>
+      <button type="button" className="btn primary" data-testid="sns-set-create" disabled={busy || !from} aria-busy={busy || undefined} onClick={() => void create()}>{busy ? <Spinner /> : null}Create SNS</button>
     </>}>
       <div className="v2-stack" data-testid="sns-sets-dialog">
-        <div className="pp-grid-2">
-          <Field label="Name"><input className="input" data-testid="sns-set-name" maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="Start from"><select className="select" data-testid="sns-set-from" value={from} onChange={(e) => setFrom(e.target.value)}>
-            <option value="">Empty, or the CSV below</option>
-            <optgroup label="A copy of">{sets.map((s) => <option key={s.id} value={`copy:${s.id}`}>{s.name}</option>)}</optgroup>
-            {presets.data?.length ? <optgroup label="A maintained SNS (preset)">{presets.data.map((p) => <option key={p.id} value={`preset:${p.id}`}>{p.name} ({p.systems} systems)</option>)}</optgroup> : null}
-          </select></Field>
-        </div>
+        <Field label="Start from"><select className="select" data-testid="sns-set-from" value={from} onChange={(e) => setFrom(e.target.value)}>
+          {presets.data?.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.systems} systems)</option>)}
+        </select></Field>
         {preset ? <p className="pp-note"><b>Source:</b> {preset.source}{preset.limitation ? <><br /><b>Limitation:</b> {preset.limitation}</> : null}</p> : null}
-        {from ? null : <Field label="Entries (optional)" hint={CSV_HINT}><textarea className="input mono dmm-text" data-testid="sns-set-csv" rows={5} value={csv} placeholder={CSV_SAMPLE} onChange={(e) => setCsv(e.target.value)} /></Field>}
         {error ? <Callout tone="danger">{error}</Callout> : null}
       </div>
     </Modal>
@@ -68,8 +58,7 @@ export function NewStructureDialog({ projectId, sets, fromPreset, onClose, onCre
 
 export function ImportDialog({ projectId, sets, selected, onClose, onDone }: { projectId: string; sets: SnsSet[]; selected: string; onClose: () => void; onDone: (setId: string) => void }) {
   const toast = useUi((s) => s.toast);
-  const [target, setTarget] = useState('');        // '' = a new structure
-  const [name, setName] = useState('');
+  const [target, setTarget] = useState(selected || MAIN);        // the project's SNS, or one of the older structures
   const [text, setText] = useState(''); const [format, setFormat] = useState<'csv' | 'json'>('csv');
   const [checked, setChecked] = useState<{ line: string; report?: ImportReport; ok: boolean } | null>(null);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
@@ -83,14 +72,14 @@ export function ImportDialog({ projectId, sets, selected, onClose, onDone }: { p
         if (dryRun) setChecked({ line: `${report.added} to add · ${report.unchanged} unchanged · ${report.conflicts.length} with a different title (kept) · ${report.errors.length} error(s)`, report, ok: !report.errors.length && report.added > 0 });
         else { toast(`${report.added} entries added`, 'success'); onDone(MAIN); return; }
       } else {
-        const out = target ? await dmManagerApi.updateSet(projectId, target, { text, format, dryRun }) : await dmManagerApi.createSet(projectId, { name, text, format, dryRun });
+        const out = await dmManagerApi.updateSet(projectId, target, { text, format, dryRun });
         if (dryRun) setChecked({ line: target ? `After the import: ${summary(out.set.nodes)} (${out.set.nodes.length - (sets.find((s) => s.id === target)?.nodes.length ?? 0)} new)` : summary(out.set.nodes), ok: out.set.nodes.length > 0 });
         else { toast(`Imported into “${out.set.name}”`, 'success'); onDone(out.set.id); return; }
       }
     } catch (e) { setChecked(null); setError(errText(e)); }
     setBusy(false);
   };
-  const ready = !!text.trim() && (!!target || !!name.trim());
+  const ready = !!text.trim() && !!target;
   return (
     <Modal title="Import an SNS structure" onClose={onClose} width={680} sticky={!!text.trim()} buttons={<>
       <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -100,18 +89,16 @@ export function ImportDialog({ projectId, sets, selected, onClose, onDone }: { p
       <div className="v2-stack" data-testid="sns-import-dialog">
         <div className="pp-grid-2">
           <Field label="Import into"><select className="select" data-testid="sns-import-target" value={target} onChange={(e) => { setTarget(e.target.value); reset(); }}>
-            <option value="">A new structure</option>
             {sets.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id === selected ? ' (selected)' : ''}</option>)}
           </select></Field>
-          {target ? <p className="pp-note">New entries are added; the entries already there stay.</p>
-            : <Field label="Name of the new structure"><input className="input" data-testid="sns-import-name" maxLength={80} value={name} onChange={(e) => { setName(e.target.value); reset(); }} /></Field>}
+          <p className="pp-note">New entries are added; the entries already there stay.</p>
         </div>
         <div className="row wrap">
           <button type="button" className="btn" onClick={() => file.current?.click()}><Icon name="upload" size={14} />Choose a CSV or JSON file…</button>
           <input ref={file} type="file" hidden accept=".csv,.json,text/csv,application/json" data-testid="sns-import-file" onChange={(e) => {
             const f = e.target.files?.[0]; e.target.value = '';
             if (!f) return;
-            void f.text().then((t) => { setText(t); setFormat(/\.json$/i.test(f.name) ? 'json' : 'csv'); reset(); if (!name) setName(f.name.replace(/\.[^.]+$/, '').slice(0, 80)); }, (x) => setError(errText(x)));
+            void f.text().then((t) => { setText(t); setFormat(/\.json$/i.test(f.name) ? 'json' : 'csv'); reset(); }, (x) => setError(errText(x)));
           }} />
           <select className="select dmm-auto" aria-label="Format" value={format} onChange={(e) => { setFormat(e.target.value as 'csv' | 'json'); reset(); }}><option value="csv">CSV</option><option value="json">JSON</option></select>
         </div>

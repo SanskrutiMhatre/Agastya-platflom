@@ -15,13 +15,15 @@ export interface SnsSet {
   ownerId?: string; ownerName?: string; shared?: boolean; createdAt?: string;
 }
 /** An information control number set aside for a picture that is still to come (owner request of 2026-12-04). */
-export interface ReservedIcn { icn: string; setId: string; path: string; note: string; byId: string; byName: string; at: string }
+export interface ReservedIcn { icn: string; setId: string; path: string; note: string; /** what the picture is called (its title), set when the number is reserved */ title?: string; byId: string; byName: string; at: string }
 export interface Label { id: string; name: string; color: LabelColor }
 export type LabelColor = 'accent' | 'info' | 'success' | 'warning' | 'danger';
 export interface ManagerData {
   labels: Label[]; assigned: Record<string, string[]>; snsSets: SnsSet[]; dmSns: Record<string, string>; reserved: ReservedIcn[];
   /** ICNs (file names without extension, lower case) that are symbols: reusable icons, listed as such */
   symbols: string[];
+  /** the title of a picture, by its ICN (lower case, no extension): kept after the picture arrives, when its reservation ends */
+  icnTitles?: Record<string, string>;
 }
 
 /** Who is asking. `manage`: a Project Manager or owner of the project, or an administrator: sees and changes every structure. */

@@ -26,10 +26,23 @@ a:hover { text-decoration: underline; }
 .v2-row-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 2px; }
 .v2-top { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px; background: var(--bg-elev); border-bottom: 1px solid var(--border); flex: none; }
 .v2-top h1 { font-size: 16px; margin: 0; font-weight: 650; }
-/* the mockup's .page: at most --content-max wide INCLUDING its 32 px side padding, centred (so the content is 1216 px at most) */
-.v2-page { flex: 1; min-height: 0; overflow: auto; padding: var(--space-6) max(var(--space-8), calc((100% - var(--content-max)) / 2 + var(--space-8))) var(--space-10); }
+/* every page fills the window (the owner's choice over the mockup's centred --content-max column) */
+.v2-page { flex: 1; min-height: 0; overflow: auto; padding: var(--space-6) var(--space-8) var(--space-10); }
 @media (max-width: 1180px) { .v2-page { padding: var(--space-5) var(--space-5) var(--space-8); } }
 html.v2-compact .v2-page { padding: var(--page-pad); }
+/* On a wide monitor the whole shell is drawn larger by ONE factor (top bar, menu, rail, status bar and page), so their text stays in proportion.
+   Not a dialog, and not a PDF view or review: those turn pointer positions into places on the paper, which zoom would shift. */
+:root { --ui-zoom: 1; }
+@media (min-width: 1600px) { :root { --ui-zoom: 1.15; } }
+@media (min-width: 1900px) { :root { --ui-zoom: 1.2; } }
+@media (min-width: 2200px) { :root { --ui-zoom: 1.3; } }
+.v2-page > :not(.modal-backdrop, .prv, .pdfv, :has(.prv, .pdfv)) { zoom: var(--ui-zoom); }
+@media (min-width: 1600px) {
+  .app:not(.s1k-studio) > :is(.topbar, .sidenav, .activity, .statusbar) { zoom: var(--ui-zoom); }
+  .app:not(.s1k-studio):not(.project) { grid-template-columns: calc(var(--nav-w) * var(--ui-zoom)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .app.project:not(.s1k-studio) { grid-template-columns: calc(var(--activity-w) * var(--ui-zoom)) minmax(0, 1fr); }
+  .app.project.rail-pinned:not(.s1k-studio) { grid-template-columns: calc(184px * var(--ui-zoom)) minmax(0, 1fr); }
+}
 .v2-sub { color: var(--text-secondary); margin: var(--space-1) 0 0; font-size: var(--fs-sm); }
 
 /* ------------------------------------------------------------- primitives */
@@ -67,6 +80,7 @@ html.v2-compact .v2-page { padding: var(--page-pad); }
 .v2-jsg-cover input { height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-elev); color: var(--text); width: 100%; font: inherit; font-weight: 400; }
 .v2-jsg-cover input:focus { outline: 2px solid var(--focus-ring); outline-offset: -1px; border-color: transparent; }
 .v2-jsg-cover .jsg-card > div { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.v2-jsg-cover .jsg-card > div.jsg-coverpic { grid-column: auto; }
 .v2-jsg-cover .jsg-tag { font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .v2-jsg-cover .jsg-row { display: flex; gap: 6px; align-items: center; }
 .v2-jsg-cover .jsg-row > button, .v2-jsg-cover button.add { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-elev); color: var(--text); cursor: pointer; flex: none; align-self: flex-start; }

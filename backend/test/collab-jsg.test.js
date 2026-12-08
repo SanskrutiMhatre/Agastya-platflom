@@ -106,7 +106,8 @@ test('JSG is a registered live format, and a room writes exactly what the editor
 `;
   const ispl = `<?xml version="1.0" encoding="UTF-8"?>
 <jsgdoc version="1.0" type="ispl"><meta><docNo/><qtyUnit/></meta><plates><plate ref="" title=""><view><part item="" designation=""/><part item="01" designation="" nsn="" qty="2"/><note></note></view></plate></plates></jsgdoc>`;
-  for (const [name, text] of [['handbook', uhb], ['parts list', ispl]]) {
+  const columns = ispl.replace('<view>', '<column key="item"/><column key="extra1" title=""/><column key="designation" title="Name"/><view>').replace('qty="2"', 'qty="2" extra1="5 kg"');
+  for (const [name, text] of [['handbook', uhb], ['parts list', ispl], ['parts list with its own columns', columns]]) {
     const form = jsg.canonicalJsg(text);
     const y = new Y.Doc(); jsg.jsgToY(text, y);
     assert.equal(jsg.jsgFromY(y), form, `${name}: empty attributes and fields round-trip`);

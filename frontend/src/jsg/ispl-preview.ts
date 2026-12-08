@@ -9,7 +9,7 @@
 //
 // JSG only: nothing here is shared with the JSS editor or the S1000D Studio.
 
-import { PART_COLUMNS, parentRef, type JsgDoc, type PartRow, type Plate, type PlateView } from './model';
+import { plain, PART_COLUMNS, parentRef, type JsgDoc, type PartKey, type PartRow, type Plate, type PlateView, partWords, plateColumns } from './model';
 import { escH, injectCss } from './shared';
 
 /** The engine's table widths in Word twips (jsg-ispl.xsl): the proportions of the columns. */
@@ -120,15 +120,26 @@ function indexTable(kids: Plate[]): string {
   return `<table style="margin-top:10pt"><colgroup><col style="width:45.8%"><col style="width:54.2%"></colgroup><tr><th>Plate Ref. No.</th><th>Designation</th></tr>${rows}</table>`;
 }
 
-function partsTable(rows: PartRow[], set: boolean, unit: string): string {
-  const w = set ? W11 : W10; const total = w.reduce((a, b) => a + b, 0); const cols = columnsOf(set);
+/** The stencil's alignment of a column, and what the author set on the cell. */
+function cellStyle(r: PartRow, key: PartKey): string {
+  const w = partWords(r, key);
+  const align = ['left', 'center', 'right'].find((a) => w.includes(a)) ?? (key === 'designation' || key === 'remark' ? 'left' : key === 'price' ? 'right' : 'center');
+  return `text-align:${align}${w.includes('bold') ? ';font-weight:bold' : ''}${w.includes('italic') ? ';font-style:italic' : ''}${w.includes('underline') ? ';text-decoration:underline' : ''}`;
+}
+
+function partsTable(rows: PartRow[], set: boolean, unit: string, plate: Plate): string {
+  // columns the author chose keep the stencil's width for each (1200 for an added one), as the engine does
+  const cols = plate.columns ? plateColumns(plate) : columnsOf(set);
+  const w = plate.columns ? cols.map((c) => W11[columnsOf(true).findIndex((x) => x.key === c.key)] ?? 1200) : set ? W11 : W10;
+  const total = w.reduce((a, b) => a + b, 0);
+  const own = (key: string): string | undefined => plate.columns?.find((c) => c.key === key)?.title;
   const label = (key: string): string => {
     if (key === 'item') return 'Item No.'; if (key === 'plateRef') return 'Plate Ref. No.'; if (key === 'provide') return '‘P’<small>Provide</small>';
     if (key === 'qty') return set && unit ? `No. Off (${escH(unit)})` : 'No. Off'; if (key === 'qtySet') return 'No. Off (For 1 Set)';
     return ({ nsn: 'NSN', designation: 'Designation', drg: 'Drg. No.', firmPart: 'Firms Part No.', price: 'Unit Price Rs.', remark: 'Remark' } as Record<string, string>)[key] ?? key;
   };
-  const head = cols.map((c, i) => `<th style="width:${(w[i] / total) * 100}%;${c.key === 'designation' ? 'text-align:left' : ''}">${label(c.key)}</th>`).join('');
-  const body = rows.map((r) => `<tr>${cols.map((c) => `<td style="text-align:${c.key === 'designation' || c.key === 'remark' ? 'left' : c.key === 'price' ? 'right' : 'center'}">${escH(String(r[c.key] ?? '')) || '&nbsp;'}</td>`).join('')}</tr>`).join('');
+  const head = cols.map((c, i) => { const t = own(c.key); return `<th style="width:${(w[i] / total) * 100}%;${c.key === 'designation' ? 'text-align:left' : ''}">${t !== undefined ? escH(t) : label(c.key)}</th>`; }).join('');
+  const body = rows.map((r) => `<tr>${cols.map((c) => `<td style="${cellStyle(r, c.key)}">${escH(String(r[c.key] ?? '')) || '&nbsp;'}</td>`).join('')}</tr>`).join('');
   return `<table><tr>${head}</tr>${body}</table>`;
 }
 
@@ -145,7 +156,9 @@ export function renderPage(spec: PageSpec, doc: JsgDoc, classification: string, 
     if (spec.view.caption) { const c = document.createElement('div'); c.className = 'vcap'; c.textContent = spec.view.caption; body.appendChild(c); }
     if (spec.index?.length) body.insertAdjacentHTML('beforeend', indexTable(spec.index));
   } else if (spec.kind === 'table') {
-    body.innerHTML = `<div class="cap">${escH(plateCaption(p))}</div>${partsTable(spec.rows ?? [], spec.setColumn, doc.meta.qtyUnit ?? '')}`;
+    body.innerHTML = `<div class="cap">${escH(plateCaption(p))}</div>${partsTable(spec.rows ?? [], spec.setColumn, doc.meta.qtyUnit ?? '', p)}`;
+    const all = spec.view?.parts ?? [];                                  // the notes follow the last page of the view's parts
+    if (spec.view && spec.rows?.[spec.rows.length - 1] === all[all.length - 1]) for (const line of spec.view.notes ?? []) body.insertAdjacentHTML('beforeend', `<div style="margin-top:6pt;line-height:15.9pt">${escH(plain(line))}</div>`);
   }
   return page;
 }

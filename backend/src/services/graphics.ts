@@ -23,7 +23,7 @@ import { riskyAllowed } from './assets';
 import { readManager } from './dmManagerStore';
 
 export type GraphicKind = 'icn' | 'symbol';
-export interface Graphic { name: string; kind: GraphicKind; dir: 'csdb' | 'Media'; size: number; modified: string; usedBy: string[] }
+export interface Graphic { name: string; kind: GraphicKind; dir: 'csdb' | 'Media'; size: number; modified: string; usedBy: string[]; /** what the picture is called, when its ICN was given a title */ title?: string }
 
 export const IMAGE_RE = /\.(png|jpe?g|gif|svg|bmp|webp)$/i;
 export const ICN_RE = /^ICN-/i;
@@ -57,11 +57,13 @@ export function listGraphics(projectId: string): Graphic[] {
   const media = listMedia(projectId);
   const used = usage(projectId, media.map((m) => m.name));
   const pj = readProjectJson(projectId);
-  const symbols = new Set(readManager(projectId).symbols);
+  const manager = readManager(projectId);
+  const symbols = new Set(manager.symbols);
+  const titles = manager.icnTitles ?? {};
   return media.map((m) => {
     let modified = '';
     try { modified = fs.statSync(path.join(projectDirFor(projectId), m.dir === 'csdb' ? csdbRel(pj) : mediaRel(pj), m.name)).mtime.toISOString(); } catch { /* listed a moment ago */ }
-    return { name: m.name, kind: symbols.has(stem(m.name).toLowerCase()) ? 'symbol' as const : kindOf(m.name), dir: m.dir, size: m.size, modified, usedBy: used.get(m.name) ?? [] };
+    return { name: m.name, kind: symbols.has(stem(m.name).toLowerCase()) ? 'symbol' as const : kindOf(m.name), dir: m.dir, size: m.size, modified, usedBy: used.get(m.name) ?? [], ...(titles[stem(m.name).toLowerCase()] ? { title: titles[stem(m.name).toLowerCase()] } : {}) };
   });
 }
 

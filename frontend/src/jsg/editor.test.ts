@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JsgEditor, type JsgHost } from './editor';
 import { parseJsg } from './xml';
-import type { Clause, Para, Section, Table } from './model';
+import type { Clause, Figure, Para, Section, Table } from './model';
 
 const XML = `<?xml version="1.0" encoding="UTF-8"?>
 <jsgdoc version="1.0" type="uhb">
@@ -17,11 +17,11 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
 </jsgdoc>`;
 
 const mounted: JsgEditor[] = [];
-function mount(readOnly = false) {
+function mount(readOnly = false, xml = XML) {
   const root = document.createElement('div'); document.body.appendChild(root);
   const notes: string[] = [];
   const host: JsgHost = { graphics: async () => [], uploadGraphic: async () => ({ src: 'Media/x.png', name: 'x.png', url: '/x.png' }), imageUrl: (s) => s, onDirty: () => undefined, onSaveRequested: () => undefined, onCheckRequested: () => undefined, notify: (m) => notes.push(m) };
-  const ed = new JsgEditor(root, { doc: parseJsg(XML), readOnly, host }); mounted.push(ed);
+  const ed = new JsgEditor(root, { doc: parseJsg(xml), readOnly, host }); mounted.push(ed);
   return { ed, root, notes };
 }
 afterEach(() => { while (mounted.length) mounted.pop()!.destroy(); document.body.textContent = ''; });
@@ -154,3 +154,116 @@ describe('history, find and replace, paste and the status bar', () => {
 });
 
 const plainText = (p: Para): string => p.inline.map((i) => (i.t === 'text' ? i.text : '')).join('');
+
+describe('notices in a step, references, chosen cells and the structure', () => {
+  const clause = (ed: JsgEditor) => ed.getDoc().chapters[0].sections[0].children[0] as Clause;
+  const table = (ed: JsgEditor) => clause(ed).children.find((x) => x.k === 'table') as Table;
+
+  it('puts a warning inside the list step the cursor is in, and it survives the XML', () => {
+    const { ed, root } = mount();
+    select(root.querySelector('.jsg-p')!); cmd(root, 'list').click(); menuItem('1. 2. 3.').click();
+    const step = root.querySelector<HTMLElement>('.jsg-li .b [contenteditable]')!; step.setAttribute('tabindex', '0'); step.focus();
+    cmd(root, 'notice').click(); menuItem('Warning in this step').click();
+    const xml = ed.getXml();
+    expect(xml).toMatch(/<item>[\s\S]*<warning>[\s\S]*<\/warning>\s*<\/item>/);
+    expect(parseJsg(xml)).toBeTruthy();
+    expect(root.querySelector('.jsg-li .jsg-notice')).toBeTruthy();
+  });
+
+  it('refers to a table by its number, giving it an id', () => {
+    const { ed, root } = mount();
+    const p = root.querySelector<HTMLElement>('.jsg-p')!; p.setAttribute('tabindex', '0'); p.focus(); window.getSelection()!.selectAllChildren(p); window.getSelection()!.collapseToEnd();
+    cmd(root, 'xref').click(); menuItem('Table 1').click();
+    expect(table(ed).id).toBe('ref-tab-1');
+    expect(ed.getXml()).toContain('<xref to="ref-tab-1">Table 1</xref>');
+  });
+
+  it('Shift+click chooses a range of cells; they are aligned together and merged', () => {
+    const { ed, root } = mount();
+    const cells = () => Array.from(root.querySelectorAll<HTMLElement>('table.jsg-table [data-r="1"]'));
+    cells()[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    cells()[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, shiftKey: true }));
+    expect(root.querySelectorAll('.jsg-cellsel')).toHaveLength(2);
+    cmd(root, 'talign').click(); menuItem('Selected cells: Centre').click();
+    expect(table(ed).body[0].cells.map((c) => c.align)).toEqual(['center', 'center']);
+    cmd(root, 'merge').click();
+    expect(table(ed).body[0].cells).toHaveLength(1);
+    expect(table(ed).body[0].cells[0].colspan).toBe(2);
+    expect(ed.getXml()).toContain('colspan="2"');
+  });
+
+  it('adds, moves and keeps sections from their own headings', () => {
+    const { ed, root } = mount();
+    root.querySelector<HTMLButtonElement>('[aria-label="Add a section after this one"]')!.click();
+    expect(ed.getDoc().chapters[0].sections.map((s) => s.title)).toEqual(['Introduction', 'New section']);
+    root.querySelectorAll<HTMLButtonElement>('[aria-label="Move this section up"]')[1].click();
+    expect(ed.getDoc().chapters[0].sections.map((s) => s.title)).toEqual(['New section', 'Introduction']);
+  });
+});
+
+describe('pictures', () => {
+  it('a figure picture clicked can be resized and removed, and the figure itself deleted', () => {
+    const { ed, root } = mount(false, XML.replace('</table>', '</table><figure title="Pump"><graphic src="Media/pump.png"/></figure>'));
+    const figure = () => (ed.getDoc().chapters[0].sections[0].children[0] as Clause).children.find((c) => c.k === 'figure') as Figure | undefined;
+    expect(figure()!.graphics).toHaveLength(1);
+    root.querySelector<HTMLImageElement>('.jsg-fig img')!.click();
+    const size = document.querySelector<HTMLInputElement>('[aria-label="Picture width in millimetres"]')!;
+    size.value = '60'; size.dispatchEvent(new Event('change'));
+    expect(figure()!.graphics[0].width).toBe('60mm');
+    expect(ed.getXml()).toContain('width="60mm"');
+    document.querySelector<HTMLButtonElement>('[aria-label="Remove this picture"]')!.click();
+    expect(figure()!.graphics).toHaveLength(0);
+    expect(document.querySelector('.jsg-picbar')).toBeNull();
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.jsg-fig button')).find((b) => b.textContent === 'Delete figure')!.click();
+    expect(figure()).toBeUndefined();
+  });
+});
+
+describe('deleting from the keyboard', () => {
+  const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const BLOCKS = XML.replace('<para>Hello</para>', '<para>Hello</para><warning><para>Hot</para></warning><note><para></para></note><list><item><text>one</text></item><item><text></text></item></list>');
+  const kinds = (ed: JsgEditor) => (ed.getDoc().chapters[0].sections[0].children[0] as Clause).children.map((c) => c.k);
+
+  it('Backspace removes an emptied notice and list item, and leaves written ones alone', () => {
+    const { ed, root } = mount(false, BLOCKS);
+    key(root.querySelectorAll('.jsg-notice [contenteditable]')[0], 'Backspace');          // "Hot": ordinary typing
+    expect(kinds(ed)).toEqual(['para', 'warning', 'note', 'list', 'table']);
+    key(root.querySelectorAll('.jsg-notice [contenteditable]')[1], 'Backspace');
+    expect(kinds(ed)).toEqual(['para', 'warning', 'list', 'table']);
+    key(root.querySelectorAll('.jsg-li .b [contenteditable]')[1], 'Delete');
+    expect(root.querySelectorAll('.jsg-li')).toHaveLength(1);
+  });
+
+  it('Esc selects what is being typed in, then what is around it; Delete removes it', () => {
+    const { ed, root, notes } = mount(false, BLOCKS);
+    const text = root.querySelector('.jsg-notice [contenteditable]')!;
+    key(text, 'Escape');
+    expect(root.querySelector('.jsg-picked')!.classList.contains('jsg-notice')).toBe(true);
+    expect(notes.pop()).toMatch(/warning is selected/);
+    key(text, 'Delete');
+    expect(kinds(ed)).toEqual(['para', 'note', 'list', 'table']);
+    const step = root.querySelector('.jsg-li .b [contenteditable]')!;
+    key(step, 'Escape'); key(step, 'Escape');
+    expect(root.querySelector('.jsg-picked')!.classList.contains('jsg-list')).toBe(true);
+    key(step, 'Backspace');
+    expect(kinds(ed)).toEqual(['para', 'note', 'table']);
+  });
+
+  it('Delete empties the chosen cells and keeps the table', () => {
+    const { ed, root } = mount();
+    const cells = Array.from(root.querySelectorAll<HTMLElement>('table.jsg-table [data-r="1"]'));
+    cells[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    cells[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, shiftKey: true }));
+    key(cells[1].querySelector('[contenteditable]')!, 'Delete');
+    const t = (ed.getDoc().chapters[0].sections[0].children[0] as Clause).children[1] as Table;
+    expect(t.body[0].cells).toHaveLength(2);
+    expect(ed.getXml()).not.toContain('<text>2</text>');
+  });
+
+  it('Delete removes the picture clicked', () => {
+    const { ed, root } = mount(false, XML.replace('</table>', '</table><figure title="Pump"><graphic src="Media/pump.png"/></figure>'));
+    const img = root.querySelector<HTMLImageElement>('.jsg-fig img')!;
+    img.click(); key(img, 'Delete');
+    expect(ed.getXml()).not.toContain('Media/pump.png');
+  });
+});

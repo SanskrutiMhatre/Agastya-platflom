@@ -41,13 +41,18 @@ function inlineOf(e: Element): Inline[] {
 const paraOf = (e: Element): Para => { const a = attr(e, 'align'); return { k: 'para', ...(ALIGN.has(a) ? { align: a as Align } : {}), inline: inlineOf(e) }; };
 const listType = (e: Element): ListType | undefined => { const t = attr(e, 'type'); return t === 'step' ? 'number' : LIST.has(t) ? (t as ListType) : undefined; };
 
-function listOf(e: Element): List {
+function listOf(e: Element, findings: Findings, where: string): List {
   const items: ListItem[] = kids(e).filter((c) => c.tagName === 'item').map((it) => {
     const parts: Part[] = [];
     // an item's own text, a paragraph, or a nested list - in the order written
     let text = false;
     for (let n = it.firstChild; n; n = n.nextSibling) {
-      if (n.nodeType === 1) { const c = n as Element; if (c.tagName === 'para') parts.push(paraOf(c)); else if (c.tagName === 'list') parts.push(listOf(c)); else if (c.tagName === 'text') { parts.push({ k: 'inline', inline: inlineOf(c) }); text = true; } }
+      if (n.nodeType === 1) { const c = n as Element; if (c.tagName === 'para') parts.push(paraOf(c)); else if (c.tagName === 'list') parts.push(listOf(c, findings, where)); else if (c.tagName === 'text') { parts.push({ k: 'inline', inline: inlineOf(c) }); text = true; }
+        else if (c.tagName === 'note' || c.tagName === 'warning' || c.tagName === 'caution') {
+          // a JSS list item has no notice of its own: it stays with its step, as a paragraph that starts with its word
+          findings.add('warning', 'item-notice', 'A note, warning or caution inside a list step was written as a paragraph of that step, starting with its word.', where);
+          parts.push({ k: 'para', inline: [{ t: 'text', text: `${c.tagName.toUpperCase()}: ` }, ...Array.from(c.childNodes).filter((x): x is Element => x.nodeType === 1).flatMap((x) => inlineOf(x))] });
+        } }
     }
     if (!parts.length && !text) { const inl = inlineOf(it); if (inl.length) parts.push({ k: 'inline', inline: inl }); }
     return { parts };
@@ -61,7 +66,7 @@ function rowsOf(host: Element | undefined, findings: Findings, where: string): R
     cells: kids(r).filter((c) => c.tagName === 'cell').map((c) => {
       const parts: Part[] = [];
       for (const x of kids(c)) {
-        if (x.tagName === 'para') parts.push(paraOf(x)); else if (x.tagName === 'list') parts.push(listOf(x)); else if (x.tagName === 'text') parts.push({ k: 'inline', inline: inlineOf(x) });
+        if (x.tagName === 'para') parts.push(paraOf(x)); else if (x.tagName === 'list') parts.push(listOf(x, findings, where)); else if (x.tagName === 'text') parts.push({ k: 'inline', inline: inlineOf(x) });
         else if (x.tagName === 'graphic') findings.add('warning', 'cell-picture', 'A picture inside a table cell cannot be carried to JSS and was left out.', where);
       }
       if (!parts.length) { const inl = inlineOf(c); if (inl.length) parts.push({ k: 'inline', inline: inl }); }
@@ -75,7 +80,7 @@ function rowsOf(host: Element | undefined, findings: Findings, where: string): R
 function blockOf(e: Element, findings: Findings, where: string): Block | null {
   switch (e.tagName) {
     case 'para': return paraOf(e);
-    case 'list': return listOf(e);
+    case 'list': return listOf(e, findings, where);
     case 'pageBreak': return { k: 'pageBreak' };
     case 'table': {
       const head = kids(e).find((c) => c.tagName === 'head'); const body = kids(e).find((c) => c.tagName === 'body');

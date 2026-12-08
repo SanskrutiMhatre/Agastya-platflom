@@ -11,6 +11,7 @@
  */
 import type { Grammar } from '../core/grammar';
 import { isCatalog, renderCatalog } from './ipd';
+import { titlePageElement, titlePageHead } from './titlePage';
 import { isRequirementSection, procedureFooter, procedureHead, renderRequirementSection, stepControls } from './procedure';
 import { ATOMIC, ATOMIC_BLOCK, HIDDEN, elementDisplay } from '../core/display';
 import { allowsText } from '../core/ops';
@@ -208,6 +209,7 @@ export class Renderer {
     const g = this.opts.grammar;
     if (HIDDEN.has(name)) return null;
     if (!inTable && name === 'tgroup') return this.renderTgroup(el);
+    if (!!this.opts.procControls && !this.opts.showTags) { const t = titlePageElement(this, el); if (t !== undefined) return t; }
     if (ATOMIC.has(name)) return this.renderAtomic(el);
     if (ATOMIC_BLOCK.has(name)) return this.renderAtomicBlock(el);
     if (name === 'table') return this.renderTable(el);
@@ -223,7 +225,7 @@ export class Renderer {
     const tags = this.opts.showTags;
     if (tags) d.appendChild(this.tagStart(el, block));
     this.decorateStart(el, d);
-    if (proc) for (const extra of [procedureHead(this, el), stepControls(this, el)]) if (extra) d.appendChild(extra);
+    if (proc) for (const extra of [procedureHead(this, el), stepControls(this, el), titlePageHead(this, el)]) if (extra) d.appendChild(extra);
     this.appendChildren(el, d);
     this.placeholder(el, d, block);
     if (proc) { const foot = procedureFooter(this, el); if (foot) d.appendChild(foot); }

@@ -72,17 +72,20 @@ test('SNS Management: labels, structures, the hierarchy and an ICN built from it
   await expect(page.getByTestId('dmm-row')).toHaveCount(1);
   await page.getByTestId('dmm-filter-label').selectOption('');
 
-  await page.getByTestId('dmm-sns').click();
-  await page.getByTestId('sns-set-name').fill('Engine variant');
-  await page.getByTestId('sns-set-csv').fill('system,subsystem,assembly,title\n72,,,Engine\n72,10,,Block');
-  await page.getByTestId('sns-set-create').click();
-  await expect(page.getByTestId('sns-structure').filter({ hasText: 'Engine variant' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('sns-set-edit').click();
-  await page.getByTestId('sns-set-add').click();
-  await dialog().getByLabel('Path 3').fill('72/20');
-  await dialog().getByLabel('Title 3').fill('Head');
-  await page.getByTestId('sns-set-save').click();
+  // a project has one SNS: its entries come from an import (or the S1000D default), or are added one by one
+  await page.getByTestId('sns-import').click();
+  await page.getByTestId('sns-import-text').fill('system,subsystem,assembly,title\n72,,,Engine\n72,10,,Block');
+  await page.getByTestId('sns-import-check').click();
+  await expect(page.getByTestId('sns-import-result')).toContainText('2 to add');
+  await page.getByTestId('sns-import-go').click();
+  await expect(page.getByTestId('sns-structure').filter({ hasText: 'Project SNS' })).toHaveAttribute('aria-pressed', 'true');
   const tree = page.getByRole('region', { name: 'Hierarchy' });
+  await expect(tree).toContainText('Block');
+  await tree.getByTestId('sns-entry').filter({ hasText: 'Engine' }).hover();
+  await tree.getByRole('button', { name: 'Add below 72' }).click();
+  await page.getByTestId('sns-code').fill('20');
+  await page.getByTestId('sns-title').fill('Head');
+  await page.getByTestId('sns-save').click();
   await expect(tree).toContainText('Head');
   await tree.getByTestId('sns-entry').filter({ hasText: 'Head' }).hover();
   await tree.getByRole('button', { name: 'Add below 72/20' }).click();
@@ -90,18 +93,12 @@ test('SNS Management: labels, structures, the hierarchy and an ICN built from it
   await page.getByTestId('sns-title').fill('Valve cover');
   await page.getByTestId('sns-save').click();
   await expect(tree).toContainText('Valve cover');
-
-  await page.getByTestId('sns-import').click();
-  await page.getByTestId('sns-import-name').fill('Imported');
-  await page.getByTestId('sns-import-text').fill('system,subsystem,assembly,title\n80,,,Starting');
-  await page.getByTestId('sns-import-check').click();
-  await expect(page.getByTestId('sns-import-result')).toContainText('1 entries');
-  await page.getByTestId('sns-import-go').click();
-  await expect(page.getByTestId('sns-structure')).toHaveCount(2);          // the sample's own project SNS is empty, so it is not listed
+  await expect(page.getByTestId('dmm-sns')).toHaveCount(0);                // no second structure can be made
+  await expect(page.getByTestId('sns-structure')).toHaveCount(1);
 
   await page.goto(`/projects/${pid}/graphics`);
   await page.getByTestId('graphics-icn').click();
-  await page.getByTestId('icn-structure').selectOption({ label: 'Engine variant' });
+  await page.getByTestId('icn-structure').selectOption({ label: 'Project SNS' });
   await page.getByTestId('icn-subsystem').selectOption('20');
   await page.getByTestId('icn-originator').fill('00001');
   await expect(page.getByTestId('icn-preview')).toHaveText(/^ICN-S1KSTUDIO-A-722000-A-00001-\d{5}-A-001-01$/);
@@ -116,11 +113,11 @@ test('SNS Management: labels, structures, the hierarchy and an ICN built from it
 
 test('from an SNS entry: a new data module starts filled in, ICNs are reserved in quantity and take pictures, uploads are numbered', async () => {
   await page.goto(`/projects/${pid}/sns`);
-  await page.getByTestId('sns-structure').filter({ hasText: 'Engine variant' }).click();
+  await page.getByTestId('sns-structure').filter({ hasText: 'Project SNS' }).click();
   const tree = page.getByRole('region', { name: 'Hierarchy' });
   const valve = tree.getByTestId('sns-entry').filter({ hasText: 'Valve cover' });
   await valve.getByRole('button', { name: /Valve cover/ }).click();
-  await expect(page.getByTestId('sns-crumbs')).toContainText('Engine variant');
+  await expect(page.getByTestId('sns-crumbs')).toContainText('Project SNS');
   await expect(page.getByTestId('sns-crumbs')).toContainText('01 – Valve cover');
   await valve.hover();
   await valve.getByRole('button', { name: 'New data module at 72/20/01' }).click();
@@ -131,17 +128,24 @@ test('from an SNS entry: a new data module starts filled in, ICNs are reserved i
   await d.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto(`/projects/${pid}/sns`);
-  await page.getByTestId('sns-structure').filter({ hasText: 'Engine variant' }).click();
+  await page.getByTestId('sns-structure').filter({ hasText: 'Project SNS' }).click();
   await valve.hover();
   await valve.getByRole('button', { name: 'Create ICNs at 72/20/01' }).click();
   await page.getByTestId('num-originator').fill('00001');
   await page.getByTestId('reserve-quantity').fill('3');
+  await page.getByTestId('reserve-title').first().fill('Valve cover, front');
   await expect(page.getByTestId('reserve-next')).toHaveText(/^ICN-S1KSTUDIO-A-722001-A-00001-\d{5}-A-001-01$/);
   await page.getByTestId('reserve-create').click();
   await expect(page.getByTestId('reserve-icn')).toHaveCount(3);
   await page.getByTestId('reserve-done').click();
   await page.getByTestId('sns-tab-reserved').click();
   await expect(page.getByTestId('reserved-row')).toHaveCount(3);
+  await expect(page.getByTestId('reserved-title')).toHaveText('Valve cover, front');
+  // a number reserved without a title can be given one later
+  await page.getByRole('button', { name: /^Add a title to / }).first().click();
+  await page.getByTestId('reserved-title-input').fill('Valve cover, rear');
+  await page.getByTestId('reserved-title-save').click();
+  await expect(page.getByTestId('reserved-title')).toHaveText(['Valve cover, front', 'Valve cover, rear']);
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId('reserved-attach').first().click();
   await (await chooser).setFiles({ name: 'valve.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>') });
@@ -157,15 +161,16 @@ test('from an SNS entry: a new data module starts filled in, ICNs are reserved i
   await expect(page.locator('[data-testid="graphic"][data-kind="symbol"][data-name^="ICN-"]')).toHaveCount(2);
 });
 
-test('a new S1000D project starts with no SNS and can take the S1000D default', async () => {
+test('a new S1000D project starts with an empty SNS and can take the S1000D default', async () => {
   const empty = (await api<{ project: { id: string } }>(page, 'POST', '/api/projects', { name: `Empty ${Date.now() % 100000}`, format: 's1000d', s1000d: { mic: 'DEMOEMPTY', issue: '4-2', responsiblePartner: { code: 'F6117', name: 'Demo' }, originator: { code: 'F6117', name: 'Demo' } } })).project.id;
   await page.goto(`/projects/${empty}/sns`);
   await expect(page.getByTestId('sns-root')).toBeVisible();
   await expect(page.getByTestId('sns-empty')).toBeVisible();
-  await expect(page.getByTestId('sns-structure')).toHaveCount(0);
+  await expect(page.getByTestId('sns-structure')).toHaveCount(1);          // its own SNS, still without entries
   await page.getByTestId('sns-empty-default').click();
-  await expect(page.getByTestId('sns-set-from')).toHaveValue(/^preset:/);
+  await expect(page.getByTestId('sns-set-from')).not.toHaveValue('');
   await page.getByTestId('sns-set-create').click();
+  await expect(page.getByTestId('sns-empty')).toHaveCount(0);
   await expect(page.getByTestId('sns-structure')).toHaveCount(1);
   expect(await page.getByTestId('sns-entry').count()).toBeGreaterThan(3);
 });
@@ -236,6 +241,7 @@ test('the procedure editor edits the preliminary requirements; its structure sta
   await expect(prelim.locator('.x-reqCondGroup .x-proc-row').last()).toContainText('Main power isolated');
   // support equipment: name typed, a remark added to it
   await prelim.locator('.x-reqSupportEquips [data-op="add"]').click();
+  await page.getByRole('menuitem', { name: /^Support equipment\b(?! with)/ }).click();         // the menu offers the entry, and the entry with a remark
   await page.keyboard.type('Torque wrench');
   const equip = prelim.locator('.x-reqSupportEquips .x-proc-row').last();
   await equip.getByRole('button', { name: '+ Remark' }).click();
@@ -245,7 +251,9 @@ test('the procedure editor edits the preliminary requirements; its structure sta
   const spares = prelim.locator('.x-reqSpares');
   const had = await spares.locator('.x-proc-row').count();
   await spares.locator('[data-op="add"]').click();
+  await page.getByRole('menuitem', { name: /with a remark/ }).click();
   await expect(spares.locator('.x-proc-row')).toHaveCount(had + 1);
+  await expect(spares.locator('.x-proc-row').last().locator('.x-remarks')).toHaveCount(1);
   await spares.locator('.x-proc-row').last().hover();
   await spares.locator('.x-proc-row').last().getByRole('button', { name: 'Remove' }).click();
   await expect(spares.locator('.x-proc-row')).toHaveCount(had);

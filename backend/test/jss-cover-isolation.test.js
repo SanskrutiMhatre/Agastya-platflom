@@ -68,6 +68,10 @@ const PARAMS = {
   'red.color': ['jsstofo/common.xsl', 'jsstofo/frontmatter.xsl'],
   'chapter.title.align': ['jsstofo/body.xsl', 'jsstofo/jsstofo.xsl'],
   'heading.underline': ['jsstofo/body.xsl', 'jsstofo/jsstofo.xsl'],
+  // landscape pages (owner's request of 2026-12-08): declared in jsstofo.xsl, read by the page setup
+  'landscape.margin.top': ['jsstofo/jsstofo.xsl', 'jsstofo/pagesetup.xsl'], 'landscape.margin.bottom': ['jsstofo/jsstofo.xsl', 'jsstofo/pagesetup.xsl'],
+  'landscape.body.margin.top': ['jsstofo/jsstofo.xsl', 'jsstofo/pagesetup.xsl'], 'landscape.body.margin.bottom': ['jsstofo/jsstofo.xsl', 'jsstofo/pagesetup.xsl'],
+  'landscape.furniture.align': ['jsstofo/headers_footers.xsl', 'jsstofo/jsstofo.xsl', 'jsstofo/pagesetup.xsl'],
 };
 // declared in the shared file with the old behaviour as the default, and read by JSS-only stylesheets as well
 const SHARED_DECLARED = new Set(['ref.layout', 'restricted.scope', 'red.color']);

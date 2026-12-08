@@ -401,3 +401,49 @@ same size as before.
 
 **To undo.** Remove the two added `xsl:when` branches and the `fit-cell` condition.
 
+## Exception: "the whole title page on the Xignal cover" (2026-12-07, owner's request)
+
+**Reason.** The Xignal cover (`pipeline/s1000dtofo/xignal-cover.xsl`) printed only the publication title, code, issue line, picture and publisher. What an author
+typed in the title page data module (product introduction name, short title, product and model, notices) was in the XML and in the editor but never in the PDF.
+
+**Affected file (one).** `pipeline/s1000dtofo/xignal-cover.xsl`, template `frontMatterTitlePage` in mode `xs-cover`: four added blocks, each printed only when the
+title page has the element: `productIntroName/name` above the title (the sub-title size; the title then no longer carries the top padding), `shortPmTitle` under the
+title, one line "product - model" per `productAndModel` after the issue line, and every `frontMatterInfo` (heading and paragraphs, 8 pt bold) after the Publisher block.
+
+**Isolation.** Only the Xignal cover of a title-page data module. A title page without these elements prints exactly as before (tested). The page generated from the
+publication module and every other layout profile are untouched.
+
+**Regression tests.** `backend/test/xignal-cover.test.js` (the last test).
+
+**To undo.** Delete the four added blocks and restore `padding-top` on the title block.
+
+## Exception: "JSS landscape pages, portrait inside landscape, heading numbers, cover label" (2026-12-08, owner's request)
+
+**Reason.** The owner asked for: the head of a landscape page 20 mm from the top edge and its foot 18 mm from the bottom edge, both centred; a portrait
+sub-section under a landscape section to print portrait; the underline on a heading's title and not on its number; the cover's "Code No." wording to be the author's.
+
+**Affected files** (all under `pipeline/jsstofo/`). `jsstofo.xsl`: five `landscape.*` parameters, empty by default. `pagesetup.xsl`: the A4 and A3 landscape masters
+take them, and a landscape page sequence asks for a centred head and foot. `headers_footers.xsl`: the centred head and foot of the reference layout.
+`body.xsl`: an orientation of "portrait" is the same as none; the number of a heading is no longer underlined. `frontmatter.xsl`: `bookmeta/codeNoLabel`, when
+present, replaces the words "Code No." on the cover and the title page.
+
+**Isolation.** The landscape values are sent by `layoutParamsFor` for JSS-authored documents only (not on the Xignal JSS layout); their defaults give the previous
+page. Without `codeNoLabel` the cover prints "Code No." as before. The heading underline exists only where `heading.underline` is sent.
+
+**Regression tests.** `backend/test/jss-landscape.test.js`, `backend/test/jss-cover-isolation.test.js`.
+
+**To undo.** Remove the five parameters and their uses, the two centred branches, the `codeNoLabel` choice, and restore the underline attribute on the heading number.
+
+## Exception: "how far down the chapter's topic list goes" (2026-12-08, owner's request)
+
+**Reason.** Some authors want sub-headings in the contents and some do not. The List of Contents already had `toc.section.depth`; the topic list of a
+chapter's divider page was fixed at two levels.
+
+**Affected files (three).** `pipeline/jsstofo/jsstofo.xsl`: the parameter `divider.section.depth`, empty by default. `pipeline/jsstofo/body.xsl`: the nested
+list of both divider layouts follows it. `engine/config.js`: sends it from `layout.toc.dividerDepth`.
+
+**Isolation.** Nothing is sent unless a project sets it, and the empty value selects the same sections as before.
+
+**Regression tests.** `backend/test/jss-landscape.test.js` (the contents depth test).
+
+**To undo.** Remove the parameter, restore `select="section"` in the two lists and delete the line in `config.js`.

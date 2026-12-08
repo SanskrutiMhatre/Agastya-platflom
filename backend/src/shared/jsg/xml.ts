@@ -10,8 +10,8 @@
 
 // the one escaper (shared/xmlEscape.ts, re-exported by lib/xml.ts: WP-16): text & < >, attributes also "; the same bytes as the copies this file had
 import { escText as esc, escAttr as escA } from '../xmlEscape';
-import { emptyFront, isClause, newPart, type Align, type Appendix, type Block, type Cell, type Chapter, type Clause, type Figure, type Front, type Graphic, type Inline, type JsgDoc, type List, type ListItem,
-  type ListType, type Mark, type Notice, type Orientation, type Para, type Part, type PartRow, type Plate, type Row, type Section, type Table } from './model';
+import { EXTRA_KEYS, emptyFront, isClause, newPart, type Align, type Appendix, type Block, type Cell, type Chapter, type Clause, type Figure, type Front, type Graphic, type Inline, type JsgDoc, type List, type ListItem,
+  type ListType, type Mark, type Notice, type Orientation, type Para, type Part, type PartKey, type PartRow, type Plate, type Row, type Section, type Table } from './model';
 
 export class JsgParseError extends Error {}
 
@@ -61,6 +61,7 @@ function part(e: Element): Part {
   if (e.tagName === 'text') return R({ k: 'text', inline: inline(e) }, e);
   if (e.tagName === 'para') return para(e);
   if (e.tagName === 'list') return list(e);
+  if (e.tagName === 'note' || e.tagName === 'warning' || e.tagName === 'caution') return notice(e);
   if (e.tagName === 'graphic') return R({ k: 'graphic', graphic: graphic(e) }, e);
   return fail(e, 'is not allowed here');
 }
@@ -77,15 +78,20 @@ function graphic(e: Element): Graphic {
   return R({ src: src!, ...(attr(e, 'width') ? { width: attr(e, 'width') } : {}), ...(attr(e, 'height') ? { height: attr(e, 'height') } : {}), ...(attr(e, 'label') ? { label: attr(e, 'label') } : {}) }, e);
 }
 
-const PART_KEYS: Array<keyof PartRow> = ['item', 'plateRef', 'provide', 'nsn', 'designation', 'qty', 'qtySet', 'drg', 'firmPart', 'price', 'remark'];
+const PART_KEYS: PartKey[] = ['item', 'plateRef', 'provide', 'nsn', 'designation', 'qty', 'qtySet', 'drg', 'firmPart', 'price', 'remark'];
 function plate(e: Element): Plate {
   const p: Plate = R({ ...(attr(e, 'id') ? { id: attr(e, 'id') } : {}), ref: attr(e, 'ref') ?? '', title: attr(e, 'title') ?? '', caption: attr(e, 'caption') ?? '', divider: attr(e, 'divider') === 'true', setColumn: attr(e, 'setColumn') === 'true', views: [] as Plate['views'] }, e);
   for (const v of kids(e)) {
-    if (v.tagName !== 'view') fail(v, 'a plate holds <view> only');
+    if (v.tagName === 'column') {
+      const key = attr(v, 'key') as PartKey; if (!PART_KEYS.includes(key) && !EXTRA_KEYS.includes(key)) fail(v, 'is not a column of a parts table');
+      const title = v.getAttribute('title');
+      (p.columns ??= []).push(R({ key, ...(title !== null ? { title } : {}) }, v)); continue;
+    }
+    if (v.tagName !== 'view') fail(v, 'a plate holds <view> only (after any <column>)');
     const view = R({ caption: attr(v, 'caption') ?? '', graphics: [] as Graphic[], parts: [] as PartRow[], notes: [] as Inline[][] }, v);
     for (const c of kids(v)) {
       if (c.tagName === 'graphic') view.graphics.push(graphic(c));
-      else if (c.tagName === 'part') { const row = R(newPart(), c); for (const k of PART_KEYS) row[k] = attr(c, k) ?? ''; view.parts.push(row); }
+      else if (c.tagName === 'part') { const row = R(newPart(), c); for (const k of PART_KEYS) row[k] = attr(c, k) ?? ''; for (const k of EXTRA_KEYS) if (attr(c, k)) row[k] = attr(c, k)!; if (attr(c, 'format')) row.format = attr(c, 'format'); view.parts.push(row); }
       else if (c.tagName === 'note') view.notes.push(R(inline(c), c));
       else fail(c, 'is not allowed in a view');
     }
@@ -220,10 +226,12 @@ const GRAPHIC = (g: Graphic, pad: string): string => `${pad}<graphic${at('src', 
 
 function plateXml(p: Plate, pad: string): string {
   const views = p.views.map((v) => {
-    const inner = [...v.graphics.map((g) => GRAPHIC(g, pad + '    ')), ...v.parts.map((r) => `${pad}    <part${PART_KEYS.map((k) => (k === 'item' || k === 'designation' ? ` ${k}="${escA(r[k])}"` : at(k, r[k]))).join('')}/>`), ...(v.notes ?? []).map((n) => `${pad}    <note>${inlineXml(n)}</note>`)].join('\n');
+    const inner = [...v.graphics.map((g) => GRAPHIC(g, pad + '    ')), ...v.parts.map((r) => `${pad}    <part${PART_KEYS.map((k) => (k === 'item' || k === 'designation' ? ` ${k}="${escA(r[k])}"` : at(k, r[k]))).join('')}${EXTRA_KEYS.map((k) => at(k, r[k])).join('')}${r.format ? ` format="${escA(r.format)}"` : ''}/>`), ...(v.notes ?? []).map((n) => `${pad}    <note>${inlineXml(n)}</note>`)].join('\n');
     return `${pad}  <view${at('caption', v.caption)}>${inner ? `\n${inner}\n${pad}  ` : ''}</view>`;
   }).join('\n');
-  return `${pad}<plate${at('id', p.id)} ref="${escA(p.ref)}" title="${escA(p.title)}"${p.divider ? ' divider="true"' : ''}${p.setColumn ? ' setColumn="true"' : ''}${at('caption', p.caption)}>${views ? `\n${views}\n${pad}` : ''}</plate>`;
+  const columns = (p.columns ?? []).map((c) => `${pad}  <column key="${c.key}"${c.title !== undefined ? ` title="${escA(c.title)}"` : ''}/>`);
+  const inner = [...columns, ...(views ? [views] : [])].join('\n');
+  return `${pad}<plate${at('id', p.id)} ref="${escA(p.ref)}" title="${escA(p.title)}"${p.divider ? ' divider="true"' : ''}${p.setColumn ? ' setColumn="true"' : ''}${at('caption', p.caption)}>${inner ? `\n${inner}\n${pad}` : ''}</plate>`;
 }
 
 const paraXml = (p: Para, tag = 'para'): string => `<${tag}${p.indent !== 2 ? at('indent', p.indent) : ''}${at('align', p.align)}>${inlineXml(p.inline)}</${tag}>`;
@@ -232,7 +240,8 @@ function partXml(p: Part, pad: string): string {
   if (p.k === 'text') return `${pad}<text>${inlineXml(p.inline)}</text>`;
   if (p.k === 'para') return pad + paraXml(p);
   if (p.k === 'graphic') return `${pad}<graphic${at('src', p.graphic.src)}${at('width', p.graphic.width)}${at('height', p.graphic.height)}/>`;
-  return listXml(p, pad);
+  if (p.k === 'list') return listXml(p, pad);
+  return blockXml(p, pad);
 }
 
 function listXml(l: List, pad: string): string {

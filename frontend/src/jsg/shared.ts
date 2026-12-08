@@ -2,6 +2,7 @@
 //
 // JSG-only: nothing here is shared with the JSS editor (src/jss) or the S1000D Studio (src/studio).
 
+import { addIcon } from '../editors/host/toolbarIcons';
 import { META_FIELDS, type JsgDoc } from './model';
 
 export interface GraphicInfo { src: string; name: string; url: string }
@@ -128,6 +129,14 @@ export const BASE_CSS = `
 .jsg-table{border-collapse:collapse;width:100%;font-size:10pt;margin:4pt 0}
 .jsg-table td,.jsg-table th{border:1px solid var(--sheet-rule-strong);padding:2px 4px;vertical-align:middle}.jsg-table th{font-weight:bold;text-align:center}
 .jsg-notice{border:1px solid var(--sheet-ink);padding:4px 8px;margin:6pt 0}.jsg-notice b{display:block;text-transform:uppercase}
+.jsg-sheet img{cursor:pointer}.jsg-sheet img.jsg-picsel{outline:2px solid var(--accent);outline-offset:1px}
+.jsg-picbar{position:fixed;z-index:40;display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-elev);color:var(--text);box-shadow:var(--shadow-2);font:12px system-ui}
+.jsg-picbar button{border:1px solid var(--border);border-radius:4px;background:var(--bg);color:inherit;cursor:pointer;padding:2px 8px}.jsg-picbar input{width:56px;border:1px solid var(--border-control);border-radius:4px;background:var(--bg);color:inherit;padding:2px 4px}
+.jsg-sheet .jsg-picked{outline:2px solid var(--accent);outline-offset:2px}.jsg-sheet:focus{outline:0}
+.jsg-notice-x{float:right;border:0;background:none;color:inherit;cursor:pointer;font:12px system-ui}
+.jsg-table .jsg-cellsel{outline:2px solid var(--accent);outline-offset:-2px}
+.jsg-struct{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:0 0 8px;opacity:.55}.jsg-struct:hover,.jsg-struct:focus-within{opacity:1}
+.jsg-struct button{font:11px system-ui;border:1px dashed var(--sheet-jsg-placeholder);background:var(--sheet);color:var(--sheet-ink);border-radius:3px;cursor:pointer}.jsg-struct button:disabled{opacity:.4;cursor:default}
 .jsg-break{border-top:1px dashed var(--sheet-jsg-placeholder);color:var(--sheet-jsg-placeholder);font:10px system-ui,sans-serif;text-align:center;margin:8px 0}
 .jsg-tag{font:10px system-ui,sans-serif;color:var(--sheet-jsg-muted);margin:10px 0 0;text-transform:uppercase}
 .jsg-ro .jsg-bar button.edit{display:none}
@@ -218,7 +227,7 @@ export function tabbedBar(bar: HTMLElement, tabs: BarTab[], opts: { readOnly: bo
   if (quick.length) {
     const box = mk('div', 'jsg-quick');
     for (const b of quick) {
-      const el = document.createElement('button'); el.type = 'button'; el.className = `jsg-tb${b.edit === false ? '' : ' edit'}`; el.textContent = b.label; el.title = b.title; el.setAttribute('aria-label', b.title); el.dataset.cmd = b.id;
+      const el = document.createElement('button'); el.type = 'button'; el.className = `jsg-tb${b.edit === false ? '' : ' edit'}`; el.textContent = b.label; el.title = b.title; el.setAttribute('aria-label', b.title); el.dataset.cmd = b.id; addIcon(el, b.id);
       el.addEventListener('mousedown', (e) => e.preventDefault()); el.addEventListener('click', () => b.run(el)); buttons.set(b.id, el); box.appendChild(el);
     }
     strip.appendChild(box);
@@ -236,7 +245,7 @@ export function tabbedBar(bar: HTMLElement, tabs: BarTab[], opts: { readOnly: bo
     for (const g of groups) {
       const row = mk('div', 'jsg-tbtns');
       for (const b of g.buttons) {
-        const el = document.createElement('button'); el.type = 'button'; el.className = `jsg-tb${b.edit === false ? '' : ' edit'}`; el.textContent = b.label; el.title = b.title; el.setAttribute('aria-label', b.title); el.dataset.cmd = b.id;
+        const el = document.createElement('button'); el.type = 'button'; el.className = `jsg-tb${b.edit === false ? '' : ' edit'}`; el.textContent = b.label; el.title = b.title; el.setAttribute('aria-label', b.title); el.dataset.cmd = b.id; addIcon(el, b.id);
         el.addEventListener('mousedown', (e) => e.preventDefault());              // keep the text selection
         el.addEventListener('click', () => b.run(el));
         buttons.set(b.id, el); row.appendChild(el);
@@ -286,11 +295,58 @@ export function linesEditor(parent: HTMLElement, label: string, arr: string[], r
   draw();
 }
 
-/** The cover card: one input per cover field, then the supplier and issuer lines. `skip` leaves out the fields a document type does not have. */
-export function coverCard(parent: HTMLElement, doc: JsgDoc, readOnly: boolean, touch: () => void, skip: string[] = []): HTMLElement {
+/** The cover fields that are pictures; empty = the stencil's own (the national emblem, the supplier's logo). */
+export const COVER_PICTURES = ['emblem', 'logo'];
+export interface CoverPictures { uploadGraphic(file: File): Promise<{ src: string }>; url(src: string): string; notify?(message: string): void }
+const PICTURE_TYPES = /\.(png|jpe?g|gif|svg)$/i;
+
+/** A cover picture: drop a file on it or press it to choose one; it is stored with the project and the field holds its name. */
+export function pictureField(label: string, get: () => string, set: (src: string) => void, readOnly: boolean, pictures: CoverPictures): HTMLElement {
+  injectCss('jsg-picfield-css', PICFIELD_CSS);
+  const box = mk('div', 'jsg-picfield'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+  const say = mk('div', 'jsg-picmsg'); say.setAttribute('role', 'status');
+  const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/gif,image/svg+xml'; file.hidden = true; file.setAttribute('aria-label', `${label}: upload a picture`);
+  const drop = document.createElement('button'); drop.type = 'button'; drop.className = 'jsg-drop'; drop.disabled = readOnly;
+  const remove = button('Remove', () => { set(''); draw(); }, 'jsg-picremove'); remove.setAttribute('aria-label', `Remove ${label.toLowerCase()}`);
+  const draw = (): void => {
+    drop.innerHTML = ''; const src = get();
+    if (src) { const img = document.createElement('img'); img.src = pictures.url(src); img.alt = ''; drop.append(img, mk('span', '', src.split('/').pop() ?? src)); }
+    else drop.append(mk('span', '', readOnly ? 'The stencil’s own picture' : 'Drop a picture here, or press to choose one (empty: the stencil’s own)'));
+    drop.setAttribute('aria-label', `${label}: ${src ? `change ${src.split('/').pop()}` : 'choose a picture'}`);
+    remove.hidden = readOnly || !src;
+  };
+  const take = (f: File | undefined): void => {
+    if (!f || readOnly) return;
+    if (!PICTURE_TYPES.test(f.name)) { say.textContent = 'Use a PNG, JPEG, GIF or SVG picture.'; return; }
+    say.textContent = 'Uploading…';
+    pictures.uploadGraphic(f).then((g) => { say.textContent = ''; set(g.src); draw(); }, (e: unknown) => { say.textContent = `The upload failed: ${e instanceof Error ? e.message : String(e)}`; });
+  };
+  drop.addEventListener('click', () => file.click());
+  file.addEventListener('change', () => { take(file.files?.[0]); file.value = ''; });
+  for (const type of ['dragenter', 'dragover']) box.addEventListener(type, (e) => { e.preventDefault(); if (!readOnly) box.classList.add('over'); });
+  box.addEventListener('dragleave', () => box.classList.remove('over'));
+  box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('over'); take((e as DragEvent).dataTransfer?.files?.[0]); });
+  box.append(drop, remove, file, say); draw();
+  return box;
+}
+const PICFIELD_CSS = `
+.jsg-picfield{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:12px system-ui,sans-serif}
+.jsg-picfield .jsg-drop{flex:1 1 160px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:64px;padding:6px 10px;border:1px dashed var(--border-control);border-radius:6px;background:var(--bg);color:var(--text-muted);cursor:pointer;font:inherit;overflow-wrap:anywhere}
+.jsg-picfield .jsg-drop:disabled{cursor:default}.jsg-picfield.over .jsg-drop{border-color:var(--accent);border-style:solid}
+.jsg-picfield .jsg-drop img{max-height:56px;max-width:90px}
+.jsg-picfield .jsg-picremove{border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);cursor:pointer;padding:3px 8px;font:inherit}
+.jsg-picfield .jsg-picmsg:empty{display:none}.jsg-picfield .jsg-picmsg{flex-basis:100%;color:var(--text-muted)}
+`;
+
+/** The cover card: one input per cover field (a drop box for the pictures), then the supplier and issuer lines. `skip` leaves out the fields a document type does not have. */
+export function coverCard(parent: HTMLElement, doc: JsgDoc, readOnly: boolean, touch: () => void, skip: string[] = [], pictures?: CoverPictures): HTMLElement {
   const c = mk('div', 'jsg-card'); c.append(mk('h3', '', 'Cover')); parent.appendChild(c);
   for (const f of META_FIELDS) {
     if (skip.includes(f.key)) continue;
+    if (pictures && COVER_PICTURES.includes(f.key)) {
+      const l = mk('div', 'jsg-coverpic'); l.append(mk('span', 'jsg-tag', f.label), pictureField(f.label, () => doc.meta[f.key] ?? '', (v) => { doc.meta[f.key] = v; touch(); }, readOnly, pictures)); c.appendChild(l);
+      continue;
+    }
     const l = document.createElement('label'); l.append(document.createTextNode(f.label));
     const i = document.createElement('input'); i.value = doc.meta[f.key] ?? ''; if (f.hint) i.placeholder = f.hint; i.disabled = readOnly;
     i.addEventListener('input', () => { doc.meta[f.key] = i.value; touch(); }); l.appendChild(i); c.appendChild(l);

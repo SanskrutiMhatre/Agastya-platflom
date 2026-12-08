@@ -229,7 +229,7 @@
             <!-- Code No. / Rev No. at the top left of the cover (UHB stencil). Printed only
                  when the project sets them, so a book without them is unchanged. -->
             <xsl:if test="normalize-space($cover.codeNo) != ''">
-                <fo:block text-align="left" font-weight="bold">Code No.: <xsl:value-of select="$cover.codeNo"/></fo:block>
+                <fo:block text-align="left" font-weight="bold"><xsl:choose><xsl:when test="normalize-space($meta/codeNoLabel) != ''"><xsl:value-of select="normalize-space($meta/codeNoLabel)"/></xsl:when><xsl:otherwise>Code No.</xsl:otherwise></xsl:choose><xsl:text>: </xsl:text><xsl:value-of select="$cover.codeNo"/></fo:block>
             </xsl:if>
             <xsl:if test="normalize-space($cover.revNo) != ''">
                 <fo:block text-align="left" font-weight="bold" space-after="4mm">Rev No.: <xsl:value-of select="$cover.revNo"/></fo:block>
@@ -419,7 +419,7 @@
     <xsl:template match="titlePage" mode="lref-cover">
         <xsl:variable name="content">
             <fo:block text-align="right">
-                <fo:block><fo:inline font-weight="bold">Code No.: </fo:inline><xsl:value-of select="$cover.codeNo"/></fo:block>
+                <fo:block><fo:inline font-weight="bold"><xsl:choose><xsl:when test="normalize-space($meta/codeNoLabel) != ''"><xsl:value-of select="normalize-space($meta/codeNoLabel)"/></xsl:when><xsl:otherwise>Code No.</xsl:otherwise></xsl:choose><xsl:text>: </xsl:text></fo:inline><xsl:value-of select="$cover.codeNo"/></fo:block>
                 <fo:block><fo:inline font-weight="bold">Rev No.: </fo:inline><xsl:value-of select="$cover.revNo"/></fo:block>
             </fo:block>
 

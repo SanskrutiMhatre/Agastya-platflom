@@ -71,6 +71,10 @@
       <xs:element name="text" type="Inline"/>
       <xs:element name="para" type="Para"/>
       <xs:element name="list" type="List"/>
+      <!-- a note, warning or caution that belongs to one step of the list -->
+      <xs:element name="note" type="Notice"/>
+      <xs:element name="warning" type="Notice"/>
+      <xs:element name="caution" type="Notice"/>
     </xs:choice>
   </xs:complexType>
   <xs:complexType name="List">
@@ -195,6 +199,20 @@
     <xs:attribute name="firmPart" type="xs:string"/>
     <xs:attribute name="price" type="xs:string"/>
     <xs:attribute name="remark" type="xs:string"/>
+    <!-- how single cells print: "column:words" entries separated by ";" (words: bold italic underline left center right) -->
+    <xs:attribute name="format" type="xs:string"/>
+    <!-- the values of the columns an author added to the plate's table -->
+    <xs:attribute name="extra1" type="xs:string"/>
+    <xs:attribute name="extra2" type="xs:string"/>
+    <xs:attribute name="extra3" type="xs:string"/>
+    <xs:attribute name="extra4" type="xs:string"/>
+    <xs:attribute name="extra5" type="xs:string"/>
+    <xs:attribute name="extra6" type="xs:string"/>
+  </xs:complexType>
+  <!-- one column of a plate's parts table, when it is not the stencil's set; no title = the stencil's heading -->
+  <xs:complexType name="PlateColumn">
+    <xs:attribute name="key" type="xs:NMTOKEN" use="required"/>
+    <xs:attribute name="title" type="xs:string"/>
   </xs:complexType>
   <xs:complexType name="View">
     <xs:sequence>
@@ -208,6 +226,7 @@
   </xs:complexType>
   <xs:complexType name="Plate">
     <xs:sequence>
+      <xs:element name="column" type="PlateColumn" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="view" type="View" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <!-- the caption line of the plate when it is not "PLATE - <ref> <title>" (the first plate: "GENERAL ASSY OF ...") -->

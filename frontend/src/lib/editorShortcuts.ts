@@ -36,6 +36,8 @@ export const EDITOR_SHORTCUTS: EditorShortcut[] = [
   jss('merge', ['Backspace'], 'At the start of a block: join it with the one before', 'caret at the start of a block'),
   jss('nextField', ['ArrowDown'], 'At the end of a block: go to the next one', 'caret at the end of a block'),
   jss('prevField', ['ArrowUp'], 'At the start of a block: go to the one before', 'caret at the start of a block'),
+  jss('pictureSize', ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'], 'Make the picture wider or narrower (5 mm, with Shift 1 mm)', 'a selected picture'),
+  jss('deletePageBreak', ['Delete', 'Backspace'], 'Remove the page break', 'a selected page break'),
   jss('closeProblems', ['Escape'], 'Close the Problems drawer (WP-22)', 'the Problems drawer at the foot of the editor'),
   jss('goto', ['Enter', 'Space'], 'Go to the heading of an outline row or the place of a problem (Space too, WP-23)', 'outline row, problems row'),
   jss('dialogOk', ['Enter'], 'Confirm the dialog', 'a JSS dialog (not in a text area or on a button)', 'jss/dom.ts'),
@@ -53,9 +55,19 @@ export const EDITOR_SHORTCUTS: EditorShortcut[] = [
   jsg('newBlock', ['Enter'], 'A new paragraph after this one (in a title, Enter is ignored)', 'a rich-text block or a title'),
   jsg('lineBreak', ['Shift+Enter'], 'Line break', 'a rich-text block'),
   jsg('closeMenu', ['Escape'], 'Close the pop-up menu', 'a JSG pop-up menu', 'jsg/shared.ts'),
+  jsg('delete', ['Delete', 'Backspace'], 'Remove the selected block or an emptied one; empty the selected cells', 'in the sheet'),
+  jsg('cellFormat', ['Mod+B', 'Mod+I', 'Mod+U'], 'Bold, italic, underline on several selected cells', 'in a table, with cells selected'),
+  jsg('selectBlock', ['Escape'], 'Select the block being typed in (again: the one around it)', 'in the sheet'),
 
   // ---- JSG parts list (ISPL) editor (jsg/ispl-editor.ts)
   { id: 'jsg-ispl.save', editor: 'jsg-ispl', keys: ['Mod+S'], action: 'Save the document', where: 'anywhere on the page', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg-ispl.undo', editor: 'jsg-ispl', keys: ['Mod+Z'], action: 'Undo', where: 'in the editor', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg-ispl.redo', editor: 'jsg-ispl', keys: ['Mod+Y', 'Mod+Shift+Z'], action: 'Redo', where: 'in the editor', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg-ispl.delete', editor: 'jsg-ispl', keys: ['Delete', 'Backspace'], action: 'Empty the selected cells or rows; remove the selected table or an emptied note', where: 'in the sheet', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg-ispl.cellFormat', editor: 'jsg-ispl', keys: ['Mod+B', 'Mod+I', 'Mod+U'], action: 'Bold, italic, underline on several selected cells', where: 'in a table, with cells selected', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg-ispl.selectTable', editor: 'jsg-ispl', keys: ['Escape'], action: 'Select the table being typed in', where: 'a table of an appendix', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg-ispl.heading', editor: 'jsg-ispl', keys: ['Enter'], action: 'Finish typing a column heading', where: 'a heading of the parts list', file: 'jsg/ispl-editor.ts' },
+  { id: 'jsg.pictureKeys', editor: 'jsg', keys: ['Delete', 'Backspace', '=', '-', 'Escape'], action: 'Remove or resize (= or +, -) the picture clicked', where: 'after clicking a picture (both JSG editors)', file: 'jsg/pictureTools.ts' },
 
   // ---- WP-21: the editor host, the same in the JSS and JSG editors (editors/host). The S1000D Studio has the same keys in its own registry
   // (studio/ui/commands.ts: tools.palette Mod+K and Mod+Shift+P, tools.shortcuts F1, view.focus Mod+.; its find bar answers Mod+F and Mod+H).

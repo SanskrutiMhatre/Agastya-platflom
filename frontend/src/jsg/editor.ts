@@ -7,9 +7,11 @@
 // Independent of the JSS editor (src/jss) and the S1000D Studio (src/studio): it imports only its own model and XML code.
 
 import { isClause, newClause, newFigure, newList, newNotice, newPara, newTable, META_FIELDS, plain, text,
-  type Align, type Appendix, type Block, type Cell, type Chapter, type Clause, type Figure, type Graphic, type Inline, type JsgDoc, type List, type ListType, type Mark, type Notice, type Orientation, type Para, type Part, type Section, type Table } from './model';
+  type Align, type Appendix, type Block, type Cell, type Chapter, type Clause, type Figure, type Graphic, type Inline, type JsgDoc, type List, type ListItem, type ListType, type Mark, type Notice, type Orientation, type Para, type Part, type Section, type Table } from './model';
 import { parseJsg, serializeJsg } from './xml';
-import { attachTableResize } from './tableResize';
+import { attachTableResize, gridOf } from './tableResize';
+import { TableTools } from './tableTools';
+import { PictureTools } from './pictureTools';
 import { sheetPart } from './previewMarkers';
 import type { PartTarget } from '../lib/previewPart';
 import { captureCaret, insertAtCaret, pickSymbol, symbolElement, symbolRun } from '../lib/symbols';
@@ -37,7 +39,7 @@ export function inlineHtml(inl: Inline[], imageUrl: (src: string) => string = (s
     if (i.t === 'text') return escH(i.text).replace(/\n/g, '<br>');
     if (i.t === 'br') return '<br>';
     if (i.t === 'symbol') return symbolElement(document, i.src, i.height, imageUrl(i.src)).outerHTML;
-    if (i.t === 'xref') return `<span class="jsg-xref" data-to="${escH(i.to)}">${inlineHtml(i.children, imageUrl)}</span>`;
+    if (i.t === 'xref') return `<span class="jsg-xref" contenteditable="false" data-to="${escH(i.to)}">${inlineHtml(i.children, imageUrl)}</span>`;
     return `<${i.mark}>${inlineHtml(i.children, imageUrl)}</${i.mark}>`;
   }).join('');
 }
@@ -77,6 +79,18 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
   private pending: { gen: number; run: () => void } | null = null;
   private sheet!: HTMLElement; private nav!: HTMLElement; private bar!: HTMLElement;
   private figures = 0; private tables = 0;
+  // the cells chosen for a table command (drag across them, Shift+click, Ctrl+click or the Select menu); the list item an element draws
+  // the chosen cells and what the Table tab does to them
+  private readonly cells = new TableTools({
+    sheet: () => this.sheet, place: () => this.place(), notify: (m) => this.host.notify(m, 'info'), changed: (t) => this.afterEdit(t),
+    insertSymbol: () => this.insertSymbol(), pickSymbol: () => pickSymbol(this.host, { pictures: true }),
+  });
+  private itemEls = new WeakMap<Element, ListItem>();
+  // a picture of a figure or a cell (a symbol in text is read back from the sheet itself), and the small bar shown for the picture clicked
+  private pictureEls = new WeakMap<Element, { g: Graphic; remove: () => void }>(); 
+  private readonly pictures: PictureTools;
+  // the keyboard: what can be deleted, the thing chosen with Esc (or a click on its frame), and the keys of the picture clicked
+  private removers = new WeakMap<Element, { what: string; remove: () => void; whenEmpty: boolean }>(); private picked: HTMLElement | null = null;
   // history: the document as XML before each burst of editing (typing is grouped by a short pause), so Undo and Redo work on the model whatever was edited
   private undoStack: string[] = []; private redoStack: string[] = []; private lastXml = ''; private histTimer: ReturnType<typeof setTimeout> | undefined; private restoring = false;
   private findBar!: HTMLElement; private findInput!: HTMLInputElement; private replaceInput!: HTMLInputElement; private matchCase!: HTMLInputElement; private findCount!: HTMLElement;
@@ -95,6 +109,8 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     if (mod && (k === 'f' || k === 'h')) { e.preventDefault(); this.openFind(k === 'h' && !this.readOnly); return; }
     if (k === 'escape' && this.findBar.classList.contains('open') && this.findBar.contains(e.target as Node)) { this.closeFind(); return; }
     if (field && !this.findBar.contains(field)) return;                                           // the cover card's own inputs keep the browser's undo
+    if (mod && (k === 'b' || k === 'i' || k === 'u') && this.cells.count > 1) { e.preventDefault(); this.mark(k === 'b' ? 'bold' : k === 'i' ? 'italic' : 'underline'); return; }
+    if (!mod && !e.altKey && !this.readOnly && !this.findBar.contains(e.target as Node) && this.editKey(e)) { e.preventDefault(); return; }
     if (mod && k === 'z' && !e.shiftKey && !this.findBar.contains(e.target as Node)) { e.preventDefault(); this.undo(); }
     else if (mod && (k === 'y' || (k === 'z' && e.shiftKey)) && !this.findBar.contains(e.target as Node)) { e.preventDefault(); this.redo(); }
   };
@@ -103,24 +119,32 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
   constructor(host: HTMLElement, opts: JsgEditorOptions) {
     this.root = host; this.doc = opts.doc; this.host = opts.host; this.readOnly = opts.readOnly; this.badge = opts.sectionBadge;
     injectCss('jsg-editor-css', BASE_CSS);
+    this.pictures = new PictureTools({
+      root: host, notify: (m) => this.host.notify(m, 'info'), graphicOf: (img) => this.pictureEls.get(img),
+      changed: () => { this.renumberReferences(); this.touch(false); this.checkpoint(); }, refocus: () => this.sheet.focus(),
+    });
     this.root.innerHTML = '';
     this.root.classList.add('jsg-ed'); if (this.readOnly) this.root.classList.add('jsg-ro');
     this.nav = document.createElement('aside'); this.nav.className = 'jsg-nav';
     const main = document.createElement('div'); main.className = 'jsg-main';
     this.bar = document.createElement('div'); this.bar.className = 'jsg-bar';
     const scroll = document.createElement('div'); scroll.className = 'jsg-scroll';
-    this.sheet = document.createElement('div'); this.sheet.className = 'jsg-sheet'; this.sheet.setAttribute('data-testid', 'jsg-sheet');
+    this.sheet = document.createElement('div'); this.sheet.className = 'jsg-sheet'; this.sheet.setAttribute('data-testid', 'jsg-sheet'); this.sheet.tabIndex = -1;
     this.findBar = document.createElement('div'); this.findBar.className = 'jsg-find'; this.findBar.setAttribute('role', 'search'); this.findBar.setAttribute('data-testid', 'jsg-find');
     this.status = document.createElement('div'); this.status.className = 'jsg-status'; this.status.setAttribute('data-testid', 'jsg-status');
     scroll.appendChild(this.sheet); main.append(this.bar, this.findBar, scroll, this.status); this.root.append(this.nav, main);
     this.buildFind(); this.buildStatus();
     document.addEventListener('keydown', this.onKey);          // the page, not just the editor: Ctrl+S must save after a dialog closed with focus on the body
     this.buildBar();
+    this.sheet.addEventListener('mousedown', (e) => { if (!(e.target as Element).closest('table.jsg-table')) this.cells.clear(); });
+    this.sheet.addEventListener('mousedown', () => this.unpick());
+    this.sheet.addEventListener('click', (e) => { if (!this.readOnly) this.pictures.click(e); this.frameClick(e); });
+    scroll.addEventListener('scroll', () => this.pictures?.close());
     this.render(undefined, true);                                 // opening: drawn in slices (Phase 8, the opening long task)
     this.lastXml = serializeJsg(this.doc); this.refreshHistory();
   }
 
-  destroy(): void { this.renderGen++; this.pending = null; document.removeEventListener('keydown', this.onKey); if (this.histTimer) clearTimeout(this.histTimer); this.clearHits(); this.root.innerHTML = ''; this.root.classList.remove('jsg-ed', 'jsg-ro'); }
+  destroy(): void { this.pictures?.close(); this.renderGen++; this.pending = null; document.removeEventListener('keydown', this.onKey); if (this.histTimer) clearTimeout(this.histTimer); this.clearHits(); this.root.innerHTML = ''; this.root.classList.remove('jsg-ed', 'jsg-ro'); }
   isDirty(): boolean { return this.collab ? this.collab.dirty() : this.dirty; }
   // ── live co-editing (JsgLiveSurface) ──
   setCollab(c: JsgCollab | null): void { this.collab = c; if (this.histTimer) { clearTimeout(this.histTimer); this.histTimer = undefined; } this.refreshHistory(); }
@@ -243,7 +267,7 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
   private restore(xml: string): void {
     this.restoring = true;
     try {
-      const d = parseJsg(xml); Object.assign(this.doc, d); this.lastXml = xml; this.selected = null; this.selectedEl = null;
+      const d = parseJsg(xml); Object.assign(this.doc, d); this.lastXml = xml; this.cells.reset(); this.selected = null; this.selectedEl = null;
       const keep = this.sheet.parentElement?.scrollTop ?? 0; this.render(); if (this.sheet.parentElement) this.sheet.parentElement.scrollTop = keep;
       if (!this.dirty) { this.dirty = true; this.host.onDirty(true); }
     } finally { this.restoring = false; }
@@ -393,7 +417,7 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
           { id: 'symbol', label: 'Symbol…', title: 'Put a character or a picture symbol where you are typing', run: () => void this.insertSymbol() },
         ] },
         { label: 'Paragraph', buttons: [
-          { id: 'align', label: 'Align ▾', title: 'Align the selected paragraph', run: (b) => openMenu(b, ALIGNS.map(([a, label]) => ({ label, run: () => this.setAlign(a) }))) },
+          { id: 'align', label: 'Align ▾', title: 'Align the selected paragraph', run: (b) => openMenu(b, this.cells.count > 1 ? this.cells.alignMenu() : ALIGNS.map(([a, label]) => ({ label, run: () => this.setAlign(a) }))) },
           { id: 'indent', label: 'Indent ▸', title: 'Move the selected paragraph or list one step in (the stencil\'s L2 to L5 paragraph levels)', run: () => this.indentBlock(1) },
           { id: 'outdent', label: '◂ Outdent', title: 'Move the selected paragraph or list one step out', run: () => this.indentBlock(-1) },
         ] },
@@ -407,22 +431,33 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
         { label: 'Objects', buttons: [
           { id: 'table', label: 'Table', title: 'Add a table (3 x 3)', run: () => this.insert(newTable(3, 3, 'TABLE NAME')) },
           { id: 'figure', label: 'Figure', title: 'Add a figure with its caption', run: () => this.insert(newFigure()) },
-          { id: 'notice', label: 'Notice ▾', title: 'Add a note, warning or caution', run: (b) => openMenu(b, (['note', 'warning', 'caution'] as const).map((k) => ({ label: k[0].toUpperCase() + k.slice(1), run: () => this.insert(newNotice(k)) }))) },
+          { id: 'notice', label: 'Notice ▾', title: 'Add a note, warning or caution (in a list: inside the step you are in)', run: (b) => openMenu(b, this.noticeMenu()) },
+          { id: 'xref', label: 'Figure / table ref ▾', title: 'Put a reference to a figure or a table where you are typing', run: (b) => this.referenceMenu(b) },
         ] },
         { label: 'Page', buttons: [{ id: 'pagebreak', label: 'Page break', title: 'Start a new page here', run: () => this.insert({ k: 'pageBreak' }) }] },
       ] },
       { id: 'table', label: 'Table', hint: 'Click in a cell of the table first.', groups: [
         { label: 'Rows and columns', buttons: [
-          { id: 'row+', label: 'Row +', title: 'Add a table row below the cursor', run: () => this.tableOp('row+') }, { id: 'row-', label: 'Row −', title: 'Delete the table row', run: () => this.tableOp('row-') },
-          { id: 'col+', label: 'Col +', title: 'Add a table column right of the cursor', run: () => this.tableOp('col+') }, { id: 'col-', label: 'Col −', title: 'Delete the table column', run: () => this.tableOp('col-') },
+          { id: 'row+', label: 'Row +', title: 'Add a table row below the cursor', run: () => this.cells.rowsAndColumns('row+') }, { id: 'row-', label: 'Row −', title: 'Delete the table row', run: () => this.cells.rowsAndColumns('row-') },
+          { id: 'col+', label: 'Col +', title: 'Add a table column right of the cursor', run: () => this.cells.rowsAndColumns('col+') }, { id: 'col-', label: 'Col −', title: 'Delete the table column', run: () => this.cells.rowsAndColumns('col-') },
+        ] },
+        { label: 'Cells', buttons: [
+          { id: 'tselect', label: 'Select ▾', title: 'Select a row, a column or the whole table (or drag across cells, Shift+click, Ctrl+click)', run: (b) => openMenu(b, this.cells.selectMenu()) },
+          { id: 'merge', label: 'Merge cells', title: 'Merge the selected cells into one', run: () => this.cells.merge() },
+          { id: 'mergeright', label: 'Merge right', title: 'Merge this cell with the one to its right', run: () => this.cells.merge('right') },
+          { id: 'mergedown', label: 'Merge down', title: 'Merge this cell with the one below it', run: () => this.cells.merge('down') },
+          { id: 'split', label: 'Split', title: 'Split merged cells back into single cells', run: () => this.cells.split() },
         ] },
         { label: 'In a cell', buttons: [
-          { id: 'tsymbol', label: 'Symbol…', title: 'Put a character or a picture symbol in the current cell', run: () => void this.insertSymbol() },
+          { id: 'tsymbol', label: 'Picture / symbol…', title: 'Put a picture or a character in the current cell, or in every selected cell', run: () => void this.cells.symbol() },
+          { id: 'tbold', label: 'Bold cells', title: 'Switch the selected cells to bold or back', run: () => this.cells.bold() },
+          { id: 'titalic', label: 'Italic cells', title: 'Switch the text of the selected cells to italic or back', run: () => this.cells.mark('i') },
+          { id: 'tunder', label: 'Underline cells', title: 'Underline the text of the selected cells, or take it off', run: () => this.cells.mark('u') },
         ] },
         { label: 'Alignment and size', buttons: [
-          { id: 'talign', label: 'Align ▾', title: 'Align the text of a cell, a column or the whole table', run: (b) => openMenu(b, this.tableAlignMenu()) },
-          { id: 'thead', label: 'Header row', title: 'Switch the first row between a header (bold, repeated on every page) and an ordinary row', run: () => this.toggleHeader() },
-          { id: 'equal', label: 'Equal columns', title: 'Give every column the same width (the table always fills the full text width)', run: () => this.equalColumns() },
+          { id: 'talign', label: 'Align ▾', title: 'Align the text of a cell, a column or the whole table', run: (b) => openMenu(b, this.cells.alignMenu()) },
+          { id: 'thead', label: 'Header row', title: 'Switch the first row between a header (bold, repeated on every page) and an ordinary row', run: () => this.cells.toggleHeader() },
+          { id: 'equal', label: 'Equal columns', title: 'Give every column the same width (the table always fills the full text width)', run: () => this.cells.equalColumns() },
         ] },
       ] },
       { id: 'arrange', label: 'Arrange', groups: [
@@ -465,41 +500,64 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     b.indent = next; this.afterEdit(b);
   }
 
-  private activeCell(): { t: Table; r: number; c: number } | null {
-    const td = (document.activeElement as HTMLElement | null)?.closest('td,th') as HTMLElement | null; const t = (td?.closest('table') as any)?._jsg as Table | undefined;
-    return td && t ? { t, r: Number(td.dataset.r), c: Number(td.dataset.c) } : null;
+  // ── notices and references ──────────────────────────────────────────────────────────────────────────────────────────────────
+  /** In a list the notice belongs to the step the cursor is in; anywhere else it is a block of its own. */
+  private noticeMenu(): MenuItem[] {
+    const at = this.place();
+    const li = at && !at.closest('.jsg-notice') ? at.closest('.jsg-li') : null;
+    const item = li ? this.itemEls.get(li) : undefined;
+    const kinds = ['note', 'warning', 'caution'] as const;
+    const name = (k: string): string => k[0].toUpperCase() + k.slice(1);
+    const asBlock = kinds.map((k): MenuItem => ({ label: item ? `${name(k)} after the list` : name(k), run: () => this.insert(newNotice(k)) }));
+    if (!item) return asBlock;
+    return [...kinds.map((k): MenuItem => ({ label: `${name(k)} in this step`, run: () => { item.parts.push(newNotice(k)); this.afterEdit(this.selectedBlock()); } })), { label: '', separator: true, run: () => undefined }, ...asBlock];
   }
 
-  private tableAlignMenu(): MenuItem[] {
-    const A: Array<[Align | undefined, string]> = [['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['justify', 'Justified'], [undefined, 'Default']];
-    const set = (scope: 'cell' | 'column' | 'table', a: Align | undefined): void => {
-      const at = this.activeCell(); if (!at) return this.host.notify('Click in a table cell first.', 'info');
-      const all = [...at.t.head, ...at.t.body];
-      const cells = scope === 'table' ? all.flatMap((r) => r.cells) : scope === 'cell' ? [all[at.r]?.cells[at.c]] : all.map((r) => r.cells[at.c]);
-      for (const c of cells) if (c) { if (a) c.align = a; else delete c.align; }
-      this.afterEdit(at.t);
+  /** Every figure and captioned table, numbered as the PDF numbers them. */
+  private referenceTargets(): Array<{ label: string; title: string; obj: Figure | Table; kind: 'fig' | 'tab' }> {
+    const out: Array<{ label: string; title: string; obj: Figure | Table; kind: 'fig' | 'tab' }> = [];
+    let figures = 0; let tabs = 0;
+    const walk = (list: Array<Block | Clause>): void => { for (const x of list) {
+      if (isClause(x)) walk(x.children);
+      else if (x.k === 'figure') out.push({ label: `Figure ${++figures}`, title: x.title, obj: x, kind: 'fig' });
+      else if (x.k === 'table' && x.title !== undefined) out.push({ label: `Table ${++tabs}`, title: x.title, obj: x, kind: 'tab' });
+    } };
+    for (const ch of this.doc.chapters) for (const s of ch.sections) walk(s.children);
+    for (const a of this.doc.appendices) walk(a.children);
+    return out;
+  }
+  private referenceMenu(button: HTMLElement): void {
+    if (this.readOnly) return;
+    const caret = captureCaret(this.sheet);
+    if (!caret || caret.kind !== 'text' || caret.el.dataset.rich !== '1') return this.host.notify('Click in the text where the reference should go first.', 'info');
+    const targets = this.referenceTargets();
+    if (!targets.length) return this.host.notify('There is no figure or table to refer to yet: add one first.', 'info');
+    openMenu(button, targets.map((x): MenuItem => ({ label: `${x.label}: ${x.title || '(no caption)'}`, run: () => {
+      if (!x.obj.id) {
+        const used = serializeJsg(this.doc); let n = 1;
+        while (used.includes(`"ref-${x.kind}-${n}"`)) n++;
+        x.obj.id = `ref-${x.kind}-${n}`; this.touch(false);
+      }
+      const span = this.el('span', 'jsg-xref', x.label); span.setAttribute('contenteditable', 'false'); span.dataset.to = x.obj.id;
+      insertAtCaret(caret, span);
+    } })));
+  }
+  /** After a figure or table was added, moved or removed, the references that print a number print the new one (words an author wrote stay). */
+  private renumberReferences(): void {
+    const labels = new Map(this.referenceTargets().filter((x) => x.obj.id).map((x) => [x.obj.id as string, x.label]));
+    if (!labels.size) return;
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) { v.forEach(walk); return; }
+      if (!v || typeof v !== 'object') return;
+      const o = v as { t?: string; to?: string; children?: Inline[] };
+      if (o.t === 'xref') {
+        const now = labels.get(o.to ?? ''); const only = o.children?.length === 1 ? o.children[0] : undefined;
+        if (now && only?.t === 'text' && /^(Figure|Table) \d+$/.test(only.text)) only.text = now;
+        return;
+      }
+      Object.values(v).forEach(walk);
     };
-    const spans = (() => { const at = this.activeCell(); return !!at && [...at.t.head, ...at.t.body].some((r) => r.cells.some((c) => (c.colspan ?? 1) > 1 || (c.rowspan ?? 1) > 1)); })();
-    return [
-      ...A.map(([a, label]): MenuItem => ({ label: `This cell: ${label}`, run: () => set('cell', a) })), { label: '', separator: true, run: () => undefined },
-      ...A.map(([a, label]): MenuItem => ({ label: `This column: ${label}`, run: () => set('column', a), disabled: spans })), { label: '', separator: true, run: () => undefined },
-      ...A.map(([a, label]): MenuItem => ({ label: `Whole table: ${label}`, run: () => set('table', a) })),
-    ];
-  }
-
-  private toggleHeader(): void {
-    const at = this.activeCell(); if (!at) return this.host.notify('Click in a table cell first.', 'info');
-    const t = at.t;
-    if (t.head.length) { t.body.unshift(...t.head); t.head = []; }
-    else if (t.body.length > 1) { t.head = [t.body.shift() as Table['body'][number]]; }
-    else return this.host.notify('A table needs at least one other row to have a header.', 'info');
-    this.afterEdit(t);
-  }
-
-  private equalColumns(): void {
-    const at = this.activeCell(); if (!at) return this.host.notify('Click in a table cell first.', 'info');
-    const cols = Math.max(1, ...[...at.t.head, ...at.t.body].map((r) => r.cells.reduce((n, c) => n + (c.colspan ?? 1), 0)));
-    at.t.widths = Array.from({ length: cols }, () => '1').join(' '); this.afterEdit(at.t);
+    walk(this.doc.chapters); walk(this.doc.appendices);
   }
 
   /** The section or appendix holding the selection, and the heading (clause) the selection is, or is inside, when that heading is a direct child of the section. */
@@ -537,12 +595,24 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
   }
 
   private lastAt: Element | null = null;
+  /** Where the author is in the sheet: what has the focus, else the last place used (a toolbar tab takes the focus with it). */
+  private place(): Element | null {
+    const a = document.activeElement;
+    if (a && a !== this.sheet && this.sheet.contains(a)) return a;
+    return this.lastAt && this.sheet.contains(this.lastAt) ? this.lastAt : null;
+  }
   private watched = false;
   /** The data module the author is in (a section or an appendix; at a chapter heading, the chapter): what the Quick preview renders. */
   previewPart(): PartTarget | undefined { return sheetPart(this.sheet, this.doc, this.lastAt); }
-  private watchPlace(): void { if (this.watched) return; this.watched = true; for (const t of ['focusin', 'mousedown']) this.sheet.addEventListener(t, (e) => { this.lastAt = e.target as Element; }); }
+  private watchPlace(): void { if (this.watched) return; this.watched = true; for (const t of ['focusin', 'mousedown']) this.sheet.addEventListener(t, (e) => { if (e.target !== this.sheet) this.lastAt = e.target as Element; }); }
 
-  private mark(cmd: string): void { if (this.readOnly) return; document.execCommand(cmd); const el = this.activeEditable(); if (el) el.dispatchEvent(new Event('input', { bubbles: true })); }
+  private mark(cmd: string): void {
+    if (this.readOnly) return;
+    if (this.cells.count > 1) {                                        // several cells chosen: all of them
+      if (cmd === 'bold') return this.cells.bold();
+      return this.cells.mark(({ italic: 'i', underline: 'u', superscript: 'sup', subscript: 'sub' } as const)[cmd as 'italic']);
+    }
+    document.execCommand(cmd); const el = this.activeEditable(); if (el) el.dispatchEvent(new Event('input', { bubbles: true })); }
   private activeEditable(): HTMLElement | null { const a = document.activeElement as HTMLElement | null; return a && this.sheet.contains(a) && a.isContentEditable ? a : null; }
 
   // ── structure edits (all on the model; then a re-render that keeps the selection) ────────────────────────────────────────────
@@ -575,18 +645,7 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     if (s.list.length === 1 && s.list === (this.selected?.list)) { /* a container may end up empty: that is valid */ }
     s.list.splice(s.index, 1); this.selected = null; this.afterEdit(null);
   }
-  private tableOp(op: 'row+' | 'row-' | 'col+' | 'col-'): void {
-    const td = (document.activeElement as HTMLElement | null)?.closest('td,th') as HTMLElement | null; if (!td) { this.host.notify('Click in a table cell first.', 'info'); return; }
-    const t = (td.closest('table') as any)?._jsg as Table | undefined; if (!t) return;
-    const all = [...t.head, ...t.body]; const r = Number(td.dataset.r); const c = Number(td.dataset.c);
-    const blank = (): Cell => ({ parts: [{ k: 'text', inline: [] }] });
-    if (op === 'row+') { const cols = all[0]?.cells.length ?? 1; const row = { cells: Array.from({ length: cols }, blank) }; if (r < t.head.length) t.body.unshift(row); else t.body.splice(r - t.head.length + 1, 0, row); }
-    else if (op === 'row-') { if (r < t.head.length) t.head.splice(r, 1); else if (t.body.length > 1) t.body.splice(r - t.head.length, 1); else return this.host.notify('A table keeps at least one body row.', 'info'); }
-    else if (op === 'col+') for (const row of all) row.cells.splice(c + 1, 0, blank());
-    else { if ((all[0]?.cells.length ?? 0) <= 1) return this.host.notify('A table keeps at least one column.', 'info'); for (const row of all) row.cells.splice(c, 1); }
-    t.widths = undefined; this.afterEdit(t);
-  }
-  private afterEdit(focus: unknown): void { this.touch(false); this.checkpoint(); const keep = this.sheet.parentElement?.scrollTop ?? 0; this.render(focus); if (this.sheet.parentElement) this.sheet.parentElement.scrollTop = keep; }
+  private afterEdit(focus: unknown): void { this.renumberReferences(); this.touch(false); this.checkpoint(); const keep = this.sheet.parentElement?.scrollTop ?? 0; this.render(focus); if (this.sheet.parentElement) this.sheet.parentElement.scrollTop = keep; }
 
   // ── rendering ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   /**
@@ -595,17 +654,17 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
    * first, and any other render() stops the slices of an earlier one.
    */
   private render(focus?: unknown, sliced = false): void {
-    const gen = ++this.renderGen; this.pending = null;
+    const gen = ++this.renderGen; this.pending = null; this.pictures?.close(); this.unpick();
     this.sheet.innerHTML = ''; this.slots = new WeakMap(); this.slotEls = []; this.figures = 0; this.tables = 0; this.slotList = [];
     const s = this.sheet; let focusEl: HTMLElement | null = null;
     this.watchPlace();
     this.ancillaryNote();
     const jobs: Array<() => void> = [];
     this.doc.chapters.forEach((ch, ci) => {
-      jobs.push(() => { const h = this.el('div', 'jsg-chapter'); h.id = `jsg-ch-${ci}`; h.append(this.el('span', 'jsg-num', `CHAPTER ${ci + 1}`)); h.append(this.titleEl(ch, 'title', 'Chapter title')); s.appendChild(h); });
+      jobs.push(() => { const h = this.el('div', 'jsg-chapter'); h.id = `jsg-ch-${ci}`; h.append(this.el('span', 'jsg-num', `CHAPTER ${ci + 1}`)); h.append(this.titleEl(ch, 'title', 'Chapter title')); s.appendChild(h); this.chapterTools(s, ch); });
       ch.sections.forEach((sec, si) => jobs.push(() => {
         const sh = this.el('div', 'jsg-sectionh'); sh.id = `jsg-sec-${ci}-${si}`;
-        sh.append(this.el('span', 'jsg-num', `SECTION ${si + 1}`)); sh.append(this.titleEl(sec, 'title', 'Section title')); const code = this.codeEl(sec, ci + 1); if (code) sh.append(code); s.appendChild(sh);
+        sh.append(this.el('span', 'jsg-num', `SECTION ${si + 1}`)); sh.append(this.titleEl(sec, 'title', 'Section title')); const code = this.codeEl(sec, ci + 1); if (code) sh.append(code); s.appendChild(sh); this.sectionTools(s, ch, sec);
         if (sec.orientation !== 'portrait') s.appendChild(this.el('div', 'jsg-orient', `This section prints on ${sec.orientation === 'a3-landscape' ? 'A3 landscape' : 'landscape'} pages`));
         const slot = (list: Array<any>, i: number): Slot => ({ list, index: i });
         const walk = (list: Container, prefix: string): void => list.forEach((x, i) => {
@@ -645,8 +704,55 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     const h = this.el('div', 'jsg-app'); h.id = `jsg-app-${ai}`;
     h.append(document.createTextNode('APPENDIX ‘')); h.append(this.titleEl(a, 'label', 'A1')); h.append(document.createTextNode('’')); h.append(document.createElement('br')); h.append(this.titleEl(a, 'title', 'Appendix title'));
     const code = this.codeEl({ id: a.id, title: `${a.label ? `${a.label} ` : ''}${a.title}`.trim() }, this.doc.chapters.length + ai + 1); if (code) h.append(code);
-    s.appendChild(h);
+    s.appendChild(h); this.appendixTools(s, a);
     a.children.forEach((x, i) => { const e = this.blockEl(x, { list: a.children, index: i }); s.appendChild(e); if (focus === x) setFocus(e); });
+  }
+
+  // ── chapters, sections and appendices: added, moved and removed where they stand ────────────────────────────────────────────
+  private structureRow(into: HTMLElement, name: string, buttons: Array<[string, string, () => void, boolean?]>): void {
+    if (this.readOnly) return;
+    const row = this.el('div', 'jsg-struct'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', name);
+    for (const [label, title, run, off] of buttons) {
+      const b = this.el('button', '', label) as HTMLButtonElement; b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.disabled = !!off;
+      b.addEventListener('mousedown', (ev) => ev.preventDefault()); b.addEventListener('click', run); row.appendChild(b);
+    }
+    into.appendChild(row);
+  }
+  private restructure(change: () => void, focus: unknown = null): void { change(); this.selected = null; this.selectedEl = null; this.afterEdit(focus); }
+  private shift<T>(list: T[], x: T, d: 1 | -1): void { const i = list.indexOf(x); const j = i + d; if (i < 0 || j < 0 || j >= list.length) return; this.restructure(() => { list.splice(i, 1); list.splice(j, 0, x); }); }
+  private drop<T>(list: T[], x: T, what: string, title: string): void {
+    void confirmDialog({ title: `Delete this ${what}?`, message: `This removes the ${what} "${title}" and everything in it. You can undo this.`, confirmLabel: 'Delete', danger: true })
+      .then((ok) => { const i = list.indexOf(x); if (ok && i >= 0) this.restructure(() => { list.splice(i, 1); }); });
+  }
+  private freshSection(): Section { return { k: 'section', title: 'New section', orientation: 'portrait', children: [newPara('')] }; }
+  private chapterTools(into: HTMLElement, ch: Chapter): void {
+    const list = this.doc.chapters; const i = list.indexOf(ch);
+    this.structureRow(into, `Chapter ${i + 1}`, [
+      ['+ Section', 'Add a section at the start of this chapter', () => this.restructure(() => { ch.sections.unshift(this.freshSection()); })],
+      ['+ Chapter', 'Add a chapter after this one', () => this.restructure(() => { list.splice(i + 1, 0, { k: 'chapter', title: 'NEW CHAPTER', sections: [this.freshSection()] }); })],
+      ['↑', 'Move this chapter up', () => this.shift(list, ch, -1), i === 0], ['↓', 'Move this chapter down', () => this.shift(list, ch, 1), i === list.length - 1],
+      ['✕ Chapter', 'Delete this chapter', () => this.drop(list, ch, 'chapter', ch.title)],
+    ]);
+  }
+  private sectionTools(into: HTMLElement, ch: Chapter, sec: Section): void {
+    const list = ch.sections; const i = list.indexOf(sec);
+    const add = (x: Block | Clause): void => { sec.children.push(x); this.afterEdit(x); };
+    this.structureRow(into, `Section ${i + 1}`, [
+      ['+ Section', 'Add a section after this one', () => this.restructure(() => { list.splice(i + 1, 0, this.freshSection()); })],
+      ['+ Heading', 'Add a numbered heading at the end of this section', () => add(newClause('New heading'))],
+      ['+ Text', 'Add a paragraph at the end of this section', () => add(newPara(''))],
+      ['↑', 'Move this section up', () => this.shift(list, sec, -1), i === 0], ['↓', 'Move this section down', () => this.shift(list, sec, 1), i === list.length - 1],
+      ['✕ Section', 'Delete this section', () => this.drop(list, sec, 'section', sec.title)],
+    ]);
+  }
+  private appendixTools(into: HTMLElement, a: Appendix): void {
+    const list = this.doc.appendices; const i = list.indexOf(a);
+    this.structureRow(into, `Appendix ${a.label}`, [
+      ['+ Appendix', 'Add an appendix after this one', () => this.restructure(() => { list.splice(i + 1, 0, { k: 'appendix', label: 'X', title: 'New appendix', orientation: 'portrait', children: [newPara('')] }); })],
+      ['+ Text', 'Add a paragraph at the end of this appendix', () => { const p = newPara(''); a.children.push(p); this.afterEdit(p); }],
+      ['↑', 'Move this appendix up', () => this.shift(list, a, -1), i === 0], ['↓', 'Move this appendix down', () => this.shift(list, a, 1), i === list.length - 1],
+      ['✕ Appendix', 'Delete this appendix', () => this.drop(list, a, 'appendix', a.title)],
+    ]);
   }
 
   private el(tag: string, cls = '', txt = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
@@ -689,6 +795,8 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
       default: e = this.noticeEl(b);
     }
     this.slots.set(e, slot); this.slotEls.push(e);
+    this.removers.set(e, { what: b.k === 'para' ? 'paragraph' : b.k === 'pageBreak' ? 'page break' : b.k, whenEmpty: b.k === 'para' || 'paras' in b,
+      remove: () => { const i = slot.list.indexOf(b); if (i >= 0) { slot.list.splice(i, 1); this.selected = null; this.selectedEl = null; this.afterEdit(null); } } });
     e.addEventListener('focusin', (ev) => { ev.stopPropagation(); this.select(e); });
     e.addEventListener('click', () => this.select(e));
     return e;
@@ -701,18 +809,36 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
   }
   private insert2(slot: Slot, block: Block, after: unknown): void { const i = slot.list.indexOf(after); slot.list.splice(i + 1, 0, block); this.afterEdit(block); }
 
-  private partEl(p: Part): HTMLElement {
+  private partEl(p: Part, remove?: () => void, inset = ''): HTMLElement {
+    if ('paras' in p) {
+      const n = this.noticeEl(p);
+      if (remove) this.removers.set(n, { what: p.k, remove, whenEmpty: true });
+      if (inset) n.style.marginLeft = `calc(-1 * (${inset}))`;           // the size of any other notice, as it prints
+      if (!this.readOnly && remove) {
+        const x = this.el('button', 'jsg-notice-x', '✕'); (x as HTMLButtonElement).type = 'button'; x.title = `Remove this ${p.k}`; x.setAttribute('aria-label', x.title);
+        x.addEventListener('mousedown', (ev) => ev.preventDefault()); x.addEventListener('click', remove); n.prepend(x);
+      }
+      return n;
+    }
     if (p.k === 'text') return this.richEl('div', '', () => p.inline, (i) => { p.inline = i; }, undefined, '', p);
     if (p.k === 'para') return this.richEl('div', '', () => p.inline, (i) => { p.inline = i; }, undefined, '', p);
-    if (p.k === 'graphic') return this.imgEl(p.graphic);
-    return this.listEl(p);
+    if (p.k === 'graphic') return this.imgEl(p.graphic, remove);
+    const list = this.listEl(p, inset);
+    if (remove) this.removers.set(list, { what: 'list', remove, whenEmpty: false });
+    return list;
   }
 
-  private listEl(l: List): HTMLElement {
+  private listEl(l: List, outer = ''): HTMLElement {
     const e = this.el('div', 'jsg-list'); e.style.marginLeft = `${[0, 0, 22.7, 58.7, 65.2, 73.7][l.indent] ?? 22.7}pt`;
+    const inset = `${outer ? `${outer} + ` : ''}${[0, 0, 22.7, 58.7, 65.2, 73.7][l.indent] ?? 22.7}pt + 48px`;       // the list's indent, the marker and its gap
     l.items.forEach((it, i) => {
       const li = this.el('div', 'jsg-li'); li.append(this.el('span', 'm', this.marker(l.type, i)));
-      const body = this.el('div', 'b'); for (const part of it.parts) body.appendChild(this.partEl(part));
+      this.itemEls.set(li, it);
+      this.removers.set(li, { what: 'list item', whenEmpty: true, remove: () => {
+        if (l.items.length === 1) return this.removers.get(e)?.remove();          // the last item takes the list with it
+        l.items.splice(l.items.indexOf(it), 1); this.afterEdit(l);
+      } });
+      const body = this.el('div', 'b'); for (const part of it.parts) body.appendChild(this.partEl(part, () => { it.parts.splice(it.parts.indexOf(part), 1); this.afterEdit(l); }, inset));
       if (!it.parts.length) { it.parts.push({ k: 'text', inline: [] }); body.appendChild(this.partEl(it.parts[0])); }
       li.appendChild(body); e.appendChild(li);
     });
@@ -742,20 +868,26 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     return e;
   }
 
-  private imgEl(g: Graphic): HTMLElement {
-    const img = document.createElement('img'); img.src = this.host.imageUrl(g.src); img.alt = g.src; img.onerror = () => { img.alt = `(missing picture: ${g.src})`; };
+  private imgEl(g: Graphic, remove?: () => void): HTMLElement {
+    const img = document.createElement('img'); img.style.maxWidth = '100%'; if (g.width) img.style.width = g.width;
+    if (remove) this.pictureEls.set(img, { g, remove });
+    img.src = this.host.imageUrl(g.src); img.alt = g.src; img.onerror = () => { img.alt = `(missing picture: ${g.src})`; };
     return img;
   }
 
   private figureEl(f: Figure): HTMLElement {
     const n = ++this.figures; const e = this.el('div', 'jsg-fig');
     if (!f.graphics.length) e.append(this.el('div', 'empty', 'No picture yet'));
-    for (const g of f.graphics) e.appendChild(this.imgEl(g));
+    for (const g of f.graphics) e.appendChild(this.imgEl(g, () => { f.graphics.splice(f.graphics.indexOf(g), 1); this.afterEdit(f); }));
     if (!this.readOnly) {
       const pick = this.el('button', '', f.graphics.length ? 'Change picture' : 'Choose picture'); (pick as HTMLButtonElement).type = 'button'; pick.style.cssText = 'font:12px system-ui;margin:4px';
       pick.addEventListener('mousedown', (ev) => ev.preventDefault());
       pick.addEventListener('click', () => void this.pickGraphic().then((g) => { if (g) { f.graphics = [{ src: g.src }]; this.afterEdit(f); } }));
       e.appendChild(pick);
+      const del = this.el('button', '', 'Delete figure') as HTMLButtonElement; del.type = 'button'; del.style.cssText = pick.style.cssText;
+      del.addEventListener('mousedown', (ev) => ev.preventDefault());
+      del.addEventListener('click', (ev) => { ev.stopPropagation(); const s = this.slots.get(e); if (!s) return; const i = s.list.indexOf(f); if (i >= 0) { s.list.splice(i, 1); this.selected = null; this.selectedEl = null; this.afterEdit(null); } });
+      e.appendChild(del);
     }
     const cap = this.el('div', 'jsg-cap'); cap.append(document.createTextNode(`Figure ${n}: `)); cap.append(this.titleEl(f, 'title', 'FIGURE NAME')); e.appendChild(cap);
     return e;
@@ -770,6 +902,7 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     let r = 0;
     const rows = (rs: typeof t.head, tag: 'th' | 'td'): void => { for (const row of rs) { const tr = document.createElement('tr'); row.cells.forEach((c, ci) => { tr.appendChild(this.cellEl(c, tag, r, ci)); }); tb.appendChild(tr); r++; } };
     rows(t.head, 'th'); rows(t.body, 'td');
+    if (!this.readOnly) { const all = [...t.head, ...t.body]; for (const td of Array.from(tb.querySelectorAll<HTMLElement>('td[data-r], th[data-r]'))) this.cells.mouse(td, t, all[Number(td.dataset.r)].cells[Number(td.dataset.c)]); }
     // column widths and row heights are adjusted on the table itself (drag a border; Alt+Shift+arrows in a cell)
     attachTableResize(tb, t, { readOnly: () => !!this.readOnly, changed: () => this.afterResize(tb, t) });
     wrap.appendChild(tb); return wrap;
@@ -787,8 +920,69 @@ export class JsgEditor implements JsgEditorLike, JsgLiveSurface {
     const td = document.createElement(tag); td.dataset.r = String(r); td.dataset.c = String(ci);
     if (c.colspan) td.colSpan = c.colspan; if (c.rowspan) td.rowSpan = c.rowspan; if (c.align) td.style.textAlign = c.align;
     if (!c.parts.length) c.parts.push({ k: 'text', inline: [] });
-    for (const p of c.parts) td.appendChild(this.partEl(p));
+    if (c.bold) td.style.fontWeight = 'bold';
+    if (this.cells.has(c)) td.classList.add('jsg-cellsel');
+    for (const p of c.parts) td.appendChild(this.partEl(p, () => { c.parts.splice(c.parts.indexOf(p), 1); this.afterEdit(this.tableOfCell(c)); }));
     return td;
+  }
+
+  private tableOfCell(c: Cell): Table | null { for (const tb of Array.from(this.sheet.querySelectorAll('table.jsg-table'))) { const t = (tb as unknown as { _jsg?: Table })._jsg; if (t && [...t.head, ...t.body].some((r) => r.cells.includes(c))) return t; } return null; }
+
+  // ── deleting from the keyboard ──────────────────────────────────────────────────────────────────────────────────────────────
+  /** Delete or Backspace removes what is chosen (a picture, cells' contents, a block) or what has been emptied; Esc chooses the block being typed in, again for the one around it. */
+  private editKey(e: KeyboardEvent): boolean {
+    if (e.defaultPrevented || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return false;
+    const del = e.key === 'Delete' || e.key === 'Backspace';
+    if (this.pictures.key(e)) return true;
+    const at = e.target as HTMLElement;
+    if (e.key === 'Escape') {
+      let el: HTMLElement | null = this.picked ? this.picked.parentElement : at;
+      while (el && el !== this.sheet && !this.removers.has(el)) el = el.parentElement;
+      if (!el || el === this.sheet || !this.sheet.contains(el)) { this.unpick(); return false; }
+      this.pick(el); return true;
+    }
+    if (this.picked) {
+      const chosen = this.picked; this.unpick();
+      if (!del) return false;
+      this.removeByKey(chosen); return true;
+    }
+    if (!del) return false;
+    if (this.cells.count > 1) { this.clearCellContents(); return true; }
+    let el: HTMLElement | null = at;
+    while (el && el !== this.sheet && !this.removers.has(el)) el = el.parentElement;
+    if (!el || !this.removers.get(el)?.whenEmpty || !this.isEmpty(el)) return false;
+    this.removeByKey(el); return true;
+  }
+  private isEmpty(el: HTMLElement): boolean {
+    if (el.querySelector('img, table') || (el.classList.contains('jsg-li') && el.querySelector('.jsg-notice, .jsg-list'))) return false;
+    const texts = el.matches('[contenteditable="true"]') ? [el] : Array.from(el.querySelectorAll<HTMLElement>('[contenteditable="true"]'));
+    return texts.every((x) => !(x.textContent ?? '').trim());
+  }
+  private unpick(): void { this.picked?.classList.remove('jsg-picked'); this.picked = null; }
+  private pick(el: HTMLElement): void {
+    this.unpick(); this.picked = el; el.classList.add('jsg-picked');
+    if (!el.contains(document.activeElement)) { el.tabIndex = -1; el.focus(); }
+    window.getSelection()?.removeAllRanges();
+    this.host.notify(`The ${this.removers.get(el)!.what} is selected: Delete removes it, Ctrl+Z brings it back.`, 'info');
+  }
+  /** A click on the frame of a notice, a figure or a page break (not on its text or a button) chooses it. */
+  private frameClick(e: Event): void {
+    const t = e.target as Element;
+    if (this.readOnly || t.closest('[contenteditable="true"], button, input, img, table')) return;
+    const el = t.closest<HTMLElement>('.jsg-notice, .jsg-fig, .jsg-break');
+    if (el && this.removers.has(el)) this.pick(el);
+  }
+  /** Remove it, and put the caret at the end of the text before it, so typing (and Ctrl+Z) carries on from there. */
+  private removeByKey(el: HTMLElement): void {
+    const texts = (): HTMLElement[] => Array.from(this.sheet.querySelectorAll<HTMLElement>('[contenteditable="true"], [contenteditable="plaintext-only"]'));
+    const before = texts().filter((x) => !el.contains(x) && !!(el.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING)).length;
+    this.removers.get(el)!.remove();
+    const to = texts()[Math.max(0, before - 1)];
+    if (!to) return void this.sheet.focus();
+    to.focus(); const s = window.getSelection(); s?.selectAllChildren(to); s?.collapseToEnd();
+  }
+  private clearCellContents(): void {
+    if (this.cells.clearContents()) this.sheet.querySelector<HTMLElement>('.jsg-cellsel [contenteditable="true"]')?.focus();
   }
 
   private card(title: string): HTMLElement { const c = this.el('div', 'jsg-card'); c.append(this.el('h3', '', title)); this.sheet.appendChild(c); return c; }

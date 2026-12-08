@@ -127,9 +127,23 @@
     </xsl:variable>
     <xsl:variable name="d" select="($pmm/pmAddressItems/issueDate | issueDate)[1]"/>
 
-    <fo:block font-size="{$xs.cover.title.size}" font-weight="bold" line-height="1.2" padding-top="{$xs.cover.top}">
+    <!-- The product introduction name stands above the title, in the size of the lines under it; a page without one starts as it always did. -->
+    <xsl:variable name="intro" select="normalize-space(productIntroName/name)"/>
+    <xsl:if test="$intro != ''">
+      <fo:block font-size="{$xs.cover.sub.size}" font-weight="bold" line-height="1.2" padding-top="{$xs.cover.top}" space-after="{$xs.cover.issue.gap}">
+        <xsl:value-of select="$intro"/>
+      </fo:block>
+    </xsl:if>
+    <fo:block font-size="{$xs.cover.title.size}" font-weight="bold" line-height="1.2">
+      <xsl:if test="$intro = ''"><xsl:attribute name="padding-top"><xsl:value-of select="$xs.cover.top"/></xsl:attribute></xsl:if>
       <xsl:value-of select="normalize-space(pmTitle)"/>
     </fo:block>
+    <!-- The short title: the line under the title (the reference prints the subject of the publication there). -->
+    <xsl:if test="normalize-space(shortPmTitle) != ''">
+      <fo:block font-size="{$xs.cover.sub.size}" font-weight="bold" space-before="{$xs.cover.issue.gap}" space-before.conditionality="retain">
+        <xsl:value-of select="normalize-space(shortPmTitle)"/>
+      </fo:block>
+    </xsl:if>
     <xsl:if test="$c">
       <fo:block font-size="{$xs.cover.sub.size}" font-weight="bold" space-before="{$xs.cover.code.gap}" space-before.conditionality="retain">
         <xsl:value-of select="concat($c/@modelIdentCode, '-', $c/@pmIssuer, '-', $c/@pmNumber, '-', $c/@pmVolume)"/>
@@ -143,6 +157,19 @@
         <xsl:value-of select="concat($d/@year, '-', $d/@month, '-', $d/@day)"/>
       </xsl:if>
     </fo:block>
+
+    <!-- The products the publication is for: "name - model", one line each. -->
+    <xsl:for-each select="productAndModel">
+      <xsl:variable name="product" select="normalize-space(productName/name)"/>
+      <xsl:variable name="model" select="normalize-space(productModel[1]/modelName/name)"/>
+      <xsl:if test="$product != '' or $model != ''">
+        <fo:block space-before="{$xs.cover.issue.gap}" space-before.conditionality="retain">
+          <xsl:value-of select="$product"/>
+          <xsl:if test="$product != '' and $model != ''"><xsl:text> - </xsl:text></xsl:if>
+          <xsl:value-of select="$model"/>
+        </fo:block>
+      </xsl:if>
+    </xsl:for-each>
 
     <xsl:variable name="pic" select="normalize-space(productIllustration/graphic/@infoEntityIdent)"/>
     <xsl:if test="$pic != ''">
@@ -159,6 +186,20 @@
       <xsl:with-param name="logo" select="normalize-space(publisherLogo/symbol/@infoEntityIdent)"/>
       <xsl:with-param name="enterprise" select="normalize-space(responsiblePartnerCompany/enterpriseName)"/>
     </xsl:call-template>
+
+    <!-- The notices of the page (frontMatterInfo): an optional heading and the paragraphs, as many blocks as the title page has. -->
+    <xsl:for-each select="frontMatterInfo">
+      <xsl:if test="normalize-space(.) != ''">
+        <fo:block font-size="8pt" font-weight="bold" space-before="{$xs.cover.publisher.gap}" space-before.conditionality="retain">
+          <xsl:if test="normalize-space(title) != ''">
+            <fo:block keep-with-next.within-page="always"><xsl:value-of select="normalize-space(title)"/></fo:block>
+          </xsl:if>
+          <xsl:for-each select="reducedPara">
+            <fo:block><xsl:value-of select="normalize-space(.)"/></fo:block>
+          </xsl:for-each>
+        </fo:block>
+      </xsl:if>
+    </xsl:for-each>
   </xsl:template>
 
   <!--

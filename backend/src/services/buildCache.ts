@@ -92,6 +92,8 @@ export function buildInputs(projectId: string, kind: string, extra: Record<strin
   part('build', buildInfo().version);
   part('fopHeap', config.jobs.fopHeapMb);
   part('templates', templates.join('\n'));
+  // the JSG engine's own files: they change with an update or a correction that keeps the program version, and the PDF must follow
+  if (kind.startsWith('jsg')) { const engine: string[] = []; walk(path.join(config.schemasDir, 'jsg'), '', 0, engine, false); part('jsg-engine', engine.sort().join('\n')); }
   part('config', safe(() => repos.projectConfig.get(projectId) ?? null));
   part('extensions', safe(() => ({ enabled: repos.extensions.enabledFor(projectId).sort(), profiles: repos.extensions.listProfiles().map((p) => [p.id, p.namespace, p.xsd_sha256]) })));
   part('lifecycle', safe(() => { const life = repos.lifecycle.list(projectId); return { n: life.length, last: life[0]?.id ?? null }; }));
