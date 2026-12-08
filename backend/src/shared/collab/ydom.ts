@@ -378,6 +378,14 @@ export function observeTree(ydoc: Y.Doc, cb: (events: Array<Y.YEvent<Y.AbstractT
 }
 
 type UndoScope = ConstructorParameters<typeof Y.UndoManager>[0];
+/**
+ * The `deleteFilter` of every person's undo. A text node is made by whoever types the first character into a place, and others then type into
+ * the same node: undoing that first typing must not delete the node, or their words go with it. Undo deletes newest first, so this person's
+ * own characters are gone by the time the node is judged, and whatever is still in it is somebody else's.
+ */
+export const keepOthersText = (item: Y.Item): boolean =>
+  !(item.content instanceof Y.ContentType && item.content.type instanceof Y.XmlText && item.content.type.length > 0);
+
 /** The types a person's undo covers (the tree, its blocks and placements, and the given extras). */
 export function undoScope(ydoc: Y.Doc, ...extra: Array<Y.Map<unknown> | Y.Array<unknown>>): UndoScope {
   return [ydoc.getXmlFragment(ROOT), ydoc.getMap(BLOCKS), ydoc.getMap(PLACE), ...extra] as unknown as UndoScope;

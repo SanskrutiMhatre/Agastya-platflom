@@ -3,7 +3,10 @@ import { test, expect, request as pwRequest } from '@playwright/test';
 const PW = 'Correct-Horse-9!';
 test('the three kinds of reference are one Reference drop-down in the toolbar and in the Insert ribbon', async ({ browser, baseURL }) => {
   const admin = await pwRequest.newContext({ baseURL });
-  await admin.post('/api/auth/setup', { data: { username: 'admin', password: PW, fullName: 'A' } });
+  // the specs of one run share a server: an earlier one may have created the administrator already
+  const setup = await (await admin.get('/api/auth/setup')).json();
+  if (setup.setupRequired) await admin.post('/api/auth/setup', { data: { username: 'admin', password: PW, fullName: 'A' } });
+  else expect((await admin.post('/api/auth/login', { data: { username: 'admin', password: PW } })).ok()).toBeTruthy();
   const made = await admin.post('/api/team/users', { data: { username: 'refm', fullName: 'Ref', role: 'project_manager' } });
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, baseURL }); const page = await ctx.newPage();
   await ctx.request.post('/api/auth/login', { data: { username: 'refm', password: (await made.json()).tempPassword } });

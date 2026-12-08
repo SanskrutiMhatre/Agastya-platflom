@@ -127,6 +127,8 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .ed-topbar .crumbs .ed-crumb-section, .ed-topbar .crumbs .sep { flex: none; }
 .ed-topbar .crumbs .ed-crumb-doc { flex: 0 1 auto; min-width: 14ch; }
 .ed-topbar .crumbs .badge { flex: none; }
+/* the JSS / JSG document-type badge repeats the crumbs beside it: left out where it would be cut off mid-word */
+@media (max-width: 1400px) { .ed-topbar .v2-badge.ed-doctype { display: none; } }
 .ed-topbar > .grow { flex: 1; min-width: var(--space-2); }
 .ed-topbar .search-trigger.ed-cmd { min-width: 220px; width: 220px; flex: none; font: inherit; }
 .ed-topbar .search-trigger.ed-cmd .ed-cmd-label { flex: 1; text-align: left; }

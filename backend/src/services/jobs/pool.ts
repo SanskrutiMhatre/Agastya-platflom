@@ -44,10 +44,19 @@ interface Worker {
   ending: boolean;
 }
 
+/**
+ * Outside Windows a worker leads its own process group (spawned `detached`), so one signal reaches it and the tools it started (the FOP JVM,
+ * xsltproc). A pid that leads no group is signalled alone.
+ */
+function killGroup(pid: number): void {
+  if (!pid) return;
+  try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } }
+}
+
 /** Ends a process and every process it started. */
 export function killTree(pid: number): Promise<void> {
   return new Promise((resolve) => {
-    if (process.platform !== 'win32') { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } resolve(); return; }
+    if (process.platform !== 'win32') { killGroup(pid); resolve(); return; }
     const t = spawn('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     t.on('exit', () => resolve()); t.on('error', () => { try { process.kill(pid); } catch { /* gone */ } resolve(); });
   });
@@ -84,6 +93,7 @@ export class WorkerPool {
       serialization: 'advanced',
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
       windowsHide: true,
+      detached: process.platform !== 'win32',     // its own process group (killGroup)
     });
     this.spawned++;
     const w: Worker = { child, pid: child.pid ?? 0, jobs: 0, warmBuild: false, ready: Promise.resolve(), idle: null, current: null, ending: false };
@@ -234,14 +244,14 @@ export class WorkerPool {
       w.ending = true; n++;
       if (w.idle) { clearTimeout(w.idle); w.idle = null; }
       if (process.platform === 'win32') spawnSync('taskkill.exe', ['/PID', String(w.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10_000 });
-      else { try { w.child.kill('SIGKILL'); } catch { /* gone */ } }
+      else killGroup(w.pid);
     }
     return n;
   }
 
   /** Synchronous last resort when the server process exits: kill the workers (the job object takes their tools). */
   killAllNow(): void {
-    for (const w of this.workers) { try { w.child.kill(); } catch { /* gone */ } }
+    for (const w of this.workers) { try { if (process.platform === 'win32') w.child.kill(); else killGroup(w.pid); } catch { /* gone */ } }
     this.holder.close();
   }
 

@@ -10,7 +10,8 @@
 
 const fs = require('fs');
 
-const GEN_ID = /\bid(m?)(\d{5,})\b/g;
+// libxslt 1.1.28 (bundled on Windows) writes long address-based numbers; newer releases write short counters ("id10"). Both are renamed.
+const GEN_ID = /\bid(m?)(\d+)\b/g;
 
 function canonical(text) {
   const map = new Map();

@@ -163,7 +163,7 @@ export function JssEditorPage() {
 
   return (
     <DocEditorShell kind="jss" shortcuts="jss" projectId={id} can={can} role={ctx.role} layout={layout} title={summary.project.name} hostRef={hostRef} loaded={!!loaded} find readOnly={!writable}
-      crumb={loaded ? <span className="v2-badge accent" title={`Document type ${loaded.docType}, from the stencil ${loaded.stencil}`}>{loaded.label}</span> : null}
+      crumb={loaded ? <span className="v2-badge accent ed-doctype" title={`Document type ${loaded.docType}, from the stencil ${loaded.stencil}`}>{loaded.label}</span> : null}
       saveState={host.saveState} guard={host.guard} live={isLive} pinning={isLive ? pinning : undefined} commentsFile={isLive ? COMMENT_FILE : undefined}
       banners={<>{lock ? <Alert tone="warn"><span data-testid="collab-lock" role="status">{lock}</span></Alert> : null}{host.banners(recover)}</>}
       docName={loaded?.label ?? undefined} findings={host.findings}

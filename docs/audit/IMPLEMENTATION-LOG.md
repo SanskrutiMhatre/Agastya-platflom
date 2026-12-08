@@ -3122,3 +3122,28 @@ this work: the JSS/JSG Publication page crashed (a hook declared after an early 
 FILE_BUSY (classic JSS) fail intermittently, alternating, on a clean copy of ca34dd6 too (3 runs each side); its other 14 tests pass.
 The full browser suite was not repeated in one piece after that fix, and the final gate was not repeated after the last two test/page edits.
 Browser spec `publication-watermark-refs` (reference dialog, watermark choice on both Publication pages and on Review and release): 3/3.
+
+## Final audit and optimisation pass (2026-12-08, Linux, Node 24.21, Chromium; not committed)
+
+Fixed:
+* **Live co-editing lost another person's words on undo** (all three editors): undoing the typing that created a text node deleted the node
+  with whatever others had typed into it. `ydom.keepOthersText` is now every UndoManager's `deleteFilter`. Not covered: undoing the creation of
+  a whole paragraph or section still removes it with its content.
+* **Job queue was first come, first served**: "rebuild all PDFs" held up everyone's previews. Fair turns per person, previews first, bulk work
+  never takes the last slot (bulk rebuilds therefore run one at a time with the default two slots). `test/jobs-fairness.test.js`.
+* **Linux: cancelled or timed-out jobs left the worker's programs running** (own process group now).
+* **Linux: the CSDB folder watcher stayed open after the folder was deleted.**
+* Version 2.0.1 in backend and frontend as in the root (the packager refused otherwise).
+* JSG editor click targets under 24 px; the JSS/JSG document-type badge cut off below 1400 px.
+* Tests: newer libxslt ids (`helpers-fo-compare`), path separators, `placeAll` before a build, shared-server sign-in, undo capture timing.
+
+Measured: `scripts/load-test.js` 100 authors / 20 projects: 16,165 requests, p95 2.9 ms, p99 201 ms, 0 errors, 0 silent overwrites.
+12 projects publishing at once: all built, other requests max 15 ms; 332 forced rebuilds: 0 failures, server memory flat.
+Speed budgets: 50 ok, 1 over target, 2 FAIL (`mem.server.large` 396 MB / 305, `mem.jvm.end` 1159 MB / 900; the same on commit 967263f).
+
+Verification: lint, theme, parity, cleanup pass; vitest 1031 passed, 2 skipped; accessibility and keyboard 33 passed.
+Gate (non-browser): not green. Failing: `wp07-jsg-deep-path`, `wp17-perf` (letter case), `wp32-event-loop` (too fast here to collect 5
+samples), `jss-cover-isolation` subtest 4 (also failing on ca34dd6, see 2026-12-05); `wp14-jobs` timing ratio fails now and then
+(3 ms of 17 ms); skip budget has no Linux entries. Browser suite: run in pieces, not green in one pass: `wp05-dataloss` FE-005 is
+intermittent (also on 967263f), one layout test closed its page once (71/71 on two reruns).
+Not done: Windows run, installer, screenshot baselines (Windows/Edge), `npm audit` (needs the network), penetration test, 24 h soak.

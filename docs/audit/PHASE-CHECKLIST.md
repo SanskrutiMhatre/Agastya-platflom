@@ -150,3 +150,27 @@ Testing policy (P3-7): targeted checks only while implementing; one comprehensiv
 
 Known gaps carried into Phase 9 (documented in the phase records): same-field edits in JSG attributes are last-writer-wins; a
 PDF text selection across a page break is cut at the page edge; import still runs in the server process (yielding, batched).
+
+## 9. Final audit and optimisation pass (2026-12-08, Linux, Chromium; not committed)
+
+Detail: the last section of `docs/audit/IMPLEMENTATION-LOG.md`.
+
+- ◐ UI/UX: two defects fixed (JSG click targets, clipped badge); main screens looked at in both themes; no redesign (the mockups stand)
+- ◐ End-to-end testing: suites run in pieces; 1 co-editing data-loss bug fixed (undo)
+- ✅ Concurrent users and publishing: 100 users / 20 projects, 12 builds at once, 332 repeated rebuilds, no errors, no growth of server memory
+- ✅ Job scheduling: fair turns, previews first, bulk rebuild leaves a slot free
+- ✅ Accessibility and keyboard checks: 33 passed
+- ◐ Speed budgets: 50 ok, 1 over target, 2 FAIL (server and FOP memory; the same before this pass)
+- ◐ Security: the repository's security tests pass; no dependency scan, no penetration test
+- ◐ Code quality: lint, parity, cleanup and theme checks pass; no wider refactoring
+
+Open before a release:
+
+- ⬜ Gate green (4 backend test files fail on Linux, 1 timing test now and then, skip budget)
+- ⬜ `wp05-dataloss` FE-005: an unexpected "leave page" prompt now and then
+- ⬜ Memory budgets `mem.server.large` and `mem.jvm.end`
+- ⬜ Undo of a whole new paragraph or section still removes what others typed in it
+- ⬜ Run on Windows: gate, full browser and screenshot suites, installer
+- ⬜ Dependency vulnerability scan, penetration test, 24 h soak, the other external gates (section 6)
+- ⬜ Commit (waiting for the owner)
+

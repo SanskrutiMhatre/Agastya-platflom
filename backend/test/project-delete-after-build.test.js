@@ -35,7 +35,7 @@ test('what the removal does: waits out a file in use, passes other errors on at 
   const busy = (p) => Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY', path: p });
   let n = 0; assert.equal(R.removeReleasingRenderer(() => { if (++n < 3) throw busy('C:\\p\\a.png'); return 'gone'; }, 'The picture', 5, 5), 'gone'); assert.equal(n, 3);
   let m = 0; assert.throws(() => R.removeReleasingRenderer(() => { m++; throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); }, 'The picture', 5, 5), /ENOENT/); assert.equal(m, 1, 'not a lock: not retried');
-  assert.throws(() => R.removeReleasingRenderer(() => { throw busy('C:\\p\\csdb\\ICN-1.png'); }, 'The project', 2, 5), (e) => e.status === 409 && e.code === 'FILES_IN_USE' && /The project could not be removed: ICN-1\.png is open in another program/.test(e.message));
+  assert.throws(() => R.removeReleasingRenderer(() => { throw busy(path.join('C:\\p', 'csdb', 'ICN-1.png')); }, 'The project', 2, 5), (e) => e.status === 409 && e.code === 'FILES_IN_USE' && /The project could not be removed: ICN-1\.png is open in another program/.test(e.message));
 });
 
 test('the renderer keeps a built picture open; removing it releases the renderer, and the renderer builds again afterwards', { skip: process.platform !== 'win32' && 'file locks of this kind are a Windows behaviour' }, async () => {

@@ -76,7 +76,7 @@ export class LiveJss {
     if (!d) throw Object.assign(new Error('The live document holds no JSS document.'), { code: 'NOT_WELL_FORMED' });
     this.model = d;
     // the tree, its blocks and their placements (ydom.ts schema 2: a moved block is re-placed, its content stays)
-    this.undo = new Y.UndoManager(ydom.undoScope(room.doc), { trackedOrigins: new Set([ORIGIN_LOCAL]), captureTimeout: 600 });
+    this.undo = new Y.UndoManager(ydom.undoScope(room.doc), { trackedOrigins: new Set([ORIGIN_LOCAL]), captureTimeout: 600, deleteFilter: ydom.keepOthersText });
     this.unobserve = ydom.observeTree(room.doc, this.observer);
     room.setEvents({
       state: (s) => this.onState(s),

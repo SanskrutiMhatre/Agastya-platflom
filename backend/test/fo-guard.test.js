@@ -47,7 +47,7 @@ test('localPathOf: the forms FOP understands', () => {
   assert.equal(localPathOf('data:image/png;base64,AA==', 'C:\\w').kind, 'data');
   assert.equal(localPathOf('data:text/html,<x>', 'C:\\w').kind, 'bad');
   assert.equal(localPathOf('file:///C:/a/b.png', 'C:\\w').abs, path.resolve('C:/a/b.png'));
-  assert.equal(localPathOf('Media/a.png', 'C:\\w').abs, path.resolve('C:\\w\\Media\\a.png'));
+  assert.equal(localPathOf('Media/a.png', 'C:\\w').abs, path.resolve('C:\\w', 'Media/a.png'));
 });
 
 test('end to end: a planted publisher logo URL is never fetched by a build, and the build still succeeds', async (t) => {

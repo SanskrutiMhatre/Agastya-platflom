@@ -94,7 +94,7 @@ export const BASE_CSS = `
 .jsg-nav h4{margin:8px 4px 4px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary)}
 .jsg-nav a{display:block;padding:2px 6px;border-radius:3px;color:var(--text);cursor:pointer;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jsg-nav a:hover{background:var(--accent-soft)}.jsg-nav a.l2{padding-left:16px}.jsg-nav a.l3{padding-left:26px}
-.jsg-nav .jsg-find{margin:2px 4px;padding:3px 6px;border-radius:3px;font-size:11px;cursor:pointer}
+.jsg-nav button{min-height:24px}.jsg-nav .jsg-find{margin:2px 4px;padding:3px 6px;border-radius:3px;font-size:11px;cursor:pointer}
 .jsg-nav .jsg-find.error{background:var(--danger-soft);color:var(--danger)}.jsg-nav .jsg-find.warning{background:var(--warning-soft);color:var(--warning)}
 .jsg-main{flex:1;display:flex;flex-direction:column;min-width:0}
 .jsg-bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--border);background:var(--bg-elev)}
@@ -136,7 +136,7 @@ export const BASE_CSS = `
 .jsg-notice-x{float:right;border:0;background:none;color:inherit;cursor:pointer;font:12px system-ui}
 .jsg-table .jsg-cellsel{outline:2px solid var(--accent);outline-offset:-2px}
 .jsg-struct{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:0 0 8px;opacity:.55}.jsg-struct:hover,.jsg-struct:focus-within{opacity:1}
-.jsg-struct button{font:11px system-ui;border:1px dashed var(--sheet-jsg-placeholder);background:var(--sheet);color:var(--sheet-ink);border-radius:3px;cursor:pointer}.jsg-struct button:disabled{opacity:.4;cursor:default}
+.jsg-struct button{min-width:24px;min-height:24px;font:11px system-ui;border:1px dashed var(--sheet-jsg-placeholder);background:var(--sheet);color:var(--sheet-ink);border-radius:3px;cursor:pointer}.jsg-struct button:disabled{opacity:.4;cursor:default}
 .jsg-break{border-top:1px dashed var(--sheet-jsg-placeholder);color:var(--sheet-jsg-placeholder);font:10px system-ui,sans-serif;text-align:center;margin:8px 0}
 .jsg-tag{font:10px system-ui,sans-serif;color:var(--sheet-jsg-muted);margin:10px 0 0;text-transform:uppercase}
 .jsg-ro .jsg-bar button.edit{display:none}

@@ -1,6 +1,6 @@
 {
   "name": "agastya-platform-v2-backend",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Agastya Platform v2 - offline, on-premises S1000D authoring and publishing server.",
   "scripts": {

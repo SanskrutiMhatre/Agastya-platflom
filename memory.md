@@ -5,7 +5,7 @@
 > Created 2026-11-15 after a full study of the three codebases and the two PDFs in `docs/`.
 > Deeper notes live in Claude's auto-memory directory (`~/.claude/projects/c--Users-Deepraj-Mhatre/memory/`, indexed by `MEMORY.md`); this file is the repo-local summary.
 
-## 0. Current state (2026-11-28) - read this first
+## 0. Current state (2026-12-08) - read this first
 
 Sections 1-8 below are the history up to 2026-11-23 and describe the parent folder; this section is what is true now for
 `Agastya-platform-v2`. Working rules for Claude are in `CLAUDE.md`; machine setup is in `SETUP.md`.
@@ -82,9 +82,20 @@ other; symbols work in every table cell and are resizable. Details and limits: t
 `<pmRef>` publication references, procedure editor in the Studio (Settings template screen removed), SNS ownership + tree page, reserved ICNs and
 numbered uploads, illustrated parts list as figure + table. Details and limits: the log's last section. 031 is used; next free migration: 032.
 
+**Owner requests, early December 2026 (JSS):** landscape pages have header 20 mm / footer 18 mm from the page edge with centred
+header and footer lines; the cover's "Code No." wording is editable; pictures resize by mouse, keys and buttons; page breaks can be
+deleted; headings are underlined, their numbers not; a Portrait sub-section under a Landscape one prints portrait; project settings
+choose how deep the contents lists sub-headings (Publishing > Layout).
+
+**Final audit and optimisation pass (2026-12-08, on Linux): done in part, not committed.** Fixed: undo under live co-editing could
+delete a colleague's words; job queue now takes fair turns (previews first, bulk rebuild leaves a slot free); two Linux resource leaks;
+version 2.0.1 everywhere; small JSG click targets; clipped document badge. Load: 100 users and concurrent publishing without errors.
+**Not production-ready:** the gate is not green here, browser test FE-005 is intermittent (open), two memory budgets fail, and nothing
+of this pass was run on Windows. Detail: the log's last section; checklist: `docs/audit/PHASE-CHECKLIST.md` section 9.
+
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by
-Phase 3 (027 default accounts, 028 PDF annotations, 029 GitLab, 030 collaboration documents). Next free: 031. The server
+Phase 3 (027 default accounts, 028 PDF annotations, 029 GitLab, 030 collaboration documents); 031 issue reports. Next free: 032. The server
 takes a verified safety copy before it migrates. A new machine starts empty or restores a platform backup (`SETUP.md`).
 
 **Owner decisions still standing:** Arial is the house font; JSS is best effort against the stencils; owner-removed screens stay

@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { boot, tmp } = require('./helpers');
+const { boot, tmp, placeAll } = require('./helpers');
 const { pdfText, pdfImageCount } = require('./pdftools');
 
 const PW = 'Correct-Horse-9!';
@@ -400,6 +400,7 @@ test('default artwork reaches every JSS book: one built from S1000D modules too;
   const make = async (body) => {
     const r = await w.post('/api/projects', body); assert.equal(r.status, 201, JSON.stringify(r.json).slice(0, 200)); const id = r.json.project.id;
     assert.equal((await w.post(`/api/projects/${id}/dms`, { file: dm, xml: h.sample(dm) })).status, 201);
+    await placeAll(w, id);                          // a build needs the module placed in the publication
     const U = `/api/projects/${id}`; const pdf = await build(U);
     return { fo: fs.readFileSync(path.join(h.ws, 'projects', id, 'jss-output.fo'), 'utf8'), pdf };
   };

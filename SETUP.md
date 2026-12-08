@@ -68,6 +68,8 @@ npm start               # http://localhost:4040, one process serves UI and API
 | `AGASTYA_JOB_PRIORITY` | `normal` | scheduling priority of the job workers and their JVMs; `below-normal` (the old default) starves builds and Quick previews while other programs keep the processors busy |
 | `AGASTYA_VALIDATION_CACHE` | on | `0` = never answer the Validation page from the stored run of unchanged content (schema verdicts are also cached in `<workspace>/.agastya-cache/`, not in backups) |
 | `AGASTYA_FOP_HEAP_MB` | 1536 | `-Xmx` of the FOP JVM a worker starts (`0` = the JVM default) |
+| `AGASTYA_BUILD_SLOTS` | 2 | publication builds and previews at once; waiting jobs take fair turns, and "rebuild all PDFs" always leaves one slot free (so with 2 it runs one at a time) |
+| `AGASTYA_VALIDATION_SLOTS` | 2 | validation and publish-gate jobs at once |
 
 GitLab is configured in the app (Administration > System > GitLab), not by variable; see `docs/OPERATIONS.md` section 15.
 
@@ -82,6 +84,34 @@ http://localhost:4040, create the administrator (or sign in to the restored data
 
 Browser tests: `cd frontend && E2E_PORT=4121 E2E_CHANNEL=msedge npx playwright test e2e/<spec>`. Use your own port; the default
 4050 is for the full suite, and two runners on one port refuse to start.
+
+### On Linux (state on 2026-12-08)
+
+The gate does **not** end green on Linux; compare with this list before treating a failure as new.
+
+| Failing | Why |
+|---|---|
+| `wp07-jsg-deep-path` | tests the Windows 260-character path limit |
+| `wp17-perf` (CSDB identities) | addresses a file in another letter case, which only a case-insensitive file system allows |
+| `wp32-event-loop` | a fast machine finishes before the test has its 5 samples |
+| `jss-cover-isolation` ("XSL-FO is what it was") | cause unknown; also failed on Windows on 2026-12-05 |
+| `wp14-jobs` (now and then) | a timing ratio of a few milliseconds |
+| skip policy | `scripts/ci/skip-budget.json` has no entries for the Windows-only skips |
+
+Browser tests use Edge. Where there is none, put this in a file outside the repository (for example `/tmp/pw.config.mjs`, with your
+own checkout path), with Chromium installed, and run `E2E_PORT=4121 npx playwright test -c /tmp/pw.config.mjs` from `frontend/`:
+
+```js
+import base from '/path/to/Agastya-platform-v2/frontend/playwright.config.ts';
+const root = '/path/to/Agastya-platform-v2/frontend';
+export default { ...base, testDir: `${root}/e2e`, outputDir: '/tmp/pw-out',
+  use: { ...base.use, channel: undefined, launchOptions: { executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] } },
+  webServer: { ...base.webServer, cwd: root } };
+```
+
+The screenshot baselines of `e2e/visual` are Windows/Edge pictures; on Linux run only its `a11y` and `keyboard` specs (same
+changes, with `playwright.visual.config.ts` and `e2e/visual`). `wp05-dataloss` FE-005 fails now and then and stops the tests after it
+in that file: run them with `--grep-invert FE-005`.
 
 ## 6. Ports used
 

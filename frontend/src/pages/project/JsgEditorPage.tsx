@@ -200,7 +200,7 @@ export function JsgEditorPage() {
 
   return (<>
     <DocEditorShell kind="jsg" projectId={id} can={can} role={ctx.role} shortcuts={loaded && parseKind(loaded.xml) === 'ispl' ? 'jsg-ispl' : 'jsg'} layout={layout} title={summary.project.name} hostRef={hostRef} loaded={!!loaded} find={false} readOnly={!writableNow}
-      crumb={loaded ? <span className="v2-badge accent" title={`JSG document type ${loaded.docType}, from the stencil ${loaded.stencil}`}>JSG · {loaded.label}</span> : null}
+      crumb={loaded ? <span className="v2-badge accent ed-doctype" title={`JSG document type ${loaded.docType}, from the stencil ${loaded.stencil}`}>JSG · {loaded.label}</span> : null}
       saveState={host.saveState} guard={host.guard} banners={<>{lockBanner}{host.banners(recover)}</>}
       live={!!live} commentsFile={live ? live.mod.JSG_COMMENTS_FILE : undefined}
       pinning={live ? { anchor: () => binding.current?.commentAnchor() ?? null, reveal: (_f, a) => binding.current?.reveal(a) ?? false } : undefined}

@@ -7,7 +7,10 @@
 //   * a job has an id, a record (repositories/jobRepository.ts, migration 026) and a log of its progress lines, so it outlives the request,
 //     a client that reconnects can replay it (GET /api/projects/:id/jobs/:jobId), and a restart marks it "interrupted" instead of losing it;
 //   * it runs in a worker process (pool.ts), never on the server's thread; the worker is in a Windows job object (jobObject.ts);
-//   * admission: at most `validationSlots` validation/gate jobs and `buildSlots` builds at once, server-wide, the rest queue in order;
+//   * admission: at most `validationSlots` validation/gate jobs and `buildSlots` builds at once, server-wide, the rest queue;
+//   * fair turns, so one person's work does not hold everyone else's up: of the queued jobs, the next one belongs to whoever has the fewest
+//     running, then a job somebody is watching the screen for (preview, gate) goes first; bulk work (`background`) comes last and never
+//     takes the last free slot of a lane. A job that has waited long is no longer passed over;
 //   * one job at a time per project, of any kind (PUB-021: a preview and a full build of one project no longer write the same files at once);
 //   * a deadline (a job past it is killed with its process tree and fails with a message: DEP-028), cancel, and crash isolation;
 //   * a second identical request while the first is still queued joins it instead of queueing another build (a double click);
@@ -34,6 +37,8 @@ export interface SubmitInput {
   kind: JobKind; projectId: string | null; params?: Record<string, unknown>; actor?: Actor | null;
   /** A shorter deadline than the configured one (never longer); for callers inside the server and the tests, not the HTTP API. */
   timeoutMs?: number;
+  /** Bulk work nobody is waiting for (the administrator's "rebuild all PDFs"): it yields to everything else. */
+  background?: boolean;
 }
 
 /** What a client sees of a job (GET /jobs/:id, the WebSocket "job" message). */
@@ -47,9 +52,14 @@ interface Job {
   state: JobState; createdAt: string; startedAt: string | null; actor: Actor | null;
   done: Promise<unknown>; resolve(v: unknown): void; reject(e: Error): void;
   seq: number; running: RunningJob | null; inlineAbort: boolean; timer: NodeJS.Timeout | null; cancelledBy: string | null; timeoutMs: number;
+  background: boolean; queuedAtMs: number;
 }
 
 const MAX_LOG_LINES = 2000;
+/** Kinds somebody is looking at a spinner for. */
+const INTERACTIVE: ReadonlySet<JobKind> = new Set<JobKind>(['preview', 'doc-preview', 'jsg-preview', 'gate']);
+/** After this long in the queue a job takes its turn ahead of newer interactive ones. */
+const PATIENCE_MS = 60_000;
 const queue: Job[] = [];
 const active = new Map<string, Job>();                 // by job id
 const busyProjects = new Map<string, Job>();           // project id -> its running job
@@ -124,7 +134,7 @@ export function submit(input: SubmitInput): { id: string; done: Promise<unknown>
   const params = input.params ?? {};
   const key = `${input.kind}|${input.projectId ?? ''}|${JSON.stringify(params)}`;
   const same = queue.find((q) => q.key === key);
-  if (same) { counters.coalesced++; return { id: same.id, done: same.done, coalesced: true }; }
+  if (same) { if (!input.background) same.background = false; counters.coalesced++; return { id: same.id, done: same.done, coalesced: true }; }
   let resolve!: (v: unknown) => void; let reject!: (e: Error) => void;
   const done = new Promise<unknown>((res, rej) => { resolve = res; reject = rej; });
   done.catch(() => undefined);                       // a fire-and-forget submit must not become an unhandled rejection
@@ -133,6 +143,7 @@ export function submit(input: SubmitInput): { id: string; done: Promise<unknown>
     state: 'queued', createdAt: nowIso(), startedAt: null, actor: input.actor ?? null, done, resolve, reject,
     seq: 0, running: null, inlineAbort: false, timer: null, cancelledBy: null,
     timeoutMs: Math.min(config.jobs.timeoutMs, input.timeoutMs && input.timeoutMs > 0 ? input.timeoutMs : Infinity),
+    background: input.background === true, queuedAtMs: Date.now(),
   };
   repos.jobs.insert({ id: job.id, kind: job.kind, projectId: job.projectId, params: JSON.stringify(params), actorId: job.actor?.id ?? null, actorName: job.actor?.username ?? null, createdAt: job.createdAt });
   counters.submitted++;
@@ -150,14 +161,38 @@ export async function run<T = unknown>(input: SubmitInput): Promise<T & { jobId?
   return r as T & { jobId?: string };
 }
 
+/** The queued job whose turn it is, or null when none can start. Jobs of one project keep the order they were asked for. */
+function nextJob(): Job | null {
+  const mine = new Map<string, number>();
+  const background: Record<Lane, number> = { validation: 0, build: 0 };
+  for (const r of active.values()) {
+    if (r.state !== 'running') continue;
+    const who = r.actor?.id ?? r.actor?.username ?? '';
+    mine.set(who, (mine.get(who) ?? 0) + 1);
+    if (r.background) background[r.lane]++;
+  }
+  const seen = new Set<string>();
+  const patient = Date.now() - PATIENCE_MS;
+  let best: Job | null = null; let bestRank: number[] = [];
+  for (const j of queue) {
+    const project = projectKey(j);
+    if (seen.has(project)) continue;                                    // an earlier job of this project goes first
+    seen.add(project);
+    if (busyProjects.has(project) || laneActive[j.lane] >= laneCap(j.lane)) continue;
+    if (j.background && background[j.lane] >= Math.max(1, laneCap(j.lane) - 1)) continue;   // a slot stays for people
+    const waited = j.queuedAtMs < patient;
+    const rank = [j.background ? 1 : 0, waited ? 0 : 1, mine.get(j.actor?.id ?? j.actor?.username ?? '') ?? 0, INTERACTIVE.has(j.kind) ? 0 : 1];
+    const k = rank.findIndex((v, i) => v !== bestRank[i]);
+    if (!best || (k >= 0 && rank[k] < bestRank[k])) { best = j; bestRank = rank; }
+  }
+  return best;
+}
+
 function pump(): void {
-  for (let i = 0; i < queue.length; i++) {
-    const j = queue[i];
-    if (busyProjects.has(projectKey(j))) continue;
-    if (laneActive[j.lane] >= laneCap(j.lane)) continue;
+  for (let j = nextJob(); j; j = nextJob()) {
     const viaWorkers = usesWorkers();
-    if (viaWorkers && !getPool().canTake()) break;
-    queue.splice(i, 1); i--;
+    if (viaWorkers && !getPool().canTake()) return;
+    queue.splice(queue.indexOf(j), 1);
     start(j, viaWorkers);
   }
 }

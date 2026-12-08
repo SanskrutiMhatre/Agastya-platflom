@@ -72,7 +72,7 @@ export class DomBinding {
   constructor(readonly doc: EditorDocument, readonly ydoc: Y.Doc, private opts: BindingOptions) {
     this.frag = ydoc.getXmlFragment(ydom.ROOT);
     this.bindAll();
-    this.undo = new Y.UndoManager(ydom.undoScope(ydoc, ydoc.getMap(ydom.META), ydoc.getArray(ydom.DECLS)), { trackedOrigins: new Set([ORIGIN_LOCAL]), captureTimeout: 600 });
+    this.undo = new Y.UndoManager(ydom.undoScope(ydoc, ydoc.getMap(ydom.META), ydoc.getArray(ydom.DECLS)), { trackedOrigins: new Set([ORIGIN_LOCAL]), captureTimeout: 600, deleteFilter: ydom.keepOthersText });
     // the caret goes back to where the undone change was
     this.undo.on('stack-item-added', (ev: { stackItem: { meta: Map<string, unknown> } }) => { const r = this.relOf(this.doc.selection?.focus ?? null); if (r) ev.stackItem.meta.set('sel', r); });
     this.undo.on('stack-item-popped', (ev: { stackItem: { meta: Map<string, unknown> } }) => {

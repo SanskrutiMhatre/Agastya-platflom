@@ -269,12 +269,17 @@ function watchOf(dir: string): Watch {
     if (watches.get(dir) === w) { watches.delete(dir); listings.delete(dir); }
   };
   try {
+    const ino = fs.statSync(dir).ino;
+    const own = path.basename(dir);
     w.watcher = fs.watch(dir, { persistent: false }, (_ev, name) => {
       const n = name == null ? '' : String(name);
       if (!n) { w.all = true; return; }                                    // a report without a name (e.g. an overflow): list in full
       // On Windows a watched folder that is deleted or moved away is reported as its own full path, again and again without end (it spins
       // the CPU and keeps the process from exiting). Close at once.
       if (/[\\/]/.test(n)) { drop(); return; }
+      // Linux reports the folder's own deletion under its own name and keeps the (now useless) watch open: close it, so a folder made
+      // again gets a new one.
+      if (n === own && fs.statSync(dir, { throwIfNoEntry: false })?.ino !== ino) { drop(); return; }
       if (DM_FILE_RE.test(n)) w.names.add(n);
     });
     w.watcher.on('error', drop);

@@ -68,6 +68,8 @@ test('two authors type in the same paragraph at once: both see both, the file ha
   await a.page.keyboard.type('The SEED paragraph.', { delay: 10 });
   await open(b.page);
   await expect(para(b.page)).toContainText('The SEED paragraph.', { timeout: 15_000 });
+  // typing closer together than the undo capture window (600 ms) is one undo step: a pause makes the next words a step of their own
+  await a.page.waitForTimeout(800);
   // at the same time: Ann at the end, Ben at the start
   await Promise.all([typeIn(a.page, ' ANNLIVE', 'end'), typeIn(b.page, 'BENLIVE ', 'start')]);
   for (const p of [a.page, b.page]) {
@@ -87,6 +89,14 @@ test('two authors type in the same paragraph at once: both see both, the file ha
   await expect(para(b.page)).toContainText('BENLIVE');
   await a.page.keyboard.press('Control+y');
   await expect(para(b.page)).toContainText('ANNLIVE', { timeout: 15_000 });
+  // taking back everything Ann typed, her first words included, still leaves Ben's
+  await a.page.keyboard.press('Control+z');
+  await a.page.keyboard.press('Control+z');
+  await expect(purpose(b.page)).not.toContainText('SEED', { timeout: 15_000 });
+  await expect(purpose(b.page)).toContainText('BENLIVE');
+  await a.page.keyboard.press('Control+y');
+  await a.page.keyboard.press('Control+y');
+  await expect(para(b.page)).toContainText('The SEED paragraph. ANNLIVE', { timeout: 15_000 });
 });
 
 test('a structural edit merges: one author adds a list while the other types in the paragraph', async () => {

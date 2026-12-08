@@ -57,7 +57,7 @@ const keptUndo = new WeakMap<Y.Doc, Y.UndoManager>();
 function undoFor(ydoc: Y.Doc): Y.UndoManager {
   const k = keptUndo.get(ydoc);
   if (k) { keptUndo.delete(ydoc); return k; }
-  const um = new Y.UndoManager(ydom.undoScope(ydoc), { trackedOrigins: new Set([ORIGIN_LOCAL]), captureTimeout: 600 });
+  const um = new Y.UndoManager(ydom.undoScope(ydoc), { trackedOrigins: new Set([ORIGIN_LOCAL]), captureTimeout: 600, deleteFilter: ydom.keepOthersText });
   ydoc.once('destroy', () => { keptUndo.delete(ydoc); um.destroy(); });
   return um;
 }
