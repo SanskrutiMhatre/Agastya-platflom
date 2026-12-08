@@ -10,11 +10,11 @@ import { errText } from './ui';
  * (Land or Naval), or one of the two JSG documents. All of them hold dummy data.
  */
 const KINDS = {
-  s1000d: { label: 'Sample project', testid: 'create-sample', title: 'Create a ready-made project to try the platform', create: (f?: string) => workspaceApi.createSample(f) },
+  s1000d: { label: 'S1000D sample project', testid: 'create-sample', title: 'Create a ready-made project to try the platform', create: (f?: string) => workspaceApi.createSample(f) },
   'jss-land': { label: 'JSS Land sample', testid: 'create-jss-land-sample', title: 'Create a JSS Land User Handbook filled with dummy data to try the editor and the PDF', create: (f?: string) => workspaceApi.createJssSample(f, 'land') },
   'jss-naval': { label: 'JSS Naval sample', testid: 'create-jss-naval-sample', title: 'Create a JSS Naval User Handbook filled with dummy data to try the editor and the PDF', create: (f?: string) => workspaceApi.createJssSample(f, 'naval') },
-  jsg: { label: 'JSG sample', testid: 'create-jsg-sample', title: 'Create a JSG User Handbook filled with dummy data to try the editor, the ancillary pages and the PDF', create: (f?: string) => workspaceApi.createJsgSample(f) },
-  'jsg-ispl': { label: 'ISPL sample', testid: 'create-jsg-ispl-sample', title: 'Create a JSG Illustrated Spare Parts List filled with dummy data (plates and appendices) to try the editor, the ancillary pages and the PDF', create: (f?: string) => workspaceApi.createJsgSample(f, 'ispl') },
+  jsg: { label: 'JSG sample (UHB)', testid: 'create-jsg-sample', title: 'Create a JSG User Handbook filled with dummy data to try the editor, the ancillary pages and the PDF', create: (f?: string) => workspaceApi.createJsgSample(f) },
+  'jsg-ispl': { label: 'JSG sample (ISPL)', testid: 'create-jsg-ispl-sample', title: 'Create a JSG Illustrated Spare Parts List filled with dummy data (plates and appendices) to try the editor, the ancillary pages and the PDF', create: (f?: string) => workspaceApi.createJsgSample(f, 'ispl') },
 } as const;
 
 export function SampleButton({ folder, onCreated, kind = 's1000d' }: { folder?: string; onCreated?: () => void; kind?: keyof typeof KINDS }) {
