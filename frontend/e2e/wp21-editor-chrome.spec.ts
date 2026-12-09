@@ -283,6 +283,27 @@ test('the S1000D ribbon folds to its tabs by default; a tab shows its commands u
   } finally { await page.context().close(); }
 });
 
+// 2026-12-09: with the Reference and Symbol menus the S1000D toolbar is wider than the editor at 1366 px with both side panels; it scrolls
+// sideways without a scrollbar, so the view switch and "All commands" are pinned at its right edge and must be inside the visible toolbar.
+test('S1000D toolbar at 1366x768 with every panel open: the view switch and "All commands" stay in view', async ({ browser, baseURL }) => {
+  const page = await fresh(browser, baseURL);
+  try {
+    await open(page, EDITORS[0]);
+    const bar = page.getByRole('toolbar', { name: 'Formatting' });
+    const box = (await bar.boundingBox())!;
+    for (const el of [bar.getByRole('button', { name: 'XML view' }), bar.getByRole('button', { name: 'Design view' }), page.getByTestId('ribbon-toggle')]) {
+      const b = (await el.boundingBox())!;
+      expect(b.x, 'starts inside the toolbar').toBeGreaterThanOrEqual(box.x - 0.5);
+      expect(b.x + b.width, 'ends inside the toolbar').toBeLessThanOrEqual(box.x + box.width + 0.5);
+    }
+    // and they are what a pointer reaches there (nothing scrolled under them is on top)
+    const t = (await page.getByTestId('ribbon-toggle').boundingBox())!;
+    expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-testid="ribbon-toggle"]') != null, { x: t.x + t.width / 2, y: t.y + t.height / 2 })).toBe(true);
+    await bar.getByRole('button', { name: 'XML view' }).click();
+    await expect(bar.getByRole('button', { name: 'XML view' })).toHaveClass(/pressed/);
+  } finally { await page.context().close(); }
+});
+
 // UI redesign, second pass (owner's editor-chrome requests 2026-11-28): the panel toggles, the panel close buttons, their keys and the labelled
 // Editor | Split | PDF switch, the same in the three editors.
 const panelOf = (page: Page, kind: (typeof EDITORS)[number]['kind'], p: 'explorer' | 'problems' | 'props') =>

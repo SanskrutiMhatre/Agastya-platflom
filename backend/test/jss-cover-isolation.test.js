@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { boot, tmp } = require('./helpers');
+const { boot, tmp, placeAll } = require('./helpers');
 const { readPdf } = require('./pdftools');
 
 const PW = 'Correct-Horse-9!';
@@ -88,8 +88,9 @@ test.before(async () => {
 });
 test.after(async () => { await h.close(); });
 
-const build = async (id) => {
-  const b = await w.post(`/api/projects/${id}/publish`, {}); assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 300));
+const NO_MARK = { watermark: 'none' };
+const build = async (id, body = {}) => {
+  const b = await w.post(`/api/projects/${id}/publish`, body); assert.equal(b.status, 200, JSON.stringify(b.json).slice(0, 300));
   const dir = path.join(h.ws, 'projects', id);
   return { pdf: (await w.get(`/api/projects/${id}/publish/pdf`)).buf, fo: fs.readFileSync(path.join(dir, 'jss-output.fo'), 'utf8'), dir };
 };
@@ -136,7 +137,11 @@ test('S1000D and the old JSS User Handbook path: the XSL-FO is what it was befor
   const leg = await w.post('/api/projects', { name: 'Cmp legacy', profile: 'uhb' }   /* the name is printed on the cover: it must match the one the baseline was taken with */); assert.equal(leg.status, 201);
   const dm = fs.readdirSync(h.SAMPLES).find((f) => /-040A-D_/.test(f));
   assert.equal((await w.post(`/api/projects/${leg.json.project.id}/dms`, { file: dm, xml: h.sample(dm) })).status, 201);
-  const legacy = await build(leg.json.project.id);
+  // Since 2026-12-04 the owner's rules changed two things these fingerprints are not about: a new data module waits in Unassigned until it is placed, and the
+  // watermark is stamped on every page (watermarkMark.ts, stampFo). So the module is placed, and the builds ask for "No watermark": with that, the FO equals the
+  // FO of the code before those changes with only its watermark attributes removed (measured on both trees 2026-12-08, see cover-baseline.json _about).
+  await placeAll(w, leg.json.project.id);
+  const legacy = await build(leg.json.project.id, NO_MARK);
   assert.match(await pages(legacy.pdf, 1, 4), /INBR No\./, 'the old JSS User Handbook keeps its INBR cover (page 3, after the jointly-published cover)');
   assert.equal(fingerprint(legacy.fo), BASELINE['legacy-jss-uhb'].sha256, 'old JSS path: FO as before');
   for (const n of Object.keys(PARAMS)) assert.ok(!fs.existsSync(path.join(legacy.dir, 'jss-run.xsl')) || !fs.readFileSync(path.join(legacy.dir, 'jss-run.xsl'), 'utf8').includes(n), `${n} is never sent on this path`);
@@ -146,12 +151,12 @@ test('S1000D and the old JSS User Handbook path: the XSL-FO is what it was befor
   assert.equal(s.json.project.templateRef, 'xignal-s1000d');
   assert.equal((await w.patch(`/api/projects/${sid}`, { templateRef: 'default' })).status, 200);
   assert.equal((await w.patch(`/api/projects/${sid}`, { pipeline: 's1000dtofo' })).status, 200);
-  const direct = await build(sid);
+  const direct = await build(sid, NO_MARK);
   assert.equal(fingerprint(direct.fo), BASELINE['s1000d-direct'].sha256, 'S1000D direct engine: FO as before');
   for (const f of ['s1000dtofo-run.xsl', 'jss-run.xsl']) if (fs.existsSync(path.join(direct.dir, f))) for (const n of Object.keys(PARAMS)) assert.ok(!fs.readFileSync(path.join(direct.dir, f), 'utf8').includes(n), `${f}: ${n} is never sent to the S1000D engine`);
 
   assert.equal((await w.patch(`/api/projects/${sid}`, { pipeline: 's1000dtojss' })).status, 200);
-  const viaJss = await build(sid);
+  const viaJss = await build(sid, NO_MARK);
   assert.equal(fingerprint(viaJss.fo), BASELINE['s1000d-via-jss'].sha256, 'S1000D through the JSS pipeline: FO as before');
   assert.match(await pages(viaJss.pdf, 1, 4), /INBR No\./, 'and it still prints INBR No. on its cover');
 });

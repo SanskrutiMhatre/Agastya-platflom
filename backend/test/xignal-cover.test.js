@@ -98,6 +98,7 @@ function render(pmXml, params) {
   const args = [];
   for (const [k, v] of Object.entries(params)) args.push('--stringparam', k, v);
   const r = spawnSync(paths.XSLTPROC, [...args, pathToFileURL(XSL).href, path.join(dir, 'pm.xml')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: dir });
+  fs.rmSync(dir, { recursive: true, force: true });                     // nothing is left in the temp folder
   assert.equal(r.status, 0, `xsltproc failed: ${(r.stderr || '').slice(0, 600)}`);
   return r.stdout;
 }

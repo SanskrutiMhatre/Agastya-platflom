@@ -462,7 +462,10 @@ export function folderVisibility(user: User, platform?: Array<{ id: string; grou
     if (user.role === 'admin' || canManageFolder(user, key)) return true;
     if (store.getFolderGrant(key, user.id)) return true;
     if (!withMine) {
+      // every project this person can open: direct and folder memberships, and (2026-12-08) group grants and the auditor's read access, which
+      // listProjectsFor counts too - with direct memberships only, a project shared through a group was listed but its folder was hidden
       const mine = new Set<string>(store.listProjectsForUser(user.id).map((r: any) => r.id));
+      for (const c of listProjectsFor(user)) mine.add(c.id);
       withMine = new Set((platform ?? workspace.listProjects(workspaceDir)).filter((p: { id: string }) => mine.has(p.id)).map((p: { group?: string }) => folderKey(p.group)));
     }
     return withMine.has(key);

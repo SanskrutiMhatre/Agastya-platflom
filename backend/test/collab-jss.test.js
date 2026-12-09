@@ -257,6 +257,35 @@ test('external changes merge without clobbering live edits: a save by version, a
   a.leave(ROOM());
 });
 
+test('a save by version written in another layout is merged, not rewritten: an open room with no edits leaves the file and its version alone', async () => {
+  // 2026-12-08: the room wrote its own layout of such a save back a moment later, a version nobody made; the saver's next save was refused as a conflict
+  const a = await client(ann);
+  const ja = await a.join(ROOM()); assert.ok(!ja.error);
+  assert.ok(await a.settled(ROOM()));
+  const cur = (await ben.get(U())).json;
+  const raw = cur.xml.replace('Second paragraph', 'Second paragraph</para><para>RAW-LAYOUT-SAVE');   // no indentation: not the editor's own writing
+  assert.notEqual(editorText(raw), raw, 'the save is not in the editor\'s layout');
+  const saved = await ben.put(U(), { xml: raw, baseHash: cur.hash });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  assert.ok(await until(() => textOfRoom(ja.room).includes('RAW-LAYOUT-SAVE')), 'the save reached the room');
+  await new Promise((r) => setTimeout(r, 3000));                                       // well past the write-back delay (800 ms here)
+  assert.equal(fileText(), raw, 'the file is still byte for byte what Ben saved');
+  const again = (await ben.get(U())).json;
+  assert.equal(again.hash, saved.json.hash, 'no new version');
+  const next = await ben.put(U(), { xml: raw.replace('RAW-LAYOUT-SAVE', 'RAW-LAYOUT-SAVE twice'), baseHash: saved.json.hash });
+  assert.equal(next.status, 200, `Ben's next save by version goes through: ${JSON.stringify(next.json)}`);
+  assert.ok(await until(() => textOfRoom(ja.room).includes('RAW-LAYOUT-SAVE twice')));
+  // a live edit on top is still written back (in the editor's layout), with both
+  const A = bound(ja.room);
+  const p = A.doc.chapters[0].children.filter((c) => c.k === 'para')[0];
+  p.inline = [...p.inline, { t: 'text', text: ' LIVE-AFTER-RAW' }];
+  A.sync(); assert.ok(await a.settled(ROOM()));
+  await a.flush(ROOM(), true);
+  assert.ok(await until(() => fileText().includes('LIVE-AFTER-RAW') && fileText().includes('RAW-LAYOUT-SAVE twice')), 'the file has both');
+  assert.equal(fileText(), editorText(fileText()), 'written in the editor\'s layout');
+  a.leave(ROOM());
+});
+
 test('a reviewer sees the document live but cannot change it; a check-out locks the room for the others ("Locked by"), live', async () => {
   const a = await client(ann); const b = await client(ben); const r = await client(rita);
   const ja = await a.join(ROOM()); const jb = await b.join(ROOM()); const jr = await r.join(ROOM());

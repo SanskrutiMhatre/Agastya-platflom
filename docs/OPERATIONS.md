@@ -355,9 +355,10 @@ failed, nothing changed; anything else is a failure or a cancellation); `/LOG=` 
 when the release carries one); an upgrade asks none of the data-folder and port questions. Uninstall silently with
 `"<install folder>\unins000.exe" /VERYSILENT` (data kept) or add `/PURGEDATA` to delete the data too.
 
-To check the WebView2 runtime the product's window relies on: `AgastyaCtl.exe --doctor` shows its version (or a warning), and `GET /api/version`
-reports it under `shell`. When a release carries Microsoft's offline runtime installer (`redist\`), Setup runs it on a machine without the runtime and
-every offline update runs it again; sites that block Windows Update patch the runtime that way.
+Where the interface opens: in its own window of Microsoft Edge, else Google Chrome, else the default browser (`[app] Window=browser` always uses the
+default browser). `AgastyaCtl.exe --doctor` says which one this computer will use (a warning when neither Edge nor Chrome is installed: the default
+browser must then be a current one), and `GET /api/version` reports it under `shell.window`. Releases since 2026-11-30 carry no WebView2 installer
+(`redist\`); the product does not need the WebView2 runtime. If an older release's `redist\` folder is present, Setup and offline updates still run it.
 
 ## 10. Uninstalling
 

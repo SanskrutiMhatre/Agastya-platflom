@@ -3147,3 +3147,68 @@ samples), `jss-cover-isolation` subtest 4 (also failing on ca34dd6, see 2026-12-
 (3 ms of 17 ms); skip budget has no Linux entries. Browser suite: run in pieces, not green in one pass: `wp05-dataloss` FE-005 is
 intermittent (also on 967263f), one layout test closed its page once (71/71 on two reruns).
 Not done: Windows run, installer, screenshot baselines (Windows/Edge), `npm audit` (needs the network), penetration test, 24 h soak.
+
+## Windows verification and release fixes (2026-12-08/09, Windows Server 2025, Node 22.23, Edge; on 638a6ee)
+
+The owner's December work (pulled at 638a6ee) had not been run on Windows. Everything below was run there; output generation (engines,
+vendored XSL, `engine/config.js`, the services that drive them) is unchanged.
+
+Fixed (root causes):
+* **Undo under live co-editing removed other people's words** when the undone step had created the paragraph, section or block they typed
+  into (the Linux pass covered text nodes only). `ydom.keepOthersText` is now order-independent: an item is kept while it, a child, a
+  placeholder's block or a placement holds anything another person wrote; attributes of a kept element stay. `frontend/src/collab/undo.test.ts`
+  (+3 tests: section kept/removed, block + placeholder + placement kept/removed, undoing a move of another person's block).
+* **An idle live room rewrote saves made in another layout** (spurious versions, and the classic-JSS FILE_BUSY / FE-005 failures of
+  `wp05-dataloss`): every update marked the room dirty, so a merged-in external save was written back in the editor's layout. The room now
+  remembers the hash of its own writing of the file (`baseRead`) and writes only when its content differs from it.
+  `test/collab-jss.test.js` + 1 (a raw save stays byte for byte, its version alone; a later live edit is written as before).
+* **Workspace hid projects shared through a group** (WP-27) when they sit in a folder the person has no folder grant for: the folder rule
+  counted direct memberships only. `folderVisibility` now counts every project `listProjectsFor` gives (group grants and the auditor
+  included). `test/workspace-group-folder.test.js` (failed before the fix).
+* **Packaging**: the team client (WP-28) was dropped from the tray start; `Window=browser` was ignored; the doctor and docs still spoke of
+  WebView2; the Start menu's "Create a problem report" pointed at a batch file that was only in `versions\<ver>\`. Restored / fixed in
+  `packaging/host/*.cs` and `agastya.iss`; `scripts/release/installer.test.mjs` now stages the batch files and checks them beside AgastyaCtl.exe.
+* **A click on a data module could wait over 30 s with nothing shown** when the live connection was slow (seen in a full browser run: the
+  WebSocket handshake took 24.9 s in Edge while HTTP answered in ms). The join's 15 s limit now covers the whole join (it started only after
+  the IndexedDB read of kept changes), and the explorer marks the module "Opening…" at once. `e2e/collab-slow-connection.spec.ts` holds the
+  handshake for 40 s: the module shows "Opening…" and opens (the classic way) within the limit.
+* **Dependency scan**: `react-router` 6.x has high-severity advisories (open redirect, ReDoS) with no 6.x fix; upgraded to 7.18.7.
+  React Router 7 resolves a relative link drawn by a splat route from the whole address, which broke the project-settings tabs and would
+  have made every catch-all redirect loop; those links and redirects (project settings, platform settings, administration) now name full
+  addresses. `e2e/router-sections.spec.ts`. Production dependencies: 0 known vulnerabilities (backend and frontend). Development tools only
+  (not in the installer): vitest/vite/esbuild/tinypool (frontend) and glob via ts-node-dev (backend); their fixes are major upgrades of the
+  build chain and are left for a separate change. Initial bundle 161.3 KB gzip (budget 180).
+
+Tests brought up to the owner's December rules (no output change):
+* `jss-cover-isolation` "XSL-FO is what it was": the builds now place the module (new modules are not auto-placed) and ask for watermark
+  "none" (the watermark is stamped on every page). Proof that the layout did not move: the code before those changes (495a882, separate
+  worktree) still gives the old fingerprints; with only its watermark attributes removed its FO equals, after `canon()`, the FO of 638a6ee
+  built this way, for all three cases. Re-captured in `test/fixtures/cover-baseline.json` with this record in `_about`.
+* `wp30-pdf-regression` jss-0251: the local baseline picture predates the watermark-on-every-page rule (the owner re-took jss-uhb and jsg-uhb
+  on 12-05; jss-0251 is skipped on Linux). Reviewed (only the cover's NOT RELEASED stamp differs; pages 13 and 93 0.000 %) and re-taken.
+
+Docs: SOP Draft 1.2 (section 7.3.1 SNS Management, labels, ICNs, publications, references, procedures, parts lists; the watermark choice in
+7.8); its PDF rebuilt and served. The Word copy was not rebuilt (needs LibreOffice, not on this machine).
+* **The S1000D toolbar hid its right end at 1366 px with both side panels** (the view switch's XML button and "All commands"): the Reference
+  and Symbol menus made it wider than the editor, and it scrolls sideways without a scrollbar. The view switch and "All commands" (the
+  ribbon, which holds every command) are now pinned at its right edge (CSS `position: sticky`; no DOM change). `wp21-editor-chrome` + 1 test.
+
+Screenshot baselines (Windows, Edge): 8 screens x 2 themes re-taken after review. Every difference was the owner's December UI work (product
+logo, SNS Management in the rail, Reference/Symbol menus, Word-style JSS and JSG ribbons, the Publication page's Arrange tab and watermark
+choice, the Release page's watermark card, the Help section in the sidebar, the stricter password rule text, the Validation header) apart
+from the clipped toolbar above, which was fixed first.
+* **Release verification compared the new SBOM with an older kit** in the same `release\` folder (the first staged tree found), so every
+  rebuilt executable "did not match its SBOM hash" and packaging stopped. It now uses the kit the SBOM was made for. `release.test.mjs` + 1
+  (fails on the old verifier with exactly that message).
+* `jobs-fairness` "cancelling a job ends the programs it started" was skipped on Windows without a skip-budget entry (the gate's skip policy
+  failed); it passes on Windows (3/3) and now runs there. `wp10-storage-contract` and `xignal-cover` left 356 folders in the temp folder per
+  gate run; they remove them now.
+
+Verification on Windows (final tree): PR gate PASSED 151/151 steps (2 approved skips); full browser suite in Edge 311 passed, 0 failed (3 skipped by design);
+screenshot + accessibility suite 67 passed; speed and memory budgets 53, 0 FAIL (backend: server 166 MB / max 305, FOP JVM 581 MB / max 900;
+14 above their long-term targets, reported only); vitest 1036 passed; installer test 1/1 (install, upgrade with verified backup, rollback,
+both uninstalls); release tests 15/15 + the new one; `npm run package:win` builds and verifies Agastya-Platform-2.0.1-win-x64-Setup.exe
+(74.8 MB, unsigned: no code-signing certificate is configured); `npm audit --omit=dev` 0 in backend and frontend.
+
+Not done / open: code signing (needs the company certificate); the SOP's Word copy (LibreOffice); development-tool advisories (above);
+penetration test and 24 h soak (external gates). `workspace\` was left untouched as decided (the installer never ships it).

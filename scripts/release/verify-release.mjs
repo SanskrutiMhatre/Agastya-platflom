@@ -71,7 +71,11 @@ export async function verifyRelease({ release, tree, thumbprint, requireSigned =
       if (!sbom) add(requireSigned ? 'FAIL' : 'WARN', 'SBOM', 'no *.cdx.json listed in SHA256SUMS.txt');
       else {
         // with the staged product beside it, every shipped npm package must be listed and every hashed file must match
-        const stage = trees.find((t) => fs.existsSync(path.join(t, 'app', 'backend', 'node_modules')));
+        // the tree the SBOM was made for (<kit>-SBOM.cdx.json beside <kit>/): with an older kit still in the folder, the first tree found
+        // was compared with the newer SBOM and every rebuilt executable "did not match" (2026-12-09)
+        const staged = trees.filter((t) => fs.existsSync(path.join(t, 'app', 'backend', 'node_modules')));
+        const own = sbom.file.replace(/-SBOM\.cdx\.json$/i, '');
+        const stage = staged.find((t) => path.basename(t) === own) ?? (staged.length === 1 ? staged[0] : undefined);
         const problems = checkSbom(path.join(dir, sbom.file), { stage });
         add(problems.length ? 'FAIL' : 'PASS', 'SBOM', problems.join('; ') || `${sbom.file} is listed in the checksums, well formed${stage ? `, and matches ${path.basename(stage)}` : ''}`);
       }

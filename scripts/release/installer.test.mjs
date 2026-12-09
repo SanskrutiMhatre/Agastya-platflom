@@ -62,6 +62,7 @@ function setupFor(version) {
   put(path.join(stage, 'app', 'backend', 'dist', 'index.js'), SERVER);
   for (const s of ['agastya-backup.js', 'first-admin.js', 'default-accounts.js']) put(path.join(stage, 'app', 'backend', 'scripts', s), `require(${JSON.stringify(path.join(ROOT, 'backend', 'scripts', s))});\n`);
   put(path.join(stage, 'app', 'frontend', 'dist', 'index.html'), '<!doctype html>');
+  for (const b of ['Collect-Report.bat', 'Start-without-window.bat']) fs.copyFileSync(path.join(ROOT, 'packaging', 'windows', b), path.join(stage, b));   // as scripts/package-windows.mjs stages them
   fs.mkdirSync(path.join(stage, 'docs')); fs.copyFileSync(path.join(ROOT, 'packaging', 'agastya.ini.template'), path.join(stage, 'docs', 'agastya.ini.template'));
   put(path.join(stage, 'version.json'), JSON.stringify({ product: 'Agastya Platform', appId: APP_ID, version }) + '\n');
   writeManifest(stage, { product: 'Agastya Platform', version, commit: 'test' });
@@ -90,6 +91,9 @@ describe('the real installer, silent and per user, in a temporary folder', { ski
     assert.ok(fs.existsSync(path.join(prog, 'versions', '1.0.0', 'runtime', 'node.exe')));
     assert.ok(fs.existsSync(path.join(ws, 'publisher.db')), 'the first administrator created the database');
     assert.ok(keyExists(), 'per-user uninstall entry');
+    // the Start menu's "Create a problem report" runs {app}\Collect-Report.bat, which calls AgastyaCtl.exe from its own folder (2026-12-08: it was only in versions\<ver>\)
+    for (const b of ['Collect-Report.bat', 'Start-without-window.bat']) assert.ok(fs.existsSync(path.join(prog, b)) && fs.existsSync(path.join(prog, 'AgastyaCtl.exe')), `${b} beside AgastyaCtl.exe`);
+    assert.match(fs.readFileSync(path.join(ROOT, 'packaging', 'installer', 'agastya.iss'), 'utf8'), /Create a problem report"; Filename: "\{app\}\\Collect-Report\.bat"/);
     assert.match(fs.readFileSync(path.join(state, 'agastya.ini'), 'utf8'), new RegExp(`Port=${port}`));
     const v = ctl(['--verify']); assert.equal(v.status, 0, v.stdout);
     const dbBefore = fs.readFileSync(path.join(ws, 'publisher.db'));

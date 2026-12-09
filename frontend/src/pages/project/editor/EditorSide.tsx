@@ -29,6 +29,7 @@ type View = 'tree' | 'all';
 export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ctx: ProjectCtx; refreshKey: number; treeKey?: number; width: number; onCollapse: () => void }) {
   const toast = useUi((s) => s.toast);
   const docs = useStudio((s) => s.docs);
+  const opening = useStudio((s) => s.opening);
   const list = useAsync(() => contentApi.dms(ctx.id), [ctx.id, refreshKey]);
   const explore = useAsync(() => contentApi.explore(ctx.id), [ctx.id, treeKey ?? refreshKey]);
   const listBox = useRef<HTMLDivElement>(null);
@@ -160,9 +161,10 @@ export function EditorSide({ ctx, refreshKey, treeKey, width, onCollapse }: { ct
     const state = o?.dirty ? 'warning' : fileState.get(file);
     return (
       <div key={file} className="node ed-node" style={{ '--depth': indent } as CSSProperties} aria-selected={o?.active || undefined}>
-        <button className="ed-node-btn" onClick={() => open(file)} title={`${title || file}\n${sub}${locked ? ' · locked' : ''}\n${file}`} data-file={file} data-testid="dm-row">
+        <button className="ed-node-btn" onClick={() => open(file)} title={`${title || file}\n${sub}${locked ? ' · locked' : ''}\n${file}`} data-file={file} data-testid="dm-row" aria-busy={opening === file || undefined}>
           <span className="twist" /><Icon name="file" size={16} className="ico" />
           <span className="label trunc">{title || file}</span>
+          {opening === file && !o ? <span className="faint" data-testid="dm-row-opening" role="status">Opening…</span> : null}
           {state ? <span className={`dot ${state}`} title={o?.dirty ? 'Open, unsaved changes' : state === 'danger' ? 'Errors in the last check' : state === 'warning' ? 'Warnings in the last check' : 'No problems in the last check'} /> : null}
         </button>
         {peopleIn.get(file.toLowerCase())?.length ? (

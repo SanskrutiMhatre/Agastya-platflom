@@ -342,26 +342,39 @@ namespace Agastya
             catch { return null; }
         }
 
-        /// <summary>"app" when the interface will open in an app window, "browser" otherwise.</summary>
-        public static string PlannedWindow(Settings s) { return s.Window != "browser" && EdgePath() != null ? "app" : "browser"; }
-
-        /// <summary>Open the interface. Returns a notice for the person when it had to fall back to the default browser, else null.</summary>
-        public static string Open(Settings s, string url)
+        /// <summary>Google Chrome's program, or null (App Paths of the user and the machine, then the usual folders).</summary>
+        public static string ChromePath()
         {
-            string notice = null;
-            if (s.Window != "browser")
+            foreach (string hive in new string[] { "HKCU", "HKLM" })
             {
-                string edge = EdgePath();
-                if (edge != null)
-                {
-                    try { Process.Start(new ProcessStartInfo(edge, "--app=\"" + url + "\"") { UseShellExecute = false }); return null; }
-                    catch (Exception e) { notice = "Microsoft Edge could not open the Agastya Platform window (" + e.Message + "), so it opened in your default browser."; }
-                }
-                else notice = "Microsoft Edge and its WebView2 runtime were not found on this computer, so Agastya Platform opened in your default browser. "
-                            + "Your administrator can install the runtime from the release's redist folder.";
+                string p = RegString(hive, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe", "");
+                if (!string.IsNullOrEmpty(p) && File.Exists(p.Trim('"'))) return p.Trim('"');
             }
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
-            return notice;
+            foreach (string pf in new string[] { Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramFiles(x86)"), Environment.GetEnvironmentVariable("LOCALAPPDATA") })
+            {
+                if (string.IsNullOrEmpty(pf)) continue;
+                string p = Path.Combine(pf, @"Google\Chrome\Application\chrome.exe");
+                if (File.Exists(p)) return p;
+            }
+            return null;
+        }
+
+        /// <summary>The program that opens the interface in its own window: Edge, else Chrome; null when [app] Window=browser or neither is installed.</summary>
+        public static string AppWindowBrowser(Settings s)
+        {
+            if (s.Window == "browser") return null;
+            return EdgePath() ?? ChromePath();
+        }
+
+        /// <summary>"app" when the interface will open in an app window (Edge or Chrome), "browser" otherwise.</summary>
+        public static string PlannedWindow(Settings s) { return AppWindowBrowser(s) != null ? "app" : "browser"; }
+
+        /// <summary>Words for --doctor: where the interface opens on this computer.</summary>
+        public static string WindowLine(Settings s)
+        {
+            string app = AppWindowBrowser(s);
+            if (app != null) return "the interface opens in its own window of " + (app.EndsWith("chrome.exe", StringComparison.OrdinalIgnoreCase) ? "Google Chrome" : "Microsoft Edge") + " (" + app + ")";
+            return s.Window == "browser" ? "the interface opens in the default browser ([app] Window=browser)" : "neither Microsoft Edge nor Google Chrome was found: the interface opens in the default browser, which must be a current one";
         }
     }
 

@@ -279,7 +279,7 @@ function Danger() {
 
 function Publishing() {
   const { role, can, summary } = useProject();
-  if (summary.project.format === 'jsg') return <Navigate to="../general" replace />;
+  if (summary.project.format === 'jsg') return <Navigate to={`/projects/${summary.project.id}/settings/general`} replace />;
   return <>{!may(can, 'settings.write') ? <div className="pp-gap"><Callout tone="warning">You have {role} access: settings are read-only.</Callout></div> : null}<PublishSettings /></>;
 }
 
@@ -294,12 +294,16 @@ export function ProjectSettingsPage() {
     ...(manages ? [{ to: 'activity', label: 'Activity' }] : []), ...(may(can, 'access.manage') ? [{ to: 'access', label: 'Access' }] : []), { to: 'danger', label: 'Danger zone' },
   ];
   const on = (to: string) => new RegExp(`/settings/${to}(/|$)`).test(pathname);
+  // React Router 7: a relative link drawn by a SPLAT route (this page is settings/*, and the sns/* and * redirects below) resolves from the WHOLE
+  // address ("publishing" on /settings/general would be /settings/general/publishing), so those name the full address; the index and leaf
+  // redirects resolve as before and stay relative
+  const base = `/projects/${summary.project.id}/settings`;
   return (
     <div className="v2-page pp">
       <PageHeader icon="settings" title="Project settings" sub="Everything about this project that is not authoring."
         stats={[{ label: 'Members', value: summary.members }, { label: 'Type', value: formatLabel(summary.project) }, { label: 'Your access', value: PROJECT_LABEL[role], tone: 'accent' }]} />
       {/* the mockup's tab row (.tabs / .tab, the selected one underlined); each tab is an address */}
-      <div className="tabs pp-tabs" role="tablist" aria-label="Project settings sections" onKeyDown={tablistKeys}>{tabs.map((t) => <Link key={t.to} to={t.to} role="tab" aria-selected={on(t.to)} className="tab">{t.label}</Link>)}</div>
+      <div className="tabs pp-tabs" role="tablist" aria-label="Project settings sections" onKeyDown={tablistKeys}>{tabs.map((t) => <Link key={t.to} to={`${base}/${t.to}`} role="tab" aria-selected={on(t.to)} className="tab">{t.label}</Link>)}</div>
       <Routes>
         <Route index element={<Navigate to="general" replace />} />
         <Route path="general" element={<General />} />
@@ -307,13 +311,13 @@ export function ProjectSettingsPage() {
         <Route path="publishing" element={<Publishing />} />
         {/* the Brand pack tab and the second SNS tab were removed (2026-11-26): the reference logos are the default, and the project's SNS lives under S1000D > SNS; old links land there */}
         <Route path="brand" element={<Navigate to="../publishing" replace />} />
-        <Route path="sns/*" element={<Navigate to="../s1000d" replace />} />
+        <Route path="sns/*" element={<Navigate to={`${base}/s1000d`} replace />} />
         <Route path="team" element={<Team />} />
         {manages ? <Route path="activity" element={<ProjectActivity />} /> : null}
         {may(can, 'access.manage') ? <Route path="access" element={<ProjectAccessPanel projectId={summary.project.id} />} /> : null}
         <Route path="members" element={<Navigate to="../team" replace />} />
         <Route path="danger" element={<Danger />} />
-        <Route path="*" element={<Navigate to="general" replace />} />
+        <Route path="*" element={<Navigate to={`${base}/general`} replace />} />
       </Routes>
     </div>
   );

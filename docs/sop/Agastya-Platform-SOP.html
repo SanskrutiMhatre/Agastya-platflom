@@ -33,7 +33,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 
 <table>
 <tr><th width="30%">Document number</th><td>[to be assigned]</td></tr>
-<tr><th>Revision and date</th><td>Draft 1.1, 1 December 2026</td></tr>
+<tr><th>Revision and date</th><td>Draft 1.2, 8 December 2026</td></tr>
 <tr><th>Applies to</th><td>Agastya Platform version 2.0.1 (offline, on-premises)</td></tr>
 <tr><th>Audience</th><td>Authors, Project Managers, Software Administrators and Auditors</td></tr>
 <tr><th>Prepared By</th><td>Sanskruti Mhatre</td></tr>
@@ -173,6 +173,22 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 </ol>
 <figure><img src="images/editor.png" width="560" alt="S1000D editor"><figcaption>Figure 5: the S1000D editor with Explorer, page, properties and problems</figcaption></figure>
 
+<h3>7.3.1 S1000D structure: SNS, labels, ICNs and publications</h3>
+<ol>
+<li><b>SNS Management</b> (project menu) holds the standard numbering system structures. Use <b>Import SNS</b> or create one, then add entries. You see the shared structures and your own; Project Managers see all of them. An entry that data modules still use cannot be deleted.</li>
+<li>On an SNS entry, <b>New data module here</b> starts a module with its code filled in, and <b>Create ICNs here</b> reserves ICN numbers (up to 100 at a time) for pictures you will add later. The <b>Reserved ICNs</b> tab lists them; <b>Release</b> gives back a number that will never get a picture.</li>
+<li>The module type and the information code follow each other: choosing one offers the other. Check the pair before saving.</li>
+<li>Use <b>Labels</b> to group data modules (several labels per module). Labels never change a module's content. They filter the lists in SNS Management, the editor and the Publication page.</li>
+<li>To create a single ICN, choose <b>Create ICN</b> (Graphics page or a module's details). Choose <b>Model identification code based</b> or <b>CAGE code based</b>, and <b>Generate the ICN automatically</b> or <b>Write the ICN myself</b>. One ICN names one picture; a number already used is refused.</li>
+<li>In a figure, graphic or symbol dialog of the editor, pick a project picture or upload one; a picture without an ICN gets one when you insert it.</li>
+<li>A new data module is <b>not</b> placed in the publication by itself: it waits under <b>Unassigned</b> on the Publication page until you place it.</li>
+<li><b>Publication &gt; Publications</b> manages further publication modules: <b>Create new publication</b> (empty, from a label, a copy, or <b>Import PMC</b>), arrange it, build a draft, export it or <b>Make main</b>. Review and release always use the main publication.</li>
+<li><b>Reference a publication</b> inside a chapter prints another publication of this project, or of another S1000D project you may read, at that place when the book is built. A reference that would loop back is refused.</li>
+<li>Procedural modules have tables for preliminary requirements and requirements after job completion, with <b>Add</b> menus. A Project Manager can choose <b>Use this structure for new procedures</b> to make the open module's procedure the starting point for new ones.</li>
+<li>An illustrated parts list prints each figure with its own parts table. Add parts in the dialog; type nomenclature and quantity in place.</li>
+<li>A symbol (a special character or a picture) can be put into any table cell from the table's menu; drag its corner to size it.</li>
+</ol>
+
 <h3>7.4 Write JSS and JSG manuals</h3>
 <ol>
 <li>Open <b>Editor</b>. The Explorer lists the chapters and sections; select the one to work on.</li>
@@ -213,6 +229,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <li>Choose <b>Build publication</b> (or <b>Generate</b> in the editor). <b>Quick preview</b> gives a fast draft.</li>
 <li>Proof-read the PDF: cover, contents, page numbers, tables, figures, links and security markings. <b>Pop out</b> shows the preview in a separate window.</li>
 <li>Choose <b>Download PDF</b> when you need a copy.</li>
+<li><b>Watermark</b>: <b>Automatic (follows the release)</b> prints NOT RELEASED until the manual is released. You can choose <b>Not Released</b>, <b>Draft</b> or <b>No watermark</b> for one build, or set the project's default under Review and release. The choice is recorded with the build.</li>
 </ol>
 <p>An S1000D PDF is not generated and a release is not accepted while a module in the publication fails the schema or business rules.</p>
 <figure><img src="images/publication.png" width="560" alt="Publication page"><figcaption>Figure 7: the Publication page</figcaption></figure>

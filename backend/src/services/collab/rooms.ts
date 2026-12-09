@@ -121,6 +121,9 @@ export class Room {
   seq = 0;
   writtenSeq = 0;
   baseHash = '';
+  /** sha256 of the room's own writing of the file named by `baseHash` (differs from it when the file was saved in another layout). The
+   *  write-back skips a text equal to it: the file already holds that content, and a rewrite would be a version nobody made. */
+  baseRead = '';
   /** the Y state the file holds (the base of a three-way merge with a changed file) */
   baseState: Uint8Array = new Uint8Array();
   /** the file's size and time when the room last read or wrote it */
@@ -196,7 +199,7 @@ export class Room {
         const hash = sha256(text);
         const seq = this.seq;
         const revision = !!opts.revision || (this.contributors.size > 0 && Date.now() - this.revisionAt >= config.collab.revisionMinutes * 60_000);
-        const needsWrite = hash !== this.baseHash;
+        const needsWrite = hash !== this.baseHash && hash !== this.baseRead;
         const needsRevision = revision && this.contributors.size > 0;
         if (needsWrite || needsRevision) {
           const actor = [...this.contributors.values()].pop() ?? { id: 'system', username: 'system' };
@@ -232,12 +235,13 @@ export class Room {
             this.contributors.clear();
           }
         }
-        this.baseHash = hash;
+        if (needsWrite || needsRevision) this.baseHash = hash;          // else the file keeps its own bytes (and hash)
+        this.baseRead = hash;
         this.baseState = Y.encodeStateAsUpdate(this.doc);
         this.writtenSeq = seq;
         if (this.seq === seq) this.dirtySince = 0;
         this.stat = statOf(this.abs);
-        repos.collab.markWritten(this.name, seq, hash, nowIso(), needsRevision ? nowIso() : null);
+        repos.collab.markWritten(this.name, seq, this.baseHash, nowIso(), needsRevision ? nowIso() : null);
         this.maybeCompact();
       });
     };
@@ -277,16 +281,20 @@ export class Room {
       this.format.reconcile(base, text, ORIGIN_EXTERNAL);
       const diff = Y.encodeStateAsUpdate(base, before);
       const newBase = Y.encodeStateAsUpdate(base);
+      const merged = this.format.fromY(base);                          // the file as the room reads it, before the people's own edits
       base.destroy();
       Y.applyUpdate(this.doc, diff, ORIGIN_EXTERNAL);
       this.baseState = newBase;
       this.baseHash = hash;
+      this.baseRead = sha256(merged);
       counters.externalMerges++;
       const by = this.externalBy && this.externalBy.hash === hash ? this.externalBy : null;
       if (by) this.externalBy = null;
       audit({ actorId: by?.actor.id ?? null, actorUsername: by?.actor.username ?? 'system', action: 'collab.external-change', projectId: this.projectId, targetType: 'project', targetId: this.projectId, meta: { file: this.docPath, kind: this.format.kind, hash, ...(by ? { source: by.source } : {}) } });
-      // the people in the room had unwritten edits on top: the merged result goes to the file at the next write-back
-      if (Y.encodeStateVector(this.doc).length && this.format.fromY(this.doc) !== text) { this.dirtySince = this.dirtySince || Date.now(); this.scheduleWriteBack(); }
+      // the people in the room had unwritten edits on top: the merged result goes to the file at the next write-back. Compared with the merged
+      // file as the room reads it, not with the file's text: a save written in another layout (an API client, another tool) is not an edit, and
+      // rewriting it would make a new version nobody made and refuse the saver's next save as a conflict (fixed 2026-12-08).
+      if (this.format.fromY(this.doc) !== merged) { this.dirtySince = this.dirtySince || Date.now(); this.scheduleWriteBack(); }
     } catch (e) {
       if (e instanceof NotWellFormedError || (e as { code?: string }).code === 'NOT_WELL_FORMED') {
         // the file was replaced with text that is not XML (an import without validation): the room cannot hold it; it closes and the
@@ -366,7 +374,7 @@ function loadRoom(room: Room): void {
     repos.collab.create({ room: room.name, projectId: room.projectId, kind: room.format.kind, relPath: room.rel, epoch: room.epoch, snapshot, baseHash: diskHash, now: nowIso() });
     // the epoch update above was queued as seq 1; the snapshot already holds it
     queue = queue.filter((q) => q.room !== room);
-    room.seq = 0; room.writtenSeq = 0; room.baseHash = diskHash; room.baseState = snapshot; room.dirtySince = 0; room.updatesSinceCompact = 0; room.bytesSinceCompact = 0;
+    room.seq = 0; room.writtenSeq = 0; room.baseHash = diskHash; room.baseRead = sha256(room.format.fromY(room.doc)); room.baseState = snapshot; room.dirtySince = 0; room.updatesSinceCompact = 0; room.bytesSinceCompact = 0;
     room.revisionAt = Date.now();
     return;
   }
@@ -377,6 +385,7 @@ function loadRoom(room: Room): void {
   let i = 0;
   for (; i < updates.length && updates[i].seq <= row.written_seq; i++) Y.applyUpdate(room.doc, updates[i].data, ORIGIN_LOAD);
   room.baseState = Y.encodeStateAsUpdate(room.doc);
+  room.baseRead = sha256(room.format.fromY(room.doc));             // the written state, before the unwritten updates
   for (; i < updates.length; i++) Y.applyUpdate(room.doc, updates[i].data, ORIGIN_LOAD);
   room.seq = repos.collab.maxSeq(room.name);
   room.writtenSeq = row.written_seq;

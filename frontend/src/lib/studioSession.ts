@@ -52,8 +52,9 @@ export interface OpenDoc {
 }
 
 /** `panes`: whether the Studio's Properties (right) and Problems (bottom) panes are open (the editor page's top-bar toggles show it). */
-interface StudioState { docs: OpenDoc[]; ready: boolean; projectId: string | null; panes: { right: boolean; bottom: boolean; rightTab: string } }
-export const useStudio = create<StudioState>(() => ({ docs: [], ready: false, projectId: null, panes: { right: true, bottom: true, rightTab: 'attributes' } }));
+/** `opening`: the module a click asked for while it is being fetched or joined live (the explorer shows it at once), else null. */
+interface StudioState { docs: OpenDoc[]; ready: boolean; projectId: string | null; opening: string | null; panes: { right: boolean; bottom: boolean; rightTab: string } }
+export const useStudio = create<StudioState>(() => ({ docs: [], ready: false, projectId: null, opening: null, panes: { right: true, bottom: true, rightTab: 'attributes' } }));
 
 /** `object` = a CSDB object (comment, update file, ICN metadata, SCORM package) rather than a data module: saved through the objects API. */
 interface Ref { file: string; hash: string; object?: boolean; /** WP-21 (PRD-004): the text the hash stands for, the base of a compare-and-merge */ base?: string; /** Phase 3: the module's live room */ live?: LiveDocument }
@@ -374,7 +375,14 @@ class StudioSession {
   }
 
   /** Open a data module, or (`object`) a CSDB object: comment, data update file, ICN metadata, SCORM package. Both use the same structured editor. */
+  // A click on a module is answered at once: the explorer marks it "Opening" while it is read or joined live (which may wait for the live connection).
   private async openFile(file: string, read: (pid: string) => Promise<{ xml: string; hash?: string }>, object: boolean, line?: number): Promise<void> {
+    useStudio.setState({ opening: file });
+    try { await this.openFileNow(file, read, object, line); }
+    finally { if (useStudio.getState().opening === file) useStudio.setState({ opening: null }); }
+  }
+
+  private async openFileNow(file: string, read: (pid: string) => Promise<{ xml: string; hash?: string }>, object: boolean, line?: number): Promise<void> {
     const app = await this.ensure();
     if (!this.projectId) return;
     let ed = this.editorFor(file);

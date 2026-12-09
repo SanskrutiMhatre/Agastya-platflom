@@ -151,7 +151,7 @@ Testing policy (P3-7): targeted checks only while implementing; one comprehensiv
 Known gaps carried into Phase 9 (documented in the phase records): same-field edits in JSG attributes are last-writer-wins; a
 PDF text selection across a page break is cut at the page edge; import still runs in the server process (yielding, batched).
 
-## 9. Final audit and optimisation pass (2026-12-08, Linux, Chromium; not committed)
+## 9. Final audit and optimisation pass (2026-12-08, Linux, Chromium; committed by the owner in 967263f)
 
 Detail: the last section of `docs/audit/IMPLEMENTATION-LOG.md`.
 
@@ -166,11 +166,28 @@ Detail: the last section of `docs/audit/IMPLEMENTATION-LOG.md`.
 
 Open before a release:
 
-- ⬜ Gate green (4 backend test files fail on Linux, 1 timing test now and then, skip budget)
-- ⬜ `wp05-dataloss` FE-005: an unexpected "leave page" prompt now and then
-- ⬜ Memory budgets `mem.server.large` and `mem.jvm.end`
-- ⬜ Undo of a whole new paragraph or section still removes what others typed in it
-- ⬜ Run on Windows: gate, full browser and screenshot suites, installer
+- ✅ Gate green - on Windows, section 10
+- ✅ `wp05-dataloss` FE-005 / FILE_BUSY - root cause was the idle live room rewriting saves (section 10)
+- ✅ Memory budgets `mem.server.large` and `mem.jvm.end` - pass on Windows (166 MB / 581 MB); the failures were Linux-only
+- ✅ Undo of a whole new paragraph or section keeps what others typed in it (section 10)
+- ✅ Run on Windows: gate, full browser and screenshot suites, installer (section 10)
 - ⬜ Dependency vulnerability scan, penetration test, 24 h soak, the other external gates (section 6)
-- ⬜ Commit (waiting for the owner)
+- ✅ Commit (the owner committed this pass; section 10 is a local commit, not pushed)
 
+## 10. Windows verification and release fixes (2026-12-08/09, Windows Server 2025, Edge)
+
+Detail: the last section of `docs/audit/IMPLEMENTATION-LOG.md`.
+
+- ✅ PR gate green on Windows (all stages)
+- ✅ Full browser suite in Edge: 311 passed, 0 failed (3 skipped by design)
+- ✅ Screenshot and accessibility suite: 67 passed; 16 baselines re-taken after reviewing each difference (all the owner's December UI work)
+- ✅ Speed and memory budgets: 53, 0 FAIL (14 above their long-term targets, reported only)
+- ✅ Production dependencies: 0 known vulnerabilities (react-router 6 -> 7.18.7)
+- ✅ Co-editing: undo keeps other people's words in new paragraphs, sections and blocks; an idle room never rewrites another layout's save
+- ✅ Workspace shows projects shared through a group
+- ✅ A module click is answered at once ("Opening…") and opens within 15 s on a slow live connection
+- ✅ S1000D toolbar: view switch and All commands always visible
+- ✅ Packaging: team client restored, `Window=browser` honoured, problem-report shortcut, no WebView2 wording; installer test extended
+- ✅ SOP Draft 1.2 (PDF); ⬜ its Word copy (needs LibreOffice)
+- ⬜ Development-tool advisories (vitest, vite/esbuild, ts-node-dev's glob): major upgrades of the build chain, not shipped
+- ⬜ External gates unchanged: penetration test, 24 h soak (section 6)

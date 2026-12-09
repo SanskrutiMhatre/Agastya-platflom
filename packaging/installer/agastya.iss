@@ -114,6 +114,9 @@ Name: "lan"; Description: "Allow other computers on the network to connect (open
 ; the launcher first: ExtractTemporaryFile('AgastyaCtl.exe') in PrepareToInstall takes the first entry of that name
 Source: "{#SourceDir}\AgastyaCtl.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\AgastyaPlatform.exe"; DestDir: "{app}"; Flags: ignoreversion
+; the Start menu's "Create a problem report" and the fallback start run beside the launcher's AgastyaCtl.exe (they cd to their own folder)
+Source: "{#SourceDir}\Collect-Report.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\Start-without-window.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\*"; DestDir: "{app}\versions\{#AppVersion}"; Excludes: "portable.flag,config\*,data\*,state.dir"; Flags: ignoreversion recursesubdirs
 
 [Icons]

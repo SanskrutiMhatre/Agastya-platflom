@@ -15,9 +15,10 @@ const path = require('node:path');
 function makeSqlite() {
   const { buildConfig } = require('../dist/config');
   const { createAppContext } = require('../dist/appContext');
-  const ctx = createAppContext(buildConfig({ AGASTYA_WORKSPACE_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'agastya-contract-')) }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agastya-contract-'));
+  const ctx = createAppContext(buildConfig({ AGASTYA_WORKSPACE_DIR: dir }));
   ctx.start();
-  return { repos: ctx.repos, store: ctx.store, limiterStores: { authStore: ctx.limiterStore, memory: new (require('../dist/storage/authStores').MemoryLimiterStore)() }, audit: ctx.audit, close: () => ctx.close() };
+  return { repos: ctx.repos, store: ctx.store, limiterStores: { authStore: ctx.limiterStore, memory: new (require('../dist/storage/authStores').MemoryLimiterStore)() }, audit: ctx.audit, close: () => { ctx.close(); fs.rmSync(dir, { recursive: true, force: true }); } };   // the workspace goes with it (it was left in the temp folder)
 }
 
 function contract(engine, make) {

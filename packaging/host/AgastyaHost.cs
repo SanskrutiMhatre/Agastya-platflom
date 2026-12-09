@@ -830,9 +830,7 @@ namespace Agastya
                 if (drift != null) Fail(drift + " - run AgastyaCtl.exe --repair-launcher");
                 else Pass("version " + Layout.CurrentVersion + " is current; earlier versions kept for a rollback: " + Versions.ListLine());
             }
-            string wv2 = Shell.WebView2Version();
-            if (wv2 != null) Pass("WebView2 runtime " + wv2);
-            else Warn("the WebView2 runtime is not installed: the interface opens in " + (Shell.EdgePath() != null ? "an Edge app window" : "the default browser") + " (install it from the redist folder of the release; DEPLOYMENT-KIT.md)");
+            if (Shell.AppWindowBrowser(cfg) != null || cfg.Window == "browser") Pass(Shell.WindowLine(cfg)); else Warn(Shell.WindowLine(cfg));
 
             Console.WriteLine();
             Console.WriteLine(fails == 0 ? (warns == 0 ? "Everything is in order." : "No problems; " + warns + " warning(s).") : fails + " problem(s) found.");
@@ -849,11 +847,10 @@ namespace Agastya
     {
         /// <summary>Open the application: its own window in Edge or Chrome when one is installed (an old default browser cannot run it),
         /// otherwise the default browser. False when nothing could be started.</summary>
-        public static bool Open(string url)
+        public static bool Open(Settings s, string url)
         {
-            foreach (string exe in new string[] { "msedge.exe", "chrome.exe" })
+            foreach (string path in s.Window == "browser" ? new string[0] : new string[] { Agastya.Shell.EdgePath(), Agastya.Shell.ChromePath() })
             {
-                string path = AppPath(exe);
                 if (path == null) continue;
                 try { Process.Start(new ProcessStartInfo(path, "--app=" + url) { UseShellExecute = false }); return true; }
                 catch (Exception e) { Host.Warn("could not start " + path + ": " + e.Message); }
@@ -862,23 +859,6 @@ namespace Agastya
             catch (Exception e) { Host.Warn("could not open the default browser: " + e.Message); }
             try { Process.Start("explorer.exe", "\"" + url + "\""); return true; }
             catch (Exception e) { Host.Error("no browser could be opened: " + e.Message); return false; }
-        }
-
-        private static string AppPath(string exe)
-        {
-            foreach (RegistryKey root in new RegistryKey[] { Registry.CurrentUser, Registry.LocalMachine })
-            {
-                try
-                {
-                    using (RegistryKey k = root.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + exe))
-                    {
-                        string v = k == null ? null : k.GetValue(null) as string;
-                        if (!string.IsNullOrEmpty(v) && File.Exists(v.Trim('"'))) return v.Trim('"');
-                    }
-                }
-                catch { }
-            }
-            return null;
         }
     }
 
@@ -955,6 +935,7 @@ namespace Agastya
         {
             cfg = s;
             sup = new Supervisor(s);
+            sup.WindowKind = Agastya.Shell.PlannedWindow(s);
             window = new MainWindow(s.Url);
             IntPtr forceHandle = window.Handle;   // a window handle on the UI thread for other threads to post to, shown or not
             window.OpenButton.Click += delegate { OpenBrowser(); };
@@ -1089,7 +1070,7 @@ namespace Agastya
         private void OpenBrowser()
         {
             if (!ready) { ShowWindow(); return; }
-            if (!Browser.Open(cfg.Url))
+            if (!Browser.Open(cfg, cfg.Url))
             {
                 ShowWindow();
                 window.Details.Text = "No web browser could be opened.\r\nType this address into Microsoft Edge or Google Chrome:\r\n\r\n" + cfg.Url;
@@ -1342,7 +1323,12 @@ namespace Agastya
         /// <summary>Open the address, and say so on screen when that is not possible.</summary>
         private static void OpenOrTell(Settings cfg)
         {
-            if (!Browser.Open(cfg.Url)) Ui.Alert("Agastya Platform is running.\n\nOpen this address in Microsoft Edge or Google Chrome:\n" + cfg.Url, MessageBoxIcon.Information);
+            OpenOrTell(cfg, cfg.Url);
+        }
+
+        private static void OpenOrTell(Settings cfg, string url)
+        {
+            if (!Browser.Open(cfg, url)) Ui.Alert("Agastya Platform is running.\n\nOpen this address in Microsoft Edge or Google Chrome:\n" + url, MessageBoxIcon.Information);
         }
 
         private static int RunTray(Settings cfg, bool background)
@@ -1363,6 +1349,8 @@ namespace Agastya
             }
             using (single)
             {
+                string team = TeamServer.ClientServer(cfg);
+                if (team.Length > 0) { Host.Info("client of " + team); if (!background) OpenOrTell(cfg, team); return 0; }
                 if (!File.Exists(Layout.NodeExe)) { Ui.Alert("The Node.js runtime is missing:\n" + Layout.NodeExe + "\n\nUnzip the whole package, or repair the installation. Antivirus software may have removed the file.", MessageBoxIcon.Error); return 1; }
                 // Another copy (the Windows service, or a console run) may already own the port: then just open it.
                 if (Probe.Alive(cfg.Port)) { if (!background) OpenOrTell(cfg); return 0; }

@@ -499,7 +499,7 @@ export function Settings() {
           <Route path="sessions" element={<Sessions />} />
           <Route path="audit" element={<Audit />} />
         </> : null}
-        <Route path="*" element={<Navigate to="account" replace />} />
+        <Route path="*" element={<Navigate to="/settings/account" replace />} />   {/* a full address: under React Router 7 a relative one, drawn by this splat route, would loop */}
       </Routes>
     </div>
   );

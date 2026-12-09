@@ -43,7 +43,8 @@ test('jobs of one project still run in the order asked for', { timeout: 60000 },
   assert.deepEqual(order, [1, 2]);
 });
 
-test('cancelling a job ends the programs it started', { skip: process.platform === 'win32' && 'covered by the job object (wp14-job-limits)', timeout: 60000 }, async () => {
+// runs on Windows too (2026-12-09: it was skipped there as "covered by the job object", passed 3/3 when run, and the gate's skip policy has no entry for it)
+test('cancelling a job ends the programs it started', { timeout: 60000 }, async () => {
   const spawned = await jobs.run({ kind: 'test.spawn', projectId: 'tree' });
   assert.ok(alive(spawned.childPid), 'the child runs');
   // the same worker takes the next validation-lane job of this pool; cancel it and the whole group goes

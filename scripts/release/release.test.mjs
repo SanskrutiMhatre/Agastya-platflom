@@ -80,6 +80,26 @@ describe('SBOM', () => {
   });
 });
 
+// 2026-12-09: a release folder that still holds an older kit: the SBOM of the new kit is checked against the new kit's files (it was checked
+// against the first staged tree found, the old one, and every rebuilt executable "did not match its SBOM hash")
+test('release verification checks an SBOM against its own kit when an older kit is in the same folder', async () => {
+  const rel = mk('two-kits');
+  const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  const kit = (v, exe) => { const t = path.join(rel, `Agastya-Platform-${v}-win-x64`); put(t, 'AgastyaCtl.exe', exe); fs.mkdirSync(path.join(t, 'app', 'backend', 'node_modules'), { recursive: true }); writeManifest(t, { product: 'Agastya Platform', version: v, commit: 'test' }); return t; };
+  kit('1.0.0', 'old host'); kit('1.1.0', 'new host');
+  const c = (ref, extra = {}) => ({ type: 'application', 'bom-ref': ref, name: ref, version: '1', ...extra });
+  const bom = { bomFormat: 'CycloneDX', specVersion: '1.5', serialNumber: `urn:uuid:${crypto.randomUUID()}`, version: 1, metadata: { component: { type: 'application', name: 'Agastya Platform', version: '1.1.0', properties: [{ name: 'agastya:source', value: 'staged product tree' }] } },
+    components: [c('nodejs'), c('temurin-jre'), c('libxslt'), c('libxml2'), c('apache-fop:fop-2'),
+      c('host:AgastyaCtl.exe', { hashes: [{ alg: 'SHA-256', content: sha('new host') }], properties: [{ name: 'agastya:path', value: 'AgastyaCtl.exe' }] })] };
+  fs.writeFileSync(path.join(rel, 'Agastya-Platform-1.1.0-win-x64-SBOM.cdx.json'), JSON.stringify(bom));
+  fs.writeFileSync(path.join(rel, 'SHA256SUMS.txt'), formatSums(rel, ['Agastya-Platform-1.1.0-win-x64-SBOM.cdx.json']));
+  const r = await verifyRelease({ release: rel });
+  const row = r.rows.find((x) => x.check === 'SBOM' || /SBOM/.test(x.check ?? x.name ?? ''));
+  assert.ok(row, JSON.stringify(r.rows));
+  assert.equal(row.status, 'PASS', row.detail);
+  assert.match(row.detail, /matches Agastya-Platform-1\.1\.0-win-x64/);
+});
+
 describe('signing configuration', () => {
   test('one set of variables picks the mode; problems and release refusals are explicit', () => {
     assert.equal(signingConfig({}).mode, 'none');

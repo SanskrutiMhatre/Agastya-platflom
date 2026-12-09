@@ -310,6 +310,46 @@
       "key": "sns-import-name",
       "reason": "The name of the structure an import would make: an import goes into the project's SNS",
       "newHome": "Import SNS: Import into (data-testid sns-import-target)"
+    },
+    {
+      "category": "routes",
+      "key": "/administrator/* -> users",
+      "reason": "React Router 7 (the 6.x line has high-severity advisories with no 6.x fix): a relative redirect drawn by a splat route resolves from the whole address, so this catch-all would redirect forever; it now names the full address of the same page",
+      "newHome": "the same redirect, now /administrator/* -> /administrator/users: Administrator: Users (e2e router-sections.spec.ts checks it lands there once)",
+      "checklistRow": "Global shell: navigation, top bar, account menu",
+      "decision": "dependency security fix (owner: fix every issue before shipping, 2026-12-08)",
+      "batch": "Windows verification and release fixes",
+      "date": "2026-12-09"
+    },
+    {
+      "category": "routes",
+      "key": "/settings/* -> account",
+      "reason": "React Router 7 (the 6.x line has high-severity advisories with no 6.x fix): a relative redirect drawn by a splat route resolves from the whole address, so this catch-all would redirect forever; it now names the full address of the same page",
+      "newHome": "the same redirect, now /settings/* -> /settings/account: Settings: Account (e2e router-sections.spec.ts checks it lands there once)",
+      "checklistRow": "Global shell: navigation, top bar, account menu",
+      "decision": "dependency security fix (owner: fix every issue before shipping, 2026-12-08)",
+      "batch": "Windows verification and release fixes",
+      "date": "2026-12-09"
+    },
+    {
+      "category": "routes",
+      "key": "/projects/:id/settings/sns/* -> ../s1000d",
+      "reason": "React Router 7 (the 6.x line has high-severity advisories with no 6.x fix): a relative redirect drawn by a splat route resolves from the whole address, so this catch-all would redirect forever; it now names the full address of the same page",
+      "newHome": "the same redirect, now /projects/:id/settings/sns/* -> ${base}/s1000d (base = /projects/:id/settings): Project settings: S1000D (e2e router-sections.spec.ts checks it lands there once)",
+      "checklistRow": "Global shell: navigation, top bar, account menu",
+      "decision": "dependency security fix (owner: fix every issue before shipping, 2026-12-08)",
+      "batch": "Windows verification and release fixes",
+      "date": "2026-12-09"
+    },
+    {
+      "category": "routes",
+      "key": "/projects/:id/settings/* -> general",
+      "reason": "React Router 7 (the 6.x line has high-severity advisories with no 6.x fix): a relative redirect drawn by a splat route resolves from the whole address, so this catch-all would redirect forever; it now names the full address of the same page",
+      "newHome": "the same redirect, now /projects/:id/settings/* -> ${base}/general (base = /projects/:id/settings): Project settings: General (e2e router-sections.spec.ts checks it lands there once)",
+      "checklistRow": "Global shell: navigation, top bar, account menu",
+      "decision": "dependency security fix (owner: fix every issue before shipping, 2026-12-08)",
+      "batch": "Windows verification and release fixes",
+      "date": "2026-12-09"
     }
   ]
 }

@@ -5,7 +5,7 @@
 > Created 2026-11-15 after a full study of the three codebases and the two PDFs in `docs/`.
 > Deeper notes live in Claude's auto-memory directory (`~/.claude/projects/c--Users-Deepraj-Mhatre/memory/`, indexed by `MEMORY.md`); this file is the repo-local summary.
 
-## 0. Current state (2026-12-08) - read this first
+## 0. Current state (2026-12-09) - read this first
 
 Sections 1-8 below are the history up to 2026-11-23 and describe the parent folder; this section is what is true now for
 `Agastya-platform-v2`. Working rules for Claude are in `CLAUDE.md`; machine setup is in `SETUP.md`.
@@ -78,7 +78,7 @@ ICN, DME = enterprise code before the DMC in the footer) and "Add a publication 
 (`/projects/:id/sns`); ICN creation (model based and CAGE based) sits in the Graphics upload section; module type and information code determine each
 other; symbols work in every table cell and are resizable. Details and limits: the log's last section.
 
-**Owner request 2026-12-04 (five phases): done, not committed.** Watermark choices (Automatic/Not Released/Draft/None, all pages),
+**Owner request 2026-12-04 (five phases): done, committed by the owner (up to 638a6ee).** Watermark choices (Automatic/Not Released/Draft/None, all pages),
 `<pmRef>` publication references, procedure editor in the Studio (Settings template screen removed), SNS ownership + tree page, reserved ICNs and
 numbered uploads, illustrated parts list as figure + table. Details and limits: the log's last section. 031 is used; next free migration: 032.
 
@@ -87,11 +87,20 @@ header and footer lines; the cover's "Code No." wording is editable; pictures re
 deleted; headings are underlined, their numbers not; a Portrait sub-section under a Landscape one prints portrait; project settings
 choose how deep the contents lists sub-headings (Publishing > Layout).
 
-**Final audit and optimisation pass (2026-12-08, on Linux): done in part, not committed.** Fixed: undo under live co-editing could
+**Final audit and optimisation pass (2026-12-08, on Linux): done in part, committed by the owner (967263f).** Fixed: undo under live co-editing could
 delete a colleague's words; job queue now takes fair turns (previews first, bulk rebuild leaves a slot free); two Linux resource leaks;
 version 2.0.1 everywhere; small JSG click targets; clipped document badge. Load: 100 users and concurrent publishing without errors.
-**Not production-ready:** the gate is not green here, browser test FE-005 is intermittent (open), two memory budgets fail, and nothing
-of this pass was run on Windows. Detail: the log's last section; checklist: `docs/audit/PHASE-CHECKLIST.md` section 9.
+Its open items were closed on Windows the next day (below).
+
+**Windows verification and release fixes (2026-12-08/09, Windows, Edge).** Everything run on Windows: PR gate green, full browser suite
+311/311 (3 skipped by design), screenshot suite 67/67 (baselines re-taken after review), all 53 speed and memory budgets without a FAIL
+(server 166 MB, FOP JVM 581 MB: the memory failures were Linux-only), installer and release tests. Fixed at the root: undo removing other
+people's words in a new paragraph/section/block; an idle live room rewriting saves made in another layout (the FILE_BUSY / FE-005
+failures); Workspace hiding group-shared projects; packaging (team client, `Window=browser`, problem-report shortcut, WebView2 text); a
+module click waiting over 30 s on a slow live connection (now "Opening…" and at most 15 s); `react-router` 6 security advisories (now 7.18.7;
+splat-route links and catch-all redirects name full addresses); the S1000D toolbar hiding XML / All commands at 1366 px. Output generation
+is unchanged; two test baselines follow the owner's December rules (cover isolation, jss-0251). SOP Draft 1.2. Development tools still
+have advisories (vitest/vite/esbuild, ts-node-dev's glob; not shipped). Detail: the log's last section; checklist section 10.
 
 **Database.** `workspace/publisher.db` (node:sqlite) is the owner's real data and the source of truth. Migrations are additive only;
 022-026 were added by the roadmap (audit index, document leases, directory groups and permissions, audit chain, jobs); 027-030 by

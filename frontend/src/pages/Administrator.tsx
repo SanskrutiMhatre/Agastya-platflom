@@ -239,7 +239,7 @@ export function AdministratorPage() {
           <Route path="settings" element={<SettingsSection />} />
           <Route path="licence" element={<LicenceSection />} />
           <Route path="gitlab" element={<GitlabSection />} />
-          <Route path="*" element={<Navigate to="users" replace />} />
+          <Route path="*" element={<Navigate to="/administrator/users" replace />} />   {/* a full address: under React Router 7 a relative one, drawn by this splat route, would loop */}
         </Routes>
       </div>
     </div>

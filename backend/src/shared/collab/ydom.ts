@@ -378,13 +378,66 @@ export function observeTree(ydoc: Y.Doc, cb: (events: Array<Y.YEvent<Y.AbstractT
 }
 
 type UndoScope = ConstructorParameters<typeof Y.UndoManager>[0];
+/** A Y type as the undo filter reads it: its first item and its document. */
+type Seq = { _start: Y.Item | null; doc: Y.Doc | null };
+
+/** Whether `type` (or a block placed inside it) holds live content that a client other than `client` made. */
+function holdsOthers(type: Seq, client: number, seen: Set<Seq>): boolean {
+  if (seen.has(type)) return false;
+  seen.add(type);
+  for (let n = type._start; n; n = n.right) {
+    if (n.deleted) continue;
+    if (n.countable && n.id.client !== client) return true;
+    if (n.content instanceof Y.ContentType) {
+      const t = n.content.type as unknown as Seq;
+      if (holdsOthers(t, client, seen)) return true;
+      if (t instanceof Y.XmlElement && t.nodeName === REF) {
+        const block = blockById(type.doc, t.getAttribute('id'));
+        if (block && holdsOthers(block, client, seen)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function blockById(doc: Y.Doc | null, id: unknown): Y.XmlElement | null {
+  const b = doc && typeof id === 'string' ? doc.getMap(BLOCKS).get(id) : null;
+  return b instanceof Y.XmlElement && !isDeleted(b) ? b : null;
+}
+
 /**
- * The `deleteFilter` of every person's undo. A text node is made by whoever types the first character into a place, and others then type into
- * the same node: undoing that first typing must not delete the node, or their words go with it. Undo deletes newest first, so this person's
- * own characters are gone by the time the node is judged, and whatever is still in it is somebody else's.
+ * The `deleteFilter` of every person's undo. A text node, a paragraph or a whole section is made by one person, and others then type into it:
+ * undoing its creation must not delete it, or their words go with it. So an item the undo would delete stays when it still holds live content
+ * made by another client: a text node or element (with the blocks placed inside it), a block of the `blocks` map, the placeholder that shows a
+ * block, and the `place` entry that points at that placeholder. The person's own characters are still deleted (they are separate items), so
+ * what remains is exactly the others' work. Judged by the content's makers, not by what is left, so the order of the deletions does not matter.
  */
-export const keepOthersText = (item: Y.Item): boolean =>
-  !(item.content instanceof Y.ContentType && item.content.type instanceof Y.XmlText && item.content.type.length > 0);
+export const keepOthersText = (item: Y.Item): boolean => {
+  const client = item.id.client;
+  if (item.content instanceof Y.ContentType && keeps(item.content.type as unknown as Seq, client)) return false;
+  const parent = item.parent as unknown as Seq | null;
+  if (parent && typeof item.parentSub === 'string') {
+    // a `place` entry: kept with the block it shows
+    if (parent.doc && parent === (parent.doc.getMap(PLACE) as unknown as Seq)) {
+      const block = blockById(parent.doc, item.parentSub);
+      if (block && holdsOthers(block, client, new Set())) return false;
+    }
+    // an attribute of a node that stays (a placeholder's id and tok, a section's attributes): kept with it
+    if (parent instanceof Y.XmlElement && keeps(parent, client)) return false;
+  }
+  return true;
+};
+
+/** Whether a node the undo would delete stays: it, or the block it shows, holds another client's content. */
+function keeps(t: Seq, client: number): boolean {
+  const seen = new Set<Seq>();
+  if (holdsOthers(t, client, seen)) return true;
+  if (t instanceof Y.XmlElement && t.nodeName === REF) {
+    const block = blockById(t.doc, t.getAttribute('id'));
+    if (block && holdsOthers(block, client, seen)) return true;
+  }
+  return false;
+}
 
 /** The types a person's undo covers (the tree, its blocks and placements, and the given extras). */
 export function undoScope(ydoc: Y.Doc, ...extra: Array<Y.Map<unknown> | Y.Array<unknown>>): UndoScope {

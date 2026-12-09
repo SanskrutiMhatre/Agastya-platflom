@@ -396,6 +396,12 @@ html[data-editor-focus] .ed-topslot > .topbar { padding-left: var(--space-3); }
 .app.app--embedded > .studio-toolbar .seg button { height: 22px; font-size: var(--fs-xs); }
 .app.app--embedded > .studio-toolbar .seg button.pressed { background: var(--surface-panel); color: var(--text-primary); box-shadow: var(--shadow-1); }
 .app.app--embedded > .studio-toolbar > .icon-btn:last-child { margin-left: var(--space-1); }
+/* 2026-12-09: the toolbar scrolls sideways (no scrollbar) when the editor is narrower than its commands (1366 px with both side panels, since the
+   Reference and Symbol menus): the view switch and "All commands" (the ribbon, which holds every command) stay pinned at its right edge, so they
+   are always visible and the other commands slide under them */
+.app.app--embedded > .studio-toolbar > .icon-btn:last-child { position: sticky; right: 0; z-index: 1; }
+.app.app--embedded > .studio-toolbar > .icon-btn:last-child:not(:hover):not([aria-pressed="true"]) { background: var(--surface-panel); }
+.app.app--embedded > .studio-toolbar > .seg { position: sticky; right: calc(28px + var(--space-1) + 2px); z-index: 1; box-shadow: calc(-1 * var(--space-2)) 0 0 0 var(--surface-panel); }
 .app.app--embedded > .ribbon { grid-area: ribbon; background: var(--surface-panel); border-bottom: 1px solid var(--border-default); box-shadow: none; min-width: 0; overflow-x: auto; overflow-y: hidden; }
 .app.app--embedded > .ribbon.is-collapsed { display: none; }
 .app.app--embedded .ribbon-tabs { min-width: max-content; height: 32px; padding: 0 var(--space-2); }

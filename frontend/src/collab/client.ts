@@ -89,10 +89,20 @@ export class LiveRoom {
   async open(): Promise<void> {
     rooms.set(this.name, this);
     ensureSocket();
-    const kept = await loadPending(this.userId, this.name);
+    // JOIN_TIMEOUT_MS bounds the WHOLE join, the read of this page's kept changes (IndexedDB) included: the editor opens the file the classic way
+    // when the live document is not here in time, so a click on a module never waits longer than this (2026-12-08: the timer started only after the
+    // read, and an open waited over 30 s on a busy machine)
+    const deadline = Date.now() + JOIN_TIMEOUT_MS;
+    const timedOut = () => Object.assign(new Error('The live document did not answer.'), { code: 'TIMEOUT' });
+    let readTimer = 0;
+    const kept = await Promise.race([
+      loadPending(this.userId, this.name),
+      new Promise<'late'>((res) => { readTimer = window.setTimeout(() => res('late'), JOIN_TIMEOUT_MS); }),
+    ]).finally(() => window.clearTimeout(readTimer));
+    if (kept === 'late') throw timedOut();
     if (kept) { this.restored = kept.update; this.epoch = kept.epoch; }
     return new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => { this.joinWait = null; reject(Object.assign(new Error('The live document did not answer.'), { code: 'TIMEOUT' })); }, JOIN_TIMEOUT_MS);
+      const timer = window.setTimeout(() => { this.joinWait = null; reject(timedOut()); }, Math.max(0, deadline - Date.now()));
       this.joinWait = { resolve, reject, timer };
       if (socketOpen()) this.onOpen();
     });
