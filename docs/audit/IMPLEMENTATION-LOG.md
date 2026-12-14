@@ -3242,3 +3242,53 @@ Nomenclature, Model Version, ICY. Shared helpers in `core/ipdModel.ts` (`indentu
 * Published PDF (`fault.xsl`, vendor exception recorded) and the Studio quick PDF: each Yes / No answer is one link to the step or ending it leads to. The quick PDF now prints the answers ("Yes: Go to End 1.") and gives endings a link target.
 * Same day: parts table cells all clickable and fillable (Fig Var., Model Version, ICY kept as generic part data), rows of the requirements and parts tables line up under their headings.
 >>>>>>> 76d81e2 (s1000d dm type changes)
+
+## Docker deployment (2026-12-15/16, Linux, Docker 29.9, Compose 5.6; on 173bc3a; not committed)
+
+Owner request: one portable deployment package for an offline Linux server, started with `docker compose up -d`, with the CIWS-TEST
+project exported through *Project > Export*. Guide: `docs/DOCKER-DEPLOYMENT.md`.
+
+* **What was added:** `deploy/docker/`, holding:
+  * one `docker-compose.yml`;
+  * `backend.Dockerfile` and `frontend.Dockerfile`;
+  * the nginx configuration;
+  * `.env.example`;
+  * entry points, `netwatch.sh` and the backup service;
+  * `build-bundle.sh`, `load-images.sh` and `import-project.sh`.
+
+  Plus `.dockerignore`. The bundle is built into `release/docker/` (git-ignored). Images: `agastya/backend`, `agastya/frontend`, and
+  `agastya/backend-test`, which is not shipped.
+* **Architecture, with no server change.** Mode B needs TLS on any non-loopback listener. So nginx and the server share one network
+  namespace, held by a `network` service. The server keeps listening on 127.0.0.1, as in the documented reverse-proxy setup.
+  * SQLite stays in-process, and the FOP/xsltproc renderer stays in the backend's job workers.
+  * There is exactly one backend, because the Yjs rooms live in its memory.
+  * The backup service uses the product's own `agastya-backup.js`.
+  * The renderer files are copied unchanged. Debian supplies OpenJDK 21, the same major version as the Windows JRE, and xsltproc.
+  * `build-bundle.sh` refuses to build while `backend/vendor/` has uncommitted changes.
+* **Product fix found by the acceptance run: the archive round-trip.** CIWS-TEST, which the platform had itself accepted through the
+  converting import, exported to an archive that its own import refused (`UNSAFE_XML`, `SYSTEM "../Media/..."`). One module also had a
+  file name broken across lines in its DOCTYPE.
+  * `services/projectArchive.ts` now applies the package importer's two repairs (`flattenParentEntityTargets`, `unwrapEntityTargets`) before
+    the guard.
+  * A `../` is reduced only when the target is in the archive AND a file of that name sits beside the module; anything else stays refused.
+  * Test in `project-archive.test.js`. It fails without the fix.
+* **Problems found and fixed in the deployment itself:**
+  * FOP failed in libfontmanager (missing `libharfbuzz0b`, only "recommended" by Debian's headless JRE).
+  * The `/ws` location dropped the inherited proxy headers, so every WebSocket upgrade got 403 and live co-editing never connected (only a
+    browser test showed it).
+  * After the network holder restarted, nginx and the server sat in a dead namespace. `netwatch.sh` now stops them and Docker restarts them
+    into the new one.
+  * A partial `docker compose up -d <service>` that recreates the holder strands the backend. The guide says to always run a plain
+    `docker compose up -d`.
+* **Verified.** Every row of `docs/DOCKER-DEPLOYMENT.md` section 12. The PDF of the whole CIWS book built in Docker has the same 1,694 pages
+  and text as the one built natively on Linux; only the "Printed" time differs.
+* **Not done or not verified here:**
+  * a Windows installer build and run (needs Windows; the release tests that run on Linux passed);
+  * a Docker daemon or host restart with `systemctl` (no root);
+  * HTTPS in nginx (documented as not part of the package);
+  * the JSS-0251 regression book (customer package not on this machine).
+* **Open, product, not Docker.** A file change merged into a live room (`collab.external-change`) a second after the editors open moved a
+  typing user's caret to the start of the module: their typing went into the title. Reproduced twice on CIWS 17-15A after an API save.
+  Not investigated.
+* **Gate.** 151 of 154 steps green. The failures are `wp07-jsg-deep-path` (passes alone), `wp32-event-loop` (too fast here to sample) and
+  `jss-cover-isolation` subtest 4, all recorded as Linux failures before this work.

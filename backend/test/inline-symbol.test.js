@@ -87,7 +87,7 @@ test('S1000D: a symbol in a table entry prints in both engines, and one wider th
   const file = 'DMC-S1KSTUDIO-A-29-10-00-00A-040A-D_001-00_EN-US.XML';
   const d = (await p.get(`${U}/dms/${file}`)).json;
   const sym = (mm) => `<symbol infoEntityIdent="${ICN}" reproductionHeight="${mm}mm"/>`;
-  const table = `<table><tgroup cols="3"><tbody><row><entry><para>Lampcell ${sym(7)}</para></entry><entry><para>${sym(100)}</para></entry><entry><para>c</para></entry></row></tbody></tgroup></table>`;
+  const table = `<table><tgroup cols="3"><tbody><row><entry><para>Lampcell ${sym(7)}</para></entry><entry><para>${sym(100)}</para></entry><entry><para><symbol infoEntityIdent="${ICN}" reproductionScale="60"/></para></entry></row></tbody></tgroup></table>`;
   const at = d.xml.lastIndexOf('</levelledPara>');
   let xml = d.xml.slice(0, at) + table + d.xml.slice(at);
   xml = xml.replace(/(<!DOCTYPE dmodule \[)/, `$1\n<!NOTATION png SYSTEM "png">\n<!ENTITY ${ICN} SYSTEM "${ICN}.png" NDATA png>`);
@@ -104,5 +104,12 @@ test('S1000D: a symbol in a table entry prints in both engines, and one wider th
     const big = graphics.find((g) => /content-height="100mm"/.test(g));
     assert.ok(big, `${pipeline}: ${graphics.join('\n')}`);
     assert.match(big, /width="100%"/, `${pipeline}: fitted to the cell`); assert.match(big, /content-width="scale-down-to-fit"/);
+    // A symbol sized by @reproductionScale and alone in its cell is fitted to the cell too (direct engine): with no viewport width a wide picture
+    // kept its natural width at the icon height and printed across the cell border over the next column (CIWS handbook, date/time strip).
+    if (pipeline === 's1000dtofo') {
+      const scaled = graphics.find((g) => /content-height="10mm \* 0\.6"/.test(g));
+      assert.ok(scaled, `${pipeline}: ${graphics.join('\n')}`);
+      assert.match(scaled, /width="100%"/, `${pipeline}: a scaled symbol is fitted to the cell`); assert.match(scaled, /content-width="scale-down-to-fit"/);
+    }
   }
 });

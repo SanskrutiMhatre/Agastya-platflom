@@ -31,6 +31,7 @@ import { adoptFromContents, dmCount, updateConfig } from './projectConfig';
 import * as review from './review';
 import * as pdfReviewService from './pdfReview';
 import { ZipFileReader, ZipStreamWriter, safeEntryName, safeJoin, DEFAULT_LIMITS, ZipError } from './zipio';
+import { flattenParentEntityTargets, unwrapEntityTargets } from './importer/package';
 
 const { checkXmlSafety } = require('../core/auth/xmlGuard');
 
@@ -154,11 +155,27 @@ export async function restoreProjectArchive(user: User, zipPath: string, opts: {
     const entries = r.entries.filter((e) => !e.isDirectory);
     for (const e of entries) { try { safeEntryName(e.name); } catch (err) { throw bad(`Import refused: ${(err as ZipError).message}`, 'UNSAFE_ARCHIVE'); } }
     const offenders: string[] = [];
+    // The two graphic-reference repairs "Import package" makes (importer/package.ts), made here too BEFORE the guard: a project that holds
+    // such a module (an older tool's SYSTEM "../Media/ICN-x.png", or a file name broken across lines in the DOCTYPE) otherwise exports to
+    // an archive that its own platform refuses. "../" is reduced to the bare name only when the target is inside the archive AND a file of
+    // that name sits beside the module (where the project resolves graphics); anything else is left as it is and stays refused.
+    const archived = new Set(entries.map((e) => e.name.replace(/\\/g, '/').toLowerCase()));
+    const repaired = new Map<string, Buffer>(); let flattened = 0; let unwrapped = 0;
     for (const e of entries) {
       if (!TEXT_RE.test(e.name) || e.size > 64 * 1024 * 1024) continue;
-      const g = checkXmlSafety((await r.readBuffer(e)).toString('utf8'));
+      let text = (await r.readBuffer(e)).toString('utf8');
+      const name = e.name.replace(/\\/g, '/');
+      if (name.startsWith('project/')) {
+        const dir = name.slice(0, name.lastIndexOf('/'));
+        const beside = (p: string): boolean => archived.has(p) && archived.has(`${dir}/${p.slice(p.lastIndexOf('/') + 1)}`.toLowerCase());
+        const u = unwrapEntityTargets(text); const f = flattenParentEntityTargets(u.text, dir, beside);
+        if (u.count || f.count) { text = f.text; repaired.set(e.name, Buffer.from(text, 'utf8')); unwrapped += u.count; flattened += f.count; }
+      }
+      const g = checkXmlSafety(text);
       if (!g.ok) offenders.push(`${e.name}: ${g.error}`);
     }
+    if (unwrapped) findings.push({ severity: 'info', message: `${unwrapped} graphic file name${unwrapped === 1 ? ' was' : 's were'} broken across lines inside the DOCTYPE (a line break in the middle of the name); the line break was removed so the name matches the file.` });
+    if (flattened) findings.push({ severity: 'info', message: `${flattened} graphic reference${flattened === 1 ? '' : 's'} written as "../Media/<file>" ${flattened === 1 ? 'was' : 'were'} changed to the bare file name, because graphics are stored beside the modules in the project.` });
     if (offenders.length) throw bad(`Import refused: unsafe XML in the archive:\n${offenders.slice(0, 10).join('\n')}`, 'UNSAFE_XML');
     const projectJson = entries.find((e) => e.name.replace(/\\/g, '/') === 'project/project.json');
     if (!projectJson) throw bad('This archive has no project/project.json.', 'ARCHIVE_INCOMPLETE');
@@ -175,7 +192,9 @@ export async function restoreProjectArchive(user: User, zipPath: string, opts: {
         if (!name.startsWith('project/') || name === 'project/project.json') continue;
         const rel = safeEntryName(name.slice('project/'.length)); const dest = safeJoin(dir, rel);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        await pipeline(r.open(e), fs.createWriteStream(dest)); files++;
+        const fixed = repaired.get(e.name);
+        if (fixed) fs.writeFileSync(dest, fixed); else await pipeline(r.open(e), fs.createWriteStream(dest));
+        files++;
       }
       // 3. the project.json: the archive's, apart from what makes this project this one (its name and folder)
       const now = nowIso();

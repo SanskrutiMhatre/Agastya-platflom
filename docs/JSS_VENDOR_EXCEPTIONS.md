@@ -500,3 +500,21 @@ draw the same columns from `frontend/src/studio/core/ipdModel.ts`.
 **Affected file (one).** `backend/vendor/pipeline/s1000dtofo/refs.xsl`: template `dmref-label` (the form without a title) and a new helper `break-after-hyphen`. Inside an `entry` a zero-width space (never printed) follows each hyphen of the code.
 
 **Isolation.** Only a dmRef code printed inside a table cell; everywhere else the text is unchanged.
+
+## Exception: "a scaled symbol alone in a table cell is fitted to the cell" (2026-12-15, owner's request: images came out of the tables in the CIWS handbook, DMCs GNT-A-00-00-17-01A..52A-040A-D)
+
+**Reason.** The 2026-12-04 exception fitted a symbol to its table cell only when it carried `@reproductionHeight`. A symbol sized by `@reproductionScale` (the form these modules use for every
+button picture in the Field column) or with no size at all set only `content-height` and `content-width="scale-down-to-fit"`. Without a viewport width there is nothing to fit to, so a wide picture
+(the date/time strip, the Console-Gun-SR bar) kept its natural width at the icon height and printed across the cell border over the next column.
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/figures.xsl`: the `@reproductionScale` branch and the no-attribute branch of the `symbol` template each emit `width="100%"` when the symbol is the only
+content of a paragraph inside an `entry`. Nothing else in the template changes.
+
+**Isolation.** Only a symbol alone in its table cell, sized by scale or by nothing. A symbol sharing its paragraph with text (an inline icon), a symbol with an explicit height or width, the page-header logo
+(`force-height`), and every symbol outside a table print as before. A picture that already fits its cell prints at the same size.
+
+**Not changed.** The `s1000dtojss` mapping (S1000D through the JSS book) still marks only `@reproductionHeight` symbols with `fit-cell`; no project uses it for CIWS.
+
+**Regression test.** `backend/test/inline-symbol.test.js` (the S1000D test: a symbol with `reproductionScale` alone in a cell must carry `width="100%"`; fails on the former stylesheet).
+
+**To undo.** Remove the two `xsl:if` blocks marked by the comment above them in `figures.xsl`.

@@ -1,0 +1,51 @@
+# Build context of the Docker images (deploy/docker/*.Dockerfile, built from the repository root by deploy/docker/build-bundle.sh).
+# Only what the build needs goes in: sources, the vendored engine and its Linux toolchain, schemas and templates. Never data, never
+# customer material, never secrets, never another platform's binaries.
+
+# version control and editor state (the commit is passed to the build as an argument)
+.git
+.github
+.vscode
+.idea
+**/.DS_Store
+
+# dependencies and build output: installed and built inside the image
+**/node_modules
+backend/dist
+frontend/dist
+
+# runtime data, releases, customer documents: never in an image
+workspace
+release
+SAMPLE PROJECTS
+manual format
+verification-results
+**/test-results
+**/test-results-*
+**/playwright-report
+**/coverage
+**/*.log
+
+# secrets and signing material
+**/.env
+**/.env.*
+!deploy/docker/.env.example
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*-key.pem
+**/.session-secret
+deploy/docker/secrets
+deploy/docker/bundle
+
+# Windows-only binaries (the image uses Debian's OpenJDK 21 and xsltproc; backend/vendor/tools-linux points at them)
+backend/vendor/tools/jre
+backend/vendor/tools/libxslt-1.1.28-win32-x86
+backend/vendor/tools/ghostscript
+backend/vendor/tools/fop-2.10/fop/output.pdf
+packaging/host/bin
+packaging/host/obj
+packaging/windows
+
+# documentation and audit records are not part of the program
+docs

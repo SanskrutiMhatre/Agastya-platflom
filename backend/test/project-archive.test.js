@@ -130,6 +130,40 @@ test('what an archive is imported as must be what it holds; a ZIP that is not an
   assert.equal((await w.get('/api/projects')).json.projects.length, before, 'no refused archive left a project behind');
 });
 
+test('an archive whose module declares a graphic as "../Media/<file>" or breaks its name across lines imports, repaired as "Import package" repairs it; a "../" to a file not beside the module stays refused', async () => {
+  // Docker deployment acceptance (2026-12-15): the CIWS-TEST project, which the platform itself had accepted, exported to an archive that
+  // its own import refused (UNSAFE_XML on SYSTEM "../Media/..."): export -> import of a whole project did not round-trip.
+  const build = async (fn) => { const f = path.join(tmp('archive-'), 'x.zip'); const z = new ZipStreamWriter(fs.createWriteStream(f)); await fn((n, t) => z.addBuffer(n, Buffer.isBuffer(t) ? t : Buffer.from(t, 'utf8'))); await z.finish(); return fs.readFileSync(f); };
+  const manifest = JSON.stringify({ manifestVersion: 1, generator: 'Agastya', id: 'x', name: 'Archive media refs', type: 'S1000D', templateRef: 'default', format: 's1000d' });
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const body = fs.readFileSync(path.join(FIX, DM), 'utf8').replace(/<!DOCTYPE[\s\S]*?\]>/, '');
+  const dm = (decls) => body.replace(/^(<\?xml[^>]*\?>\s*)/, `$1<!DOCTYPE dmodule [\n<!NOTATION png SYSTEM "png">\n${decls}\n]>\n`);
+  const good = await build(async (add) => {
+    await add('manifest.json', manifest); await add('project/project.json', '{"name":"x"}');
+    await add(`project/csdb/${DM}`, dm('<!ENTITY ICN-A SYSTEM "ICN-A\n.png" NDATA png>\n<!ENTITY ICN-B SYSTEM "../Media/ICN-B.png" NDATA png>'));
+    await add('project/csdb/ICN-A.png', png); await add('project/csdb/ICN-B.png', png); await add('project/Media/ICN-B.png', png);
+  });
+  const r = await importAs(good, 's1000d'); assert.equal(r.status, 201, JSON.stringify(r.json).slice(0, 400));
+  const notes = r.json.findings.map((f) => f.message).join(' | ');
+  assert.match(notes, /1 graphic file name was broken across lines/); assert.match(notes, /1 graphic reference written as "\.\.\/Media\/<file>" was changed/);
+  const xml = (await w.get(`/api/projects/${r.json.project.id}/dms/${DM}`)).json.xml;
+  assert.match(xml, /<!ENTITY ICN-A SYSTEM "ICN-A\.png" NDATA png>/); assert.match(xml, /<!ENTITY ICN-B SYSTEM "ICN-B\.png" NDATA png>/); assert.doesNotMatch(xml, /\.\.\/Media/);
+  assert.match(xml, /<dmodule/, 'the rest of the module is unchanged');
+
+  const before = (await w.get('/api/projects')).json.projects.length;
+  const onlyInMedia = await build(async (add) => {
+    await add('manifest.json', manifest); await add('project/project.json', '{"name":"x"}');
+    await add(`project/csdb/${DM}`, dm('<!ENTITY ICN-C SYSTEM "../Media/ICN-C.png" NDATA png>')); await add('project/Media/ICN-C.png', png);
+  });
+  const r2 = await importAs(onlyInMedia, 's1000d'); assert.equal(r2.status, 400); assert.equal(r2.json.code, 'UNSAFE_XML');
+  const outside = await build(async (add) => {
+    await add('manifest.json', manifest); await add('project/project.json', '{"name":"x"}');
+    await add(`project/csdb/${DM}`, dm('<!ENTITY ICN-D SYSTEM "../../ICN-D.png" NDATA png>')); await add('project/csdb/ICN-D.png', png);
+  });
+  const r3 = await importAs(outside, 's1000d'); assert.equal(r3.status, 400); assert.equal(r3.json.code, 'UNSAFE_XML');
+  assert.equal((await w.get('/api/projects')).json.projects.length, before, 'no refused archive left a project behind');
+});
+
 test('only someone who can read the project may export it', async () => {
   const made = await w.post('/api/projects', { name: 'Archive private', format: 'jsg', domain: 'land', manualType: 'uhb' });
   const m = await admin.post('/api/team/users', { username: 'stranger', fullName: 'Stranger', role: 'author' });

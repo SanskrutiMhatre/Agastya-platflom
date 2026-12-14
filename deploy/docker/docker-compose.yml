@@ -1,0 +1,174 @@
+# =============================================================================
+# Agastya Platform v2 - on-premises client-server deployment on one Linux server.
+#
+#   docker compose up -d          start (images must be loaded first: ./load-images.sh, see DOCKER-DEPLOYMENT.md)
+#   users open                    http://<server-ip>/
+#
+# Services
+#   network    holds the network namespace and publishes the HTTP port. nginx and the server join it, so the server listens on
+#              127.0.0.1 only and nginx reaches it there: the product's own "Mode B behind a reverse proxy on this computer"
+#              configuration, unchanged. Frontend and backend restart independently; if the holder itself is restarted, both notice
+#              that their namespace went away (netwatch.sh) and are restarted into the new one.
+#   frontend   nginx: the client's static files, and the reverse proxy for the API and the live co-editing WebSocket.
+#   backend    the platform server: API, authentication and roles, audit log, uploads, validation, publishing (the XSLT + Apache FOP
+#              renderer runs in its job workers), Yjs live co-editing, and the SQLite database (node:sqlite, in-process: no separate
+#              database server). Exactly ONE replica: live co-editing rooms are held in this process's memory.
+#   backup     the backup service: restore-tests the newest platform backup, makes one if the schedule stalled, runs backup and
+#              restore commands (docker compose run --rm --no-deps backup <command>).
+#
+# Settings come from .env beside this file (copy .env.example); every value has a working default.
+# =============================================================================
+name: agastya-v2
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-20m}"
+    max-file: "${LOG_MAX_FILES:-5}"
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  TZ: "${TZ:-UTC}"
+  # Mode B (a server for many people) behind nginx on the same host: listens on loopback only, plain HTTP to nginx.
+  AGASTYA_MODE: server
+  AGASTYA_HOST: 127.0.0.1
+  PORT: "4040"
+  AGASTYA_DEPLOYMENT: server
+  # the host names / addresses users type (comma-separated). "*" accepts any; set your server's address to keep DNS-rebinding protection.
+  AGASTYA_SERVER_NAMES: "${AGASTYA_SERVER_NAMES:-*}"
+  AGASTYA_TRUST_PROXY: loopback
+  AGASTYA_WORKSPACE_DIR: /data/workspace
+  AGASTYA_BACKUP_DIR: /backups
+  AGASTYA_BACKUP_COPY_DIR: /backup-copy
+  AGASTYA_BACKUP_INTERVAL_HOURS: "${AGASTYA_BACKUP_INTERVAL_HOURS:-24}"
+  AGASTYA_BACKUP_KEEP: "${AGASTYA_BACKUP_KEEP:-7/4/12}"
+  AGASTYA_RESTORE_TEST_DAYS: "${AGASTYA_RESTORE_TEST_DAYS:-7}"
+  AGASTYA_LOG_DIR: /var/log/agastya
+  AGASTYA_LOG_FORMAT: "${AGASTYA_LOG_FORMAT:-json}"
+  AGASTYA_LOG_MAX_MB: "${AGASTYA_LOG_MAX_MB:-10}"
+  AGASTYA_LOG_KEEP: "${AGASTYA_LOG_KEEP:-5}"
+  # live co-editing (default on; 0 = every editor saves by version)
+  AGASTYA_COLLAB: "${AGASTYA_COLLAB:-1}"
+  # job workers (validation, publication). The defaults would size themselves from the HOST's cores and memory; these fit BACKEND_MEMORY.
+  AGASTYA_JOB_WORKERS: "${AGASTYA_JOB_WORKERS:-3}"
+  AGASTYA_BUILD_SLOTS: "${AGASTYA_BUILD_SLOTS:-2}"
+  AGASTYA_VALIDATION_SLOTS: "${AGASTYA_VALIDATION_SLOTS:-2}"
+  AGASTYA_WORKER_HEAP_MB: "${AGASTYA_WORKER_HEAP_MB:-2048}"
+  AGASTYA_FOP_HEAP_MB: "${AGASTYA_FOP_HEAP_MB:-1536}"
+  AGASTYA_MAX_UPLOAD_BYTES: "${AGASTYA_MAX_UPLOAD_BYTES:-2147483648}"
+  # unattended first administrator: user name here, TEMPORARY password in secrets/admin_password.txt (empty = use the setup screen)
+  INITIAL_ADMIN_USERNAME: "${INITIAL_ADMIN_USERNAME:-}"
+
+services:
+  network:
+    image: "agastya/frontend:${AGASTYA_IMAGE_TAG:-2.0.1}"
+    pull_policy: never
+    command: ["sleep", "infinity"]
+    init: true
+    ports:
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+    restart: unless-stopped
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.10", memory: 32M }
+
+  frontend:
+    image: "agastya/frontend:${AGASTYA_IMAGE_TAG:-2.0.1}"
+    pull_policy: never
+    network_mode: "service:network"
+    depends_on:
+      network: { condition: service_started }
+    environment:
+      AGASTYA_NETWORK_WATCHDOG: "1"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nginx-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "${FRONTEND_CPUS:-1.0}", memory: "${FRONTEND_MEMORY:-256M}" }
+
+  backend:
+    image: "agastya/backend:${AGASTYA_IMAGE_TAG:-2.0.1}"
+    pull_policy: never
+    # one replica only (live co-editing rooms live in this process); a fixed name also stops "docker compose up --scale backend=2"
+    container_name: agastya-backend
+    network_mode: "service:network"
+    depends_on:
+      network: { condition: service_started }
+    command: ["server"]
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *backend-env
+      AGASTYA_NETWORK_WATCHDOG: "1"
+    secrets:
+      - source: agastya_admin_password
+        target: agastya_admin_password
+    volumes:
+      - agastya-data:/data
+      - agastya-backups:/backups
+      - agastya-logs:/var/log/agastya
+      - "${BACKUP_COPY_DIR:-./backups}:/backup-copy"
+    restart: unless-stopped
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "node", "/opt/agastya/docker/healthcheck.js"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "${BACKEND_CPUS:-4.0}", memory: "${BACKEND_MEMORY:-8G}" }
+
+  backup:
+    image: "agastya/backend:${AGASTYA_IMAGE_TAG:-2.0.1}"
+    pull_policy: never
+    network_mode: none
+    depends_on:
+      backend: { condition: service_started }
+    command: ["backup-service"]
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *backend-env
+      BACKUP_VERIFY_HOURS: "${BACKUP_VERIFY_HOURS:-24}"
+      BACKUP_FIRST_DELAY_SECONDS: "${BACKUP_FIRST_DELAY_SECONDS:-900}"
+    volumes:
+      - agastya-data:/data
+      - agastya-backups:/backups
+      - "${BACKUP_COPY_DIR:-./backups}:/backup-copy"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/opt/agastya/docker/backup-service.sh", "healthcheck"]
+      interval: 60s
+      timeout: 10s
+      retries: 1
+      start_period: 30s
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "${BACKUP_CPUS:-1.0}", memory: "${BACKUP_MEMORY:-2G}" }
+
+secrets:
+  agastya_admin_password:
+    file: ./secrets/admin_password.txt
+
+volumes:
+  agastya-data:
+    name: agastya-data
+  agastya-backups:
+    name: agastya-backups
+  agastya-logs:
+    name: agastya-logs

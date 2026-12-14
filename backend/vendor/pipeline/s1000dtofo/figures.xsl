@@ -469,6 +469,12 @@
                   simpler and more predictable than scaling each one.)
                 -->
                 <xsl:when test="@reproductionScale">
+                    <!-- A symbol alone in its table cell takes the width of the cell, and scale-down-to-fit then keeps a wide picture (a
+                         date/time strip, a mode bar) inside the column. Without a viewport width there is nothing to fit to: the graphic
+                         keeps its natural width at this height and prints across the cell border over the next column. -->
+                    <xsl:if test="ancestor::entry and count(../*) = 1 and normalize-space(..) = ''">
+                        <xsl:attribute name="width">100%</xsl:attribute>
+                    </xsl:if>
                     <!-- the chosen scale, applied to the symbol size: 100 is $symbol.size, 50 half of it, 200 twice -->
                     <xsl:attribute name="content-height">
                         <xsl:choose>
@@ -480,6 +486,9 @@
                 </xsl:when>
                 <!-- No attributes: small inline icon -->
                 <xsl:otherwise>
+                    <xsl:if test="ancestor::entry and count(../*) = 1 and normalize-space(..) = ''">
+                        <xsl:attribute name="width">100%</xsl:attribute>
+                    </xsl:if>
                     <xsl:attribute name="content-height">16pt</xsl:attribute>
                     <xsl:attribute name="content-width">scale-down-to-fit</xsl:attribute>
                 </xsl:otherwise>
