@@ -404,7 +404,7 @@ export function PublicationPage() {
         <div className="scroll">
           {side === 'build' ? <>
             <div className="opt">
-              {error ? <div><Alert tone="bad">{error}</Alert>{rulesOnly ? <p className="v2-hint" style={{ margin: '6px 0 0' }}>Only business rules (BREX) are broken. You can still generate the PDF to look at it; it stays stamped NOT RELEASED and cannot be approved until the rules are met. <button className="btn sm primary" disabled={busy !== null} onClick={() => void build(true)} data-testid="generate-anyway">Generate anyway</button></p> : null}</div> : null}
+              {error ? <div><Alert tone="bad">{error}</Alert>{rulesOnly ? <p className="v2-hint" style={{ margin: '6px 0 0' }}>Only business rules (BREX), schema or applicability checks are failing. You can still generate a draft PDF of the data exactly as it is; it stays stamped NOT RELEASED and cannot be approved until they are met. <button className="btn sm primary" disabled={busy !== null} onClick={() => void build(true)} data-testid="generate-anyway">Generate anyway</button></p> : null}</div> : null}
               {refusal ? <PublishRefusal refusal={refusal} projectId={id} can={can} mode="draft" onDismiss={() => setRefusal(null)} onRecorded={() => { setWaiverTick((t) => t + 1); void build(); }} /> : null}
               <div className="field"><label htmlFor="pub-layout">Output profile</label>
                 <select className="select" id="pub-layout" value={p.templateRef} disabled={!ownerSettings} onChange={(e) => void setOption({ templateRef: e.target.value }, 'Output profile changed')}>

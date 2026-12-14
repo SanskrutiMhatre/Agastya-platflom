@@ -17,6 +17,7 @@
 // =============================================================================
 
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { nowIso, vendor, config } from '../config';
 import { sha256 } from '../lib/hash';
@@ -75,7 +76,7 @@ interface XsdVerdict { issues: SchemaFinding[]; notes: SchemaFinding[]; checked:
 const xsdMemo = new Map<string, XsdVerdict>();
 const XSD_MEMO_MAX = 8000;
 export const xsdCacheDir = (): string => path.join(config.workspaceDir, '.agastya-cache', 'validation-xsd');
-const xsdKey = (text: string, issue: string): string => sha256(`${buildInfo().version}\0${issue}\0`).slice(0, 16) + sha256(text);
+const xsdKey = (text: string, issue: string): string => sha256(`${buildInfo().version}\0${issue}\0iso-offline-1\0`).slice(0, 16) + sha256(text);
 function xsdCached(key: string): XsdVerdict | null {
   const hit = xsdMemo.get(key);
   if (hit) return hit;
@@ -114,6 +115,39 @@ function keep(key: string, v: XsdVerdict): void {
 export function clearSchemaVerdicts(): void { xsdMemo.clear(); try { fs.rmSync(xsdCacheDir(), { recursive: true, force: true }); } catch { /* busy */ } }
 
 /**
+ * S1000D modules name the ISO character entity set by URL: <!ENTITY % ISOEntities PUBLIC "..." "http://www.s1000d.org/S1000D_4-2/ent/ISOEntities"> followed
+ * by "%ISOEntities;". The schema validator runs with the network off, so that one line made every such module "fail" the schema although nothing in it
+ * was wrong. When a module USES no named entity from the set (only the five XML ones), the reference is blanked in a throw-away copy used for the schema
+ * check only: the module on disk is never touched, and the line count is kept so reported lines still match. A module that does use a named entity is
+ * checked as it is.
+ */
+export function withoutOfflineEntitySet(text: string): string | null {
+  const names = [...text.matchAll(/<!ENTITY\s+%\s+([^\s"']+)\s+PUBLIC\s+"[^"]*"\s+"https?:\/\/www\.s1000d\.org\/[^"]*\/ent\/[^"]*"\s*>/gi)].map((m) => m[1]);
+  if (!names.length) return null;
+  const rootAt = text.search(/<[A-Za-z][^>]*>/);
+  const declared = new Set([...text.slice(0, Math.max(rootAt, 0)).matchAll(/<!ENTITY\s+([^\s%"'][^\s"']*)\s/g)].map((m) => m[1]));
+  for (const m of text.slice(Math.max(rootAt, 0)).matchAll(/&([A-Za-z_][\w.-]*);/g)) if (!/^(amp|lt|gt|quot|apos)$/.test(m[1]) && !declared.has(m[1])) return null;
+  let out = text;
+  for (const n of names) out = out.split('%' + n + ';').join('');
+  return out === text ? null : out;
+}
+
+/** validateProjectSchema, with the offline entity-set reference blanked in a scratch copy where that is safe (see withoutOfflineEntitySet). */
+async function schemaOffline(dir: string, files: string[], textOf: Map<string, string>, opts: { issue: string; includeNotes: boolean }): Promise<{ issues: SchemaFinding[]; checked: number; notes?: SchemaFinding[] }> {
+  const staged = new Map<string, string>(); const plain: string[] = [];
+  for (const rel of files) { const t = textOf.get(rel); const alt = t === undefined ? null : withoutOfflineEntitySet(t); if (alt === null) plain.push(rel); else staged.set(rel, alt); }
+  if (!staged.size) return validateProjectSchema(dir, files, opts);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agastya-xsd-'));
+  try {
+    for (const [rel, alt] of staged) { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, alt, 'utf8'); }
+    const a = plain.length ? await validateProjectSchema(dir, plain, opts) : { issues: [], checked: 0 };
+    const b = await validateProjectSchema(tmp, [...staged.keys()], opts);
+    const issues = [...(a.issues as SchemaFinding[]), ...(b.issues as SchemaFinding[])].sort((x, y) => x.rel.localeCompare(y.rel) || x.line - y.line);
+    return { issues, checked: (a.checked as number) + (b.checked as number) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+/**
  * `validateProjectSchema(dir, files, opts)` with the verdict of each module kept by content (see above). Same result shape: the issues sorted
  * by file and line followed by the notes sorted by file (when included), and `checked` = the modules actually judged.
  */
@@ -127,7 +161,7 @@ async function schemaByContent(dir: string, files: string[], opts: { issue: stri
     if (hit) per.set(rel, hit); else miss.push(rel);
   }
   if (miss.length) {
-    const fresh = await validateProjectSchema(dir, miss, { issue: opts.issue, includeNotes: true });
+    const fresh = await schemaOffline(dir, miss, textOf, { issue: opts.issue, includeNotes: true });
     const byRel = new Map<string, XsdVerdict>(miss.map((r) => [r, { issues: [], notes: [], checked: 0 }]));
     for (const i of fresh.issues as SchemaFinding[]) {
       const v = byRel.get(i.rel); if (!v) continue;

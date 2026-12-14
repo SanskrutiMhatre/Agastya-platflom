@@ -177,7 +177,7 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
         <div className="v2-alert bad" style={{ margin: 8 }}>
           <strong>{problem.message}</strong>
           {problem.hint ? <div style={{ marginTop: 4 }}>{problem.hint}</div> : null}
-          {problem.onlyRules ? <div style={{ marginTop: 6 }}>Only business rules (BREX) are broken; the data is otherwise valid. You can still generate the PDF to look at it. It stays stamped NOT RELEASED, and it cannot be approved for release until the rules are met.<div style={{ marginTop: 6 }}><button className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void generate(true)} data-testid="generate-anyway">Generate anyway</button></div></div> : null}
+          {problem.onlyRules ? <div style={{ marginTop: 6 }}>Only business rules (BREX), schema or applicability checks are failing. You can still generate a draft PDF of the data exactly as it is. It stays stamped NOT RELEASED, and it cannot be approved for release until they are met.<div style={{ marginTop: 6 }}><button className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void generate(true)} data-testid="generate-anyway">Generate anyway</button></div></div> : null}
           {problem.file && /\.xml$/i.test(problem.file) ? <div style={{ marginTop: 6 }}><button className="btn btn-sm" onClick={() => onOpenAt(problem.file!.split('/').pop()!, problem.line)}>Open {problem.file.split('/').pop()}{problem.line ? ` at line ${problem.line}` : ''}</button></div> : null}
         </div>
       ) : null}

@@ -167,11 +167,30 @@
                       same column — the difference between one wrap and three.
                     -->
                     <fo:inline font-family="{$monospace-stack}" font-size="85%">
-                        <xsl:value-of select="$dmcode"/>
+                        <xsl:choose>
+                            <!-- AGASTYA: inside a table cell a code such as GNT-A-05-40-02-6BA-913A-D offers FOP no break between two digits
+                                 around a hyphen, so a narrow column let it run through the cell border. A zero-width space after each hyphen
+                                 gives it somewhere to wrap and is never printed. -->
+                            <xsl:when test="ancestor::entry">
+                                <xsl:call-template name="break-after-hyphen"><xsl:with-param name="t" select="$dmcode"/></xsl:call-template>
+                            </xsl:when>
+                            <xsl:otherwise><xsl:value-of select="$dmcode"/></xsl:otherwise>
+                        </xsl:choose>
                     </fo:inline>
                 </xsl:otherwise>
             </xsl:choose>
         </fo:inline>
+    </xsl:template>
+    <xsl:template name="break-after-hyphen">
+        <xsl:param name="t"/>
+        <xsl:choose>
+            <xsl:when test="contains($t, '-')">
+                <xsl:value-of select="substring-before($t, '-')"/>
+                <xsl:text>-&#x200B;</xsl:text>
+                <xsl:call-template name="break-after-hyphen"><xsl:with-param name="t" select="substring-after($t, '-')"/></xsl:call-template>
+            </xsl:when>
+            <xsl:otherwise><xsl:value-of select="$t"/></xsl:otherwise>
+        </xsl:choose>
     </xsl:template>
     <xsl:template match="dmRefIdent">
         <xsl:if test="identExtension">

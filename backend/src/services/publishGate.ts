@@ -149,6 +149,18 @@ async function assertS1000dPublishable(projectId: string, scope: GateScope, opts
     }
   }
 
+  // DRAFT override (owner decision, 2026-12-14): a draft build the author chose to "generate anyway" may go ahead although a module does not match its
+  // schema or has unresolved applicability references. Every such finding is returned as a rule break (the build log and the UI list them), nothing is
+  // edited, and a RELEASE never takes this path (waivable is false then). Malformed XML, unjudged modules, unusable BREX files and bad revisions still block.
+  if (opts.allowRuleBreaks && opts.waivable) {
+    for (let i = findings.length - 1; i >= 0; i--) {
+      const f = findings[i];
+      if (f.kind !== 'schema' && f.kind !== 'applic') continue;
+      ruleBreaks.push(`${f.file}: ${f.kind === 'schema' ? 'schema' : 'applicability'} - ${f.title}: ${f.detail}`.slice(0, 400));
+      findings.splice(i, 1);
+    }
+  }
+
   if (findings.length) {
     const byKind = (...k: GateFinding['kind'][]) => [...new Set(findings.filter((f) => k.includes(f.kind)).map((f) => f.file))];
     const schema = byKind('malformed', 'schema');
@@ -172,7 +184,7 @@ async function assertS1000dPublishable(projectId: string, scope: GateScope, opts
     const first = findings[0];
     throw new HttpError(422,
       `Not published: ${parts.join('; ')} (first: ${first.file} - ${first.title}). Fix ${modules.length === 1 && !source.length ? 'it' : 'them'} and try again. Drafts that are not in the publication are not affected.`,
-      'VALIDATION_FAILED', { findings: findings.slice(0, 50), totalFindings: findings.length, modules, validatedAt: run.ranAt });
+      'VALIDATION_FAILED', { findings: findings.slice(0, 50), totalFindings: findings.length, kinds: [...new Set(findings.map((f) => f.kind))], modules, validatedAt: run.ranAt });
   }
 
   // referenced publications: what cannot be followed is named, so the book is never quietly shorter than its table of contents says, and the

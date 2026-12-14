@@ -10,6 +10,7 @@
 import { parseDmIdent, isPlaceholderPmCode, pmCodesInBody } from './identity';
 import { parsePmComplete, type CompletePm } from './pmComplete';
 import { rootTag } from './xmlScan';
+import { entityDecls, baseOf } from './repairs/icn';
 import { isZip, readZip, ZipError } from './zipRead';
 import type { DmIdent, FileKind, PackageEntry, PmModel } from './types';
 
@@ -94,6 +95,52 @@ function decode(bytes: Buffer): { text: string; problem?: string } {
   return { text: bytes.toString('utf8') };
 }
 
+/**
+ * S1000D tools often declare a graphic as SYSTEM "../Media/ICN-x.png". The project keeps graphics flat beside the modules and the
+ * XML guard refuses any `..` step, so a relative path that climbs out of the module's folder but STAYS INSIDE the package and
+ * names a file the package ships is reduced to that file's name. A path that leaves the package, names a file it does not hold,
+ * or is a URL / drive / absolute / backslash path is not touched: it stays refused.
+ */
+export function flattenParentEntityTargets(text: string, dir: string, has: (path: string) => boolean): { text: string; count: number } {
+  const edits = entityDecls(text).filter((d) => {
+    const t = d.target.trim();
+    if (!/(^|\/)\.\.(\/|$)/.test(t) || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(t) || /^[\/~]/.test(t) || t.includes('\\') || /%2e/i.test(t)) return false;
+    const stack = dir ? dir.split('/') : [];
+    for (const seg of t.split('/')) {
+      if (seg === '..') { if (!stack.length) return false; stack.pop(); } else if (seg && seg !== '.') stack.push(seg);
+    }
+    return has(stack.join('/').toLowerCase());
+  });
+  if (!edits.length) return { text, count: 0 };
+  let out = text;
+  for (const d of edits.sort((x, y) => y.targetStart - x.targetStart)) out = out.slice(0, d.targetStart) + baseOf(d.target.trim()) + out.slice(d.targetEnd);
+  return { text: out, count: edits.length };
+}
+
+/** A SYSTEM target that contains a line break or tab (an editor wrapped the declaration) names no file; the whitespace is removed, nothing else changes. */
+export function unwrapEntityTargets(text: string): { text: string; count: number } {
+  const bad = entityDecls(text).filter((d) => /[\r\n\t]/.test(d.target));
+  if (!bad.length) return { text, count: 0 };
+  let out = text;
+  for (const d of bad.sort((x, y) => y.targetStart - x.targetStart)) out = out.slice(0, d.targetStart) + d.target.replace(/\s+/g, '') + out.slice(d.targetEnd);
+  return { text: out, count: bad.length };
+}
+
+function flattenInPackageParentTargets(pkg: Package, notes: Package['loadNotes']): void {
+  const paths = new Set(pkg.files.map((f) => f.path.toLowerCase()));
+  let n = 0; let wrapped = 0;
+  for (const d of pkg.dms) {
+    if (d.file.encodingProblem) continue;
+    const dir = d.file.path.includes('/') ? d.file.path.slice(0, d.file.path.lastIndexOf('/')) : '';
+    const r = flattenParentEntityTargets(d.text, dir, (p) => paths.has(p));
+    if (r.count) { d.text = r.text; d.file.bytes = Buffer.from(r.text, 'utf8'); n += r.count; }
+    const w = unwrapEntityTargets(d.text);
+    if (w.count) { d.text = w.text; d.file.bytes = Buffer.from(w.text, 'utf8'); wrapped += w.count; }
+  }
+  if (wrapped) notes.push({ severity: 'info', message: `${wrapped} graphic file name${wrapped === 1 ? ' was' : 's were'} broken across lines inside the DOCTYPE (a line break in the middle of the name); the line break was removed so the name matches the file.` });
+  if (n) notes.push({ severity: 'info', message: `${n} graphic reference${n === 1 ? '' : 's'} written as "../Media/<file>" ${n === 1 ? 'was' : 'were'} changed to the bare file name, because graphics are stored beside the modules in the project.` });
+}
+
 export function loadPackage(input: PackageEntry[]): Package {
   const { entries, notes } = expandZips(input);
   const pkg: Package = { files: [], dms: [], pmcs: [], icns: [], images: [], others: [], ignored: [], loadNotes: notes };
@@ -144,6 +191,7 @@ export function loadPackage(input: PackageEntry[]): Package {
     } else pkg.others.push(f);
     pkg.files.push(f);
   }
+  flattenInPackageParentTargets(pkg, notes);
   // Graphics land flat beside the modules, so two files of one name from different folders would collide there.
   const byBase = new Map<string, PkgFile[]>();
   for (const f of [...pkg.icns, ...pkg.images]) (byBase.get(f.base.toLowerCase()) ?? byBase.set(f.base.toLowerCase(), []).get(f.base.toLowerCase()) as PkgFile[]).push(f);

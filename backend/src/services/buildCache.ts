@@ -92,6 +92,8 @@ export function buildInputs(projectId: string, kind: string, extra: Record<strin
   part('build', buildInfo().version);
   part('fopHeap', config.jobs.fopHeapMb);
   part('templates', templates.join('\n'));
+  // the stylesheets and artwork the PDF is drawn with: an edited stylesheet changes the PDF although the program version is the same
+  { const pipe: string[] = []; walk(config.pipelineDir, '', 0, pipe, false); part('pipeline', pipe.sort().join('\n')); }
   // the JSG engine's own files: they change with an update or a correction that keeps the program version, and the PDF must follow
   if (kind.startsWith('jsg')) { const engine: string[] = []; walk(path.join(config.schemasDir, 'jsg'), '', 0, engine, false); part('jsg-engine', engine.sort().join('\n')); }
   part('config', safe(() => repos.projectConfig.get(projectId) ?? null));
