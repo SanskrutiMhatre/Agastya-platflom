@@ -12,7 +12,7 @@
 import type { Grammar } from '../core/grammar';
 import { isCatalog, renderCatalog } from './ipd';
 import { titlePageElement, titlePageHead } from './titlePage';
-import { isRequirementSection, procedureFooter, procedureHead, renderRequirementSection, stepControls } from './procedure';
+import { isRequirementSection, procedureFooter, answerTarget, faultControls, procedureHead, renderRequirementSection, stepControls } from './procedure';
 import { ATOMIC, ATOMIC_BLOCK, HIDDEN, elementDisplay } from '../core/display';
 import { allowsText } from '../core/ops';
 import { buildGrid } from '../core/table';
@@ -225,10 +225,10 @@ export class Renderer {
     const tags = this.opts.showTags;
     if (tags) d.appendChild(this.tagStart(el, block));
     this.decorateStart(el, d);
-    if (proc) for (const extra of [procedureHead(this, el), stepControls(this, el), titlePageHead(this, el)]) if (extra) d.appendChild(extra);
+    if (proc) for (const extra of [procedureHead(this, el), stepControls(this, el), faultControls(this, el), titlePageHead(this, el)]) if (extra) d.appendChild(extra);
     this.appendChildren(el, d);
     this.placeholder(el, d, block);
-    if (proc) { const foot = procedureFooter(this, el); if (foot) d.appendChild(foot); }
+    if (proc) { const to = answerTarget(this, el); if (to) d.appendChild(to); const foot = procedureFooter(this, el); if (foot) d.appendChild(foot); }
     if (tags) d.appendChild(this.tagEnd(el, block));
     return d;
   }

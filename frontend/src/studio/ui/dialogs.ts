@@ -619,21 +619,38 @@ export class Dialogs {
   }
 
   // ---------------------------------------------------------------- element picker
-  elementPicker(mode: 'insert' | 'wrap' | 'change') {
+  elementPicker(mode: 'insert' | 'wrap' | 'change' | 'all') {
     const ed = this.app.active;
     if (!ed) return;
     if (!ed.grammar) return this.app.toast('No schema grammar available for this document', 'warning');
     let names: string[] = [];
     let title = '';
+    const about = (n: string) => friendlyName(n) + (elementDescription(n) ? ' — ' + elementDescription(n) : '');
     if (mode === 'insert') {
-      const { inline, block } = ed.insertableElements();
-      names = [...inline, ...block];
+      const { inside, inline, block } = ed.insertableElements();
       title = 'Insert element';
       const items: PickItem[] = [
-        ...inline.map((n) => ({ id: n, label: n, detail: friendlyName(n) + (elementDescription(n) ? ' — ' + elementDescription(n) : ''), hint: 'at cursor', icon: 'element' })),
-        ...block.map((n) => ({ id: n, label: n, detail: friendlyName(n) + (elementDescription(n) ? ' — ' + elementDescription(n) : ''), hint: 'nearby', icon: 'insert' })),
+        ...inside.map((n) => ({ id: `inside:${n}`, label: n, detail: about(n), hint: 'inside', icon: 'insert' })),
+        ...inline.map((n) => ({ id: n, label: n, detail: about(n), hint: 'at cursor', icon: 'element' })),
+        ...block.filter((n) => !inside.includes(n)).map((n) => ({ id: n, label: n, detail: about(n), hint: 'nearby', icon: 'insert' })),
       ];
-      picker(title, items, (id) => { ed.insertElementNamed(id); ed.focus(); }, { emptyText: 'No elements can be inserted here' });
+      picker(title, items, (id) => { const inner = id.startsWith('inside:'); ed.insertElementNamed(inner ? id.slice(7) : id, 'after', inner ? 'inside' : undefined); ed.focus(); }, { emptyText: 'No elements can be inserted here' });
+      return;
+    }
+    if (mode === 'all') {
+      const g = ed.grammar;
+      const known = ops.reachableElements(g);
+      const here = ed.insertableElements();
+      const allowed = new Set([...here.inside, ...here.inline, ...here.block]);
+      const parents = (n: string) => g.parentsOf(n).filter((p) => p === 'dmodule' || known.includes(p)).sort();
+      const goesIn = (n: string) => { const p = parents(n); return `goes in ${p.slice(0, 3).join(', ')}${p.length > 3 ? ` +${p.length - 3}` : ''}`; };
+      const items: PickItem[] = known.map((n) => ({ id: n, label: n, detail: about(n), hint: allowed.has(n) ? 'allowed here' : goesIn(n), icon: allowed.has(n) ? 'insert' : 'element' }));
+      picker(`All elements (${known.length})`, items, (id) => {
+        // never insert against the rules: say where the element belongs instead
+        if (ed.canInsert(id)) ed.insertElementNamed(id);
+        else this.app.toast(`<${id}> cannot go here. It goes inside ${parents(id).slice(0, 6).map((p) => `<${p}>`).join(', ')}: click into one of these first.`, 'warning');
+        ed.focus();
+      }, { placeholder: 'Search every element…' });
       return;
     }
     if (mode === 'wrap') {

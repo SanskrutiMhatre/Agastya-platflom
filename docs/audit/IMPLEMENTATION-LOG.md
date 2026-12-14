@@ -3148,6 +3148,7 @@ samples), `jss-cover-isolation` subtest 4 (also failing on ca34dd6, see 2026-12-
 intermittent (also on 967263f), one layout test closed its page once (71/71 on two reruns).
 Not done: Windows run, installer, screenshot baselines (Windows/Edge), `npm audit` (needs the network), penetration test, 24 h soak.
 
+<<<<<<< HEAD
 ## Windows verification and release fixes (2026-12-08/09, Windows Server 2025, Node 22.23, Edge; on 638a6ee)
 
 The owner's December work (pulled at 638a6ee) had not been run on Windows. Everything below was run there; output generation (engines,
@@ -3212,3 +3213,32 @@ both uninstalls); release tests 15/15 + the new one; `npm run package:win` build
 
 Not done / open: code signing (needs the company certificate); the SOP's Word copy (LibreOffice); development-tool advisories (above);
 penetration test and 24 h soak (external gates). `workspace\` was left untouched as decided (the installer never ships it).
+=======
+## Owner request 2026-12-09: every element addable in the Studio, not through XML (not committed)
+
+* Cause: the schema makes the content of a fault-isolation step optional, so the editor made an empty step, and for a SELECTED element it offered
+  only siblings, never what goes inside it (19-42 elements per type were empty on insert).
+* Now: the Elements panel, Ctrl+E and the right-click **Insert** list what the schema allows here (inside the selected element, at the caret,
+  nearby); right-click **All elements...** lists every element of the module type and refuses to insert one against the rules (it says where the
+  element belongs). A step or ending starts with its action, question and yes/no answers; the fault isolation page has **+ Add yes / no question**,
+  **+ Add ending** and a button after each Yes / No that chooses where it leads. `core/ops.ts` (`allowedInside`, `insertInside`, `insertableAt`,
+  `reachableElements`, `STARTERS`).
+* Test `studio/__tests__/insertElements.test.ts`: every element of descript, proced, fault, ipd and frontmatter in 4.2, 5.0, 6 and 7 is offered
+  and inserted inside every parent that takes it, keeps the content rules and is drawn; a fault isolation built like the buttons build it passes the XSD.
+* Verified: vitest 1081 passed; browser suite 297 passed (FE-005 intermittent as before; the rest of its file 15/15); lint, parity, cleanup, theme clean.
+  `npm run test:verify`: `editor` fails 4 (IPD, all issues: `<graphic>` and `<legend>` offered with `<catalogSeqNumber>` selected); the same 4 fail
+  on the commit before this change.
+* Follow-up 2026-12-09: each question and ending has move up / down / remove buttons; removing one clears the answers that led to it (they ask
+  again where to go) and the last one cannot be removed. Browser spec `fault-isolation-editor.spec.ts`; browser suite 309 passed (FE-005 excluded).
+
+### Owner request 2026-12-09: parts table in the reference sheet's layout
+The illustrated parts table (Studio Design view, Studio quick PDF, published PDF through `ipd.xsl`) now has the columns of the owner's reference sheet:
+Fig, Fig Var., Item, Units per assembly/Unit of issue, NCAGE, Part No./NATO stock No., Indenture (five narrow columns, an X in the part's level),
+Nomenclature, Model Version, ICY. Shared helpers in `core/ipdModel.ts` (`indentureMarks`, `figureText`, `PART_WIDTHS`). Vendor exception recorded in
+`docs/JSS_VENDOR_EXCEPTIONS.md`. Model Version and ICY have no data behind them yet and print empty. The wizard now makes the originator compulsory and different from the responsible partner (same day).
+
+### Owner request 2026-12-14: more actions in fault isolation; answers are links
+* "+ Add action" on every question and ending of the Design view adds another `<action>` where the schema wants it (a step takes actions before its question; an action alone is not a valid step, so there is no "action-only step").
+* Published PDF (`fault.xsl`, vendor exception recorded) and the Studio quick PDF: each Yes / No answer is one link to the step or ending it leads to. The quick PDF now prints the answers ("Yes: Go to End 1.") and gives endings a link target.
+* Same day: parts table cells all clickable and fillable (Fig Var., Model Version, ICY kept as generic part data), rows of the requirements and parts tables line up under their headings.
+>>>>>>> 76d81e2 (s1000d dm type changes)

@@ -22,13 +22,14 @@ function partDialog(ed: DocumentEditor, isn: Element): void {
   const body = h('div', null,
     h('div', { class: 'form-grid' }, field('item', 'Item', 3), field('indenture', 'Indenture', 1), field('variant', 'Item sequence number', 3), field('quantity', 'Quantity', 8)),
     h('div', { class: 'form-grid' }, field('partNumber', 'Part number', 32), field('manufacturer', 'Manufacturer (CAGE) code', 5)),
+    h('div', { class: 'form-grid' }, field('figureVariant', 'Fig Var. (one letter)', 1), field('modelVersion', 'Model Version', 60), field('icy', 'ICY', 60)),
     field('name', 'Nomenclature', 400),
     errors);
   modal('Part', body, [
     { label: 'Cancel' },
     {
       label: 'Apply', primary: true, action: () => {
-        const next = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, k === 'name' || k === 'partNumber' || k === 'quantity' ? i.value.trim() : i.value.trim().toUpperCase()])) as unknown as PartValues;
+        const next = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, k === 'name' || k === 'partNumber' || k === 'quantity' || k === 'modelVersion' || k === 'icy' ? i.value.trim() : i.value.trim().toUpperCase()])) as unknown as PartValues;
         const problems = partProblems(next);
         if (problems.length) { errors.textContent = problems.join(' '); return false; }
         ed.exec('Edit part', (s) => { setPart(isn, next); return s.anchor.node.isConnected ? s : ops.caret(ops.after(isn)); });
@@ -50,6 +51,11 @@ export function runIpdAction(ed: DocumentEditor, button: HTMLElement, target: El
       return;
     }
     case 'ipd-edit': partDialog(ed, up(target, 'itemSeqNumber')); return;
+    case 'ipd-level': {
+      const isn = up(target, 'itemSeqNumber'); const level = button.dataset.level ?? '1';
+      ed.exec('Set indenture', (s) => { setPart(isn, { ...partValues(isn), indenture: level }); return s.anchor.node.isConnected ? s : ops.caret(ops.after(isn)); });
+      return;
+    }
     case 'ipd-descr': ed.exec('Add nomenclature', () => ops.caret(ops.startOf(descriptionOf(up(target, 'itemSeqNumber')), ed.grammar))); return;
     case 'ipd-up': case 'ipd-down': {
       const isn = up(target, 'itemSeqNumber');

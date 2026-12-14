@@ -68,6 +68,7 @@ export function buildCommands(): Command[] {
 
   // ---------------------------------------------------------------- Structure
   add({ id: 'struct.insert', label: 'Insert element…', icon: 'element', keys: ['Mod+E'], group: 'Structure', run: (a) => a.dialogs.elementPicker('insert'), enabled: editable });
+  add({ id: 'struct.allElements', label: 'All elements…', icon: 'element', group: 'Structure', run: (a) => a.dialogs.elementPicker('all'), enabled: editable });
   add({ id: 'struct.wrap', label: 'Wrap in element…', icon: 'wrap', keys: ['Mod+Alt+G'], group: 'Structure', run: (a) => a.dialogs.elementPicker('wrap'), enabled: editable });
   add({ id: 'struct.change', label: 'Change element…', icon: 'change', keys: ['Mod+Shift+E'], group: 'Structure', run: (a) => a.dialogs.elementPicker('change'), enabled: editable });
   add({ id: 'struct.removeTag', label: 'Remove tag (keep content)', icon: 'unwrap', keys: ['Mod+Alt+U'], group: 'Structure', run: (_, ed) => ed!.removeTag(), enabled: editable });
@@ -202,7 +203,7 @@ export const RIBBON: RibbonTab[] = [
       { label: 'History', items: ['edit.undo', 'edit.redo'] },
       { label: 'Text', items: ['format.bold', 'format.italic', 'format.underline', 'format.subscript', 'format.superscript'] },
       { label: 'Paragraph', items: ['insert.randomList', 'insert.sequentialList', 'struct.demote', 'struct.promote', 'struct.moveUp', 'struct.moveDown'] },
-      { label: 'Structure', items: ['struct.insert', 'struct.wrap', 'struct.change', 'struct.removeTag', 'struct.delete', 'struct.selectParent'] },
+      { label: 'Structure', items: ['struct.insert', 'struct.allElements', 'struct.wrap', 'struct.change', 'struct.removeTag', 'struct.delete', 'struct.selectParent'] },
       { label: 'Editing', items: ['edit.find', 'edit.replace', 'edit.gotoId'] },
     ],
   },

@@ -197,13 +197,25 @@ test('an illustrated parts list is edited as illustrations with their tables, an
   const row = block.locator('.x-ipd-row').filter({ hasText: 'SEAL-9' });
   await expect(row).toContainText('Seal ring');
   // the nomenclature cell is typed into directly
-  await row.getByText('Seal ring').click();
+  const field = row.getByText('Seal ring');                         // the column is narrower now and the text may wrap: click at its last line, then End
+  const box = (await field.boundingBox())!;
+  await field.click({ position: { x: box.width - 1, y: box.height - 2 } });
   await page.keyboard.press('End');
   await page.keyboard.type(' kit');
   await expect(row).toContainText('Seal ring kit');
+  // every column of the sheet can be filled: Fig Var., Model Version and ICY in the part's dialog, the indenture by clicking its column
+  await row.getByTitle('Fig Var.: edit the part').click();
+  const full = page.locator('.modal').filter({ hasText: 'Item sequence number' });
+  await full.getByTestId('part-figureVariant').fill('b'); await full.getByTestId('part-modelVersion').fill('Mk 2'); await full.getByTestId('part-icy').fill('Y1');
+  await full.getByRole('button', { name: 'Apply' }).click();
+  await row.getByTitle('Indenture 3: make this part level 3').click();
+  await expect(row.locator('td.x-ipd-level').nth(2)).toHaveText('X');
+  await expect(row).toContainText('Mk 2');
   await page.keyboard.press('Control+s');
   const read = async () => (await api<{ xml: string }>(page, 'GET', `/api/projects/${id}/dms/${encodeURIComponent(file)}`)).xml;
   await expect.poll(read).toContain('Seal ring kit');
+  expect(await read()).toMatch(/figureNumberVariant="B"[^>]*indenture="3"|indenture="3"[^>]*figureNumberVariant="B"/);
+  expect(await read()).toContain('genericPartDataName="Model Version"');
   expect(await read()).toMatch(/<catalogSeqNumber figureNumber="01" item="003"/);
   await page.getByTestId('quick-preview-btn').click();
   await expect(page.getByTestId('pdf-pane').locator('canvas').first()).toBeVisible({ timeout: 90_000 });

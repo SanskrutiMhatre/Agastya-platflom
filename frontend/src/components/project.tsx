@@ -122,7 +122,8 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
       if (!/^[A-Za-z0-9]{2,14}$/.test(mic.trim())) return 'The model code is 2 to 14 letters or digits.';
       if (!/^[A-Za-z0-9]{5}$/.test(rpc.code.trim())) return 'The responsible partner company code is 5 letters or digits.';
       if (!rpc.name.trim()) return 'Enter the responsible partner company name.';
-      if (org.code.trim() && (!/^[A-Za-z0-9]{5}$/.test(org.code.trim()) || !org.name.trim())) return 'The originator needs a 5-character code and a name, or leave both empty.';
+      if (!/^[A-Za-z0-9]{5}$/.test(org.code.trim()) || !org.name.trim()) return 'Choose the originator: it needs a 5-character code and a name.';
+      if (org.code.trim().toUpperCase() === rpc.code.trim().toUpperCase()) return 'The originator must be a different company from the responsible partner company.';
       if (brexMode === 'project' && !brexDmc.trim()) return 'Enter the project BREX data module code.';
     }
     if (s === 'codes' && codeMode === 'selected' && !codes.size) return 'Choose at least one information code, or offer every code.';
@@ -180,7 +181,7 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
   const rpcPick = (list: Array<{ cage: string; name: string }> | undefined, v: { code: string; name: string }, set: (x: { code: string; name: string }) => void, optional: boolean) =>
     list?.length ? (
       <select className="v2-select" value={v.code} onChange={(e) => set({ code: e.target.value, name: list.find((x) => x.cage === e.target.value)?.name ?? '' })}>
-        <option value="">{optional ? '(same as the responsible partner)' : '(choose)'}</option>{list.map((x) => <option key={x.cage} value={x.cage}>{x.cage} – {x.name}</option>)}
+        <option value="">{optional ? 'Available originator' : 'Available RPC'}</option>{list.filter((x) => optional ? x.cage !== rpc.code : true).map((x) => <option key={x.cage} value={x.cage}>{x.cage} – {x.name}</option>)}
       </select>
     ) : <div><div className="v2-grid cols-2"><input className="v2-input v2-mono" maxLength={5} placeholder="CAGE code, e.g. K0378" value={v.code} onChange={(e) => set({ ...v, code: e.target.value })} aria-label="Enterprise code" title="The enterprise's CAGE code: exactly 5 capital letters or digits" /><input className="v2-input" placeholder="Name, e.g. Agastya Systems" value={v.name} onChange={(e) => set({ ...v, name: e.target.value })} aria-label="Enterprise name" /></div>
       <div className="v2-hint" style={{ marginTop: 4 }}>The CAGE code: exactly 5 capital letters or digits, for example K0378. Companies the Administrator adds under Administrator &gt; S1000D appear here as a dropdown.</div></div>;
@@ -275,13 +276,13 @@ export function CreateProjectModal({ folders, defaultFolder = '', startWith, onC
             <Field label="Country"><IsoSelect kind="country" className="v2-select" testId="wiz-country" value={country} own={ref.data?.countries} onChange={setCountry} /></Field>
           </div>
           <Field label="Responsible partner company">{rpcPick(ref.data?.rpc, rpc, setRpc, false)}</Field>
+          <Field label="Originator" hint="Required, and it must be a different company from the responsible partner company.">{rpcPick(ref.data?.originators, org, setOrg, true)}</Field>
           <details open={false}><summary>Advanced</summary>
             <div className="v2-stack" style={{ marginTop: 8 }}>
               <div className="v2-grid cols-2">
                 <Field label="S1000D issue" hint="Locked once the project has data modules."><select className="v2-select" value={issue} onChange={(e) => { setIssue(e.target.value); setCodes(new Set()); }} data-testid="wiz-issue">{ISSUE_OPTIONS.map((i) => <option key={i.key} value={i.key}>Issue {i.label}</option>)}</select></Field>
                 <Field label="Default security classification"><select className="v2-select" value={security} onChange={(e) => setSecurity(e.target.value)}>{(ref.data?.security ?? [{ code: '01', name: 'Unclassified' }]).map((s) => <option key={s.code} value={s.code}>{s.code} – {s.name}</option>)}</select></Field>
               </div>
-              <Field label="Originator" hint="Only when it is not the responsible partner company.">{rpcPick(ref.data?.originators, org, setOrg, true)}</Field>
               <Field label="Business rules (BREX)" hint="The official default BREX of the issue unless the project has its own."><select className="v2-select" value={brexMode} onChange={(e) => setBrexMode(e.target.value as 'default' | 'project')}><option value="default">Default BREX of Issue {issueLabel(issue)}</option><option value="project">This project's own BREX</option></select></Field>
               {brexMode === 'project' ? <Field label="Project BREX data module code" hint="e.g. MYPROJ-A-00-00-00-00A-022A-D"><input className="v2-input v2-mono" value={brexDmc} onChange={(e) => setBrexDmc(e.target.value)} /></Field> : null}
             </div>

@@ -20,6 +20,8 @@ async function finishWizard(p: Page, mic = 'TESTM'): Promise<void> {
   await p.getByTestId('wiz-mic').fill(mic);
   await p.getByLabel('Enterprise code').first().fill('TST01');
   await p.getByLabel('Enterprise name').first().fill('Test Co');
+  await p.getByLabel('Enterprise code').nth(1).fill('TST02');
+  await p.getByLabel('Enterprise name').nth(1).fill('Test Orig');
   await p.getByRole('button', { name: 'Next' }).click();
   await p.getByRole('button', { name: 'Next' }).click();
   await expect(p.getByTestId('wiz-review')).toBeVisible();
@@ -669,7 +671,7 @@ test('new data module: language, country, type, security, enterprise and more ar
     await expect(rpc.locator('option', { hasText: 'S1K01 – Sample Studio Co' })).toHaveCount(1);  // ... and the registered one is still on offer
     await rpc.selectOption('S1K01');
     await expect(dialog.getByLabel('Enterprise name')).toHaveValue('Sample Studio Co');         // the name follows the code
-    await expect(dialog.getByLabel('Originator', { exact: true })).toHaveValue('TST01');
+    await expect(dialog.getByLabel('Originator', { exact: true })).toHaveValue('TST02');
     await shot(page, '42-wizard-dropdowns');
 
     await country.selectOption('NO');

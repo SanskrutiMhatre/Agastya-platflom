@@ -41,6 +41,8 @@ test('New project wizard: four steps with validation, a review, and the configur
   await author.getByTestId('wiz-issue').selectOption('6');
   await author.getByLabel('Enterprise code').first().fill('CFG01');
   await author.getByLabel('Enterprise name').first().fill('Config Co');
+  await author.getByLabel('Enterprise code').nth(1).fill('CFG02');
+  await author.getByLabel('Enterprise name').nth(1).fill('Config Orig');
   await author.getByTestId('wiz-next').click();
   // step 3: narrow the information codes and start from the generic SNS
   await author.getByTestId('wiz-codes-selected').check();

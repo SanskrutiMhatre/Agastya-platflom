@@ -239,24 +239,27 @@
       </xsl:with-param>
       <xsl:with-param name="content">
         <fo:inline>
-          <xsl:value-of select="$question"/>
-          <xsl:text>: </xsl:text>
           <xsl:choose>
             <xsl:when test="name($next.elem) = 'closeRqmts'">
+              <xsl:value-of select="$question"/>
+              <xsl:text>: </xsl:text>
               <fo:inline font-weight="bold">Go to Requirements after job completion.</fo:inline>
             </xsl:when>
             <xsl:when test="$next.elem">
-              <xsl:text>Go to </xsl:text>
+              <!-- AGASTYA (owner's request 2026-12-14): the whole answer is the link, not only the words "Step n" -->
               <fo:basic-link color="{$color-link}" text-decoration="underline">
                 <xsl:attribute name="internal-destination">
                   <xsl:value-of select="generate-id($next.elem)"/>
                 </xsl:attribute>
-                <xsl:text>Step </xsl:text>
+                <xsl:value-of select="$question"/>
+                <xsl:text>: Go to Step </xsl:text>
                 <xsl:apply-templates select="$next.elem" mode="iso.item.num"/>
+                <xsl:text>.</xsl:text>
               </fo:basic-link>
-              <xsl:text>.</xsl:text>
             </xsl:when>
             <xsl:otherwise>
+              <xsl:value-of select="$question"/>
+              <xsl:text>: </xsl:text>
               <xsl:apply-templates/>
             </xsl:otherwise>
           </xsl:choose>

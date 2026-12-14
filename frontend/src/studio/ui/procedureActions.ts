@@ -2,9 +2,12 @@
 import { createEl, elementChildren } from '../core/xml';
 import * as ops from '../core/ops';
 import { addEntry, addField, completeCodes, insertOrdered, moveSibling, newEntry, removeEntry, templateOf, type EntryDefaults } from '../core/procedureModel';
-import { REQUIREMENT_SECTIONS } from '../view/procedure';
+import { REQUIREMENT_SECTIONS, faultTargetLabel } from '../view/procedure';
+import { uniqueId } from '../core/ops';
 import type { ModelSelection } from '../core/document';
 import type { DocumentEditor } from './editor';
+import { flowchartOf } from '../view/faultFlow';
+import { modal } from './dialogs';
 
 const first = (ed: DocumentEditor, tag: string): Element | null => ed.doc.xml.getElementsByTagName(tag)[0] ?? null;
 
@@ -45,12 +48,75 @@ function step(ed: DocumentEditor, into: Element, before: Node | null): Element {
   return made;
 }
 
+/** A new yes/no step (before the endings) or a new ending (last) of the fault isolation `main`. */
+function faultNode(ed: DocumentEditor, main: Element, name: 'isolationStep' | 'isolationProcedureEnd'): Element {
+  const made = ed.buildNew(name);
+  if (!made.getAttribute('id')) made.setAttribute('id', uniqueId(ed.doc.xml, name === 'isolationStep' ? 'isol' : 'isol-end'));
+  const firstEnd = name === 'isolationStep' ? elementChildren(main).find((c) => c.nodeName.startsWith('isolationProcedureEnd')) : undefined;
+  main.insertBefore(made, firstEnd ?? null);
+  return made;
+}
+
+/** Where an answer leads: an existing step or ending, or a new one made for it. One undo step. */
+function chooseTarget(ed: DocumentEditor, button: HTMLElement, answer: Element): void {
+  let main = answer.parentNode as Element;
+  while (main && main.nodeName !== 'isolationMainProcedure') main = main.parentNode as Element;
+  if (!main) { ed.app.openProperties(answer); return; }
+  let own: Node | null = answer;
+  while (own && own.nodeName !== 'isolationStep') own = own.parentNode;
+  const point = (to: () => Element) => ed.exec('Link the answer', (sel) => {
+    const el = to();
+    if (!el.getAttribute('id')) el.setAttribute('id', uniqueId(ed.doc.xml, 'isol'));
+    answer.setAttribute('nextActionRefId', el.getAttribute('id')!);
+    return sel.anchor.node.isConnected ? sel : caretIn(ed, el);
+  });
+  const targets = elementChildren(main).filter((c) => c !== own && (c.nodeName === 'isolationStep' || c.nodeName === 'isolationProcedureEnd'));
+  const r = button.getBoundingClientRect();
+  ed.app.popupMenu(r.left, r.bottom + 4, [
+    ...targets.map((t) => ({ label: faultTargetLabel(t), detail: t.getAttribute('id') ?? '', run: () => point(() => t) })),
+    { label: 'A new yes / no question', run: () => point(() => faultNode(ed, main, 'isolationStep')) },
+    { label: 'A new ending', run: () => point(() => faultNode(ed, main, 'isolationProcedureEnd')) },
+  ]);
+}
+
 export function runProcedureAction(ed: DocumentEditor, button: HTMLElement, target: Element): void {
   const op = button.dataset.op ?? '';
   const g = ed.grammar;
   if (ed.readOnlyReason() && !op.startsWith('template')) { ed.app.toast(ed.readOnlyReason()!, 'warning'); return; }
   const section = (): Element => { let c: Element = target; while (!(c.nodeName in REQUIREMENT_SECTIONS)) c = c.parentNode as Element; return c; };
   switch (op) {
+    case 'answer-target': chooseTarget(ed, button, target); return;
+    case 'fault-remove': {
+      const main = target.parentNode as Element;
+      const parts = elementChildren(main).filter((c) => c.nodeName.startsWith('isolationStep') || c.nodeName.startsWith('isolationProcedureEnd'));
+      if (parts.length < 2) { ed.app.toast('A fault isolation needs at least one question or ending.', 'warning'); return; }
+      ed.exec(`Remove <${target.nodeName}>`, () => {
+        // answers that led here lose their target (the button then asks for a new one) instead of pointing at nothing
+        const id = target.getAttribute('id');
+        if (id) for (const e of Array.from(ed.doc.xml.getElementsByTagName('*'))) if (e.getAttribute('nextActionRefId') === id) e.setAttribute('nextActionRefId', '');
+        const next = target.nextElementSibling ?? target.previousElementSibling;
+        main.removeChild(target);
+        return next ? caretIn(ed, next) : ops.caret(ops.startOf(main, ed.grammar));
+      });
+      return;
+    }
+    case 'fault-flow': {
+      const wrap = document.createElement('div'); wrap.className = 'ff-wrap';
+      const legend = document.createElement('div'); legend.className = 'ff-legend'; legend.textContent = 'Each box is a numbered card of the page. Rounded ends finish the procedure. A red dashed arrow is an answer that leads nowhere yet.';
+      wrap.append(legend, flowchartOf(target));
+      modal('Fault isolation flowchart', wrap, [{ label: 'Close' }], { width: 'min(960px, 94vw)' });
+      return;
+    }
+    case 'fault-action': {
+      // another thing to do in this step (or ending): it goes where the schema wants it, before the question
+      const g = ed.grammar;
+      if (!g) return;
+      ed.exec('Add an action', () => { const made = ed.buildNew('action'); ops.insertInside(target, 'action', g, made); return caretIn(ed, made); });
+      return;
+    }
+    case 'fault-step': case 'fault-end':
+      ed.exec(op === 'fault-end' ? 'Add an ending' : 'Add a question', () => caretIn(ed, faultNode(ed, target, op === 'fault-end' ? 'isolationProcedureEnd' : 'isolationStep')));
+      return;
     case 'add': {
       const s = section(); const def = REQUIREMENT_SECTIONS[s.nodeName];
       const kinds = def.items.filter((k) => !g || g.has(k.name));

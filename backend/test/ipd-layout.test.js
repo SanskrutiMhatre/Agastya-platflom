@@ -52,7 +52,7 @@ ${first}${row('02', '001', 'BRAVO-1', 'Bravo rotor')}${row('07', '001', 'STRAY-1
   assert.deepEqual([...order].sort((x, y) => x - y), order, order.join(' '));
   const continued = pages.filter((p) => p.includes('Parts of Figure 1 - Pump unit') && /ALPHA-\d+/.test(p));
   assert.ok(continued.length >= 2, `the table of figure 1 runs onto more pages, each with its title (${continued.length})`);
-  for (const p of continued) assert.match(p, /PART NUMBER[\s\S]*NOMENCLATURE/, 'and its column headings');
+  for (const p of continued) for (const head of ['Var.', 'Part No.', 'Indenture', 'Nomenclature', 'Model', 'ICY']) assert.ok(p.includes(head), `and its column heading ${head}`);
   // each table holds only its own rows
   const second = pages.find((p) => p.includes('BRAVO-1') && p.includes('Parts of Figure 2'));
   assert.ok(second && !second.includes('ALPHA-1 ') && !second.includes('STRAY-1'));

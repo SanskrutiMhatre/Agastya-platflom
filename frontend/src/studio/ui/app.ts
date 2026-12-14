@@ -17,6 +17,7 @@ import { ValidationService } from './validator';
 import { ImageStore, storage, storageAvailable, loadLocal, saveLocal, Draft, RecentFile } from './storage';
 import * as T from '../core/table';
 import * as ops from '../core/ops';
+import { elementDescription } from '../core/elementInfo';
 
 export interface Settings {
   defaultView: ViewMode;
@@ -1476,6 +1477,8 @@ export class App {
     const r = menu.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
     menu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    menu.style.maxHeight = `${window.innerHeight - 16}px`;
+    menu.style.overflowY = 'auto';
     this.ctxMenu = menu;
     menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>(':scope > .ctx-item')));
     menu.querySelector<HTMLElement>('.ctx-item')?.focus();
@@ -1517,13 +1520,21 @@ export class App {
       return s;
     };
     menu.append(item('edit.undo'), item('edit.redo'), sep(), item('edit.cut'), item('edit.copy'), item('edit.paste'), item('edit.pastePlain'), item('edit.selectAll'), sep());
-    // insert submenu with common + allowed elements
-    const { inline, block } = ed.insertableElements();
-    const allowed = [...inline, ...block];
-    const quick = ['para', 'levelledPara', 'proceduralStep', 'warning', 'caution', 'note', 'randomList', 'sequentialList', 'table', 'figure', 'internalRef', 'dmRef', 'emphasis'].filter((n) => allowed.includes(n) || ed.canInsert(n));
-    const insItems: HTMLElement[] = quick.map((n) => h('button', { class: 'ctx-item', role: 'menuitem', on: { click: () => { this.closeContextMenu(); if (n === 'table') this.run('insert.table'); else if (n === 'figure') this.run('insert.figure'); else if (n === 'internalRef') this.run('insert.internalRef'); else if (n === 'dmRef') this.run('insert.dmRef'); else ed.insertElementNamed(n); } } }, icon('element', 14), h('span', null, n)));
-    insItems.push(h('div', { class: 'ctx-sep' }), item('struct.insert', 'More elements…'));
-    menu.append(sub('Text', 'bold', ['format.bold', 'format.italic', 'format.underline', 'format.overline', 'format.strike', 'format.subscript', 'format.superscript'].map((id) => item(id))), sub('Insert', 'insert', insItems), item('struct.wrap'), item('struct.change'), item('struct.removeTag'), item('struct.delete'), sep());
+    // Insert holds only what the schema allows at this place; All elements (below it) lists everything the module type has
+    const { inside, inline, block } = ed.insertableElements();
+    const dialogFor: Record<string, string> = { table: 'insert.table', figure: 'insert.figure', internalRef: 'insert.internalRef', dmRef: 'insert.dmRef' };
+    const insItems: HTMLElement[] = [];
+    const group = (label: string, names: string[], where?: 'inside') => {
+      if (!names.length) return;
+      insItems.push(h('div', { class: 'ctx-head', role: 'presentation' }, label));
+      for (const n of names) insItems.push(h('button', { class: 'ctx-item', role: 'menuitem', title: elementDescription(n) || n, on: { click: () => { this.closeContextMenu(); if (!where && dialogFor[n]) this.run(dialogFor[n]); else ed.insertElementNamed(n, 'after', where); } } }, icon('element', 14), h('span', null, n)));
+    };
+    group('Inside this element', inside, 'inside');
+    group('At cursor', inline);
+    group('Nearby', block.filter((n) => !inside.includes(n)));
+    if (!insItems.length) insItems.push(h('div', { class: 'ctx-head' }, 'Nothing can be inserted here'));
+    insItems.push(h('div', { class: 'ctx-sep' }), item('struct.insert', 'Search…'));
+    menu.append(sub('Text', 'bold', ['format.bold', 'format.italic', 'format.underline', 'format.overline', 'format.strike', 'format.subscript', 'format.superscript'].map((id) => item(id))), sub('Insert', 'insert', insItems), item('struct.allElements'), item('struct.wrap'), item('struct.change'), item('struct.removeTag'), item('struct.delete'), sep());
     menu.append(item('struct.selectParent'), item('struct.moveUp'), item('struct.moveDown'), item('struct.demote'), item('struct.promote'));
     if (T.entryOf(ed.elementSelection ?? ed.currentPos().node)) {
       // the same groups as the Table ribbon tab, so the two never drift apart

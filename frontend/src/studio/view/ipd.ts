@@ -4,7 +4,7 @@
  * number, manufacturer) are changed in the part dialog. Buttons add, move and remove parts and figures (ui/ipdActions.ts).
  */
 import { elementChildren } from '../core/xml';
-import { groupsOf, partValues } from '../core/ipdModel';
+import { figureText, groupsOf, indentureMarks, INDENTURE_LEVELS, isSheetColumn, PART_WIDTHS as PW, partValues } from '../core/ipdModel';
 import { procButton } from './procedure';
 import type { Renderer } from './render';
 
@@ -17,7 +17,15 @@ export function catalogOf(n: Node): Element | null {
 }
 
 const child = (el: Element | undefined, name: string): Element | undefined => (el ? elementChildren(el).find((c) => c.nodeName === name) : undefined);
-const COLUMNS = ['Item', 'Ind.', 'Part number', 'CAGE', 'Nomenclature', 'Qty', ''];
+/** The head of the table as the reference sheet draws it; the Indenture heading spans its five level columns. */
+const HEAD: Array<{ text: string; span?: number; cls: string }> = [
+  { text: 'Fig', cls: 'fig' }, { text: 'Fig Var.', cls: 'figvar' }, { text: 'Item', cls: 'item' }, { text: 'Units per assembly/ Unit of issue', cls: 'qty' },
+  { text: 'NCAGE', cls: 'cage' }, { text: 'Part No. NATO stock No.', cls: 'partno' }, { text: 'Indenture', span: INDENTURE_LEVELS, cls: 'indenture' },
+  { text: 'Nomenclature', cls: 'name' }, { text: 'Model Version', cls: 'model' }, { text: 'ICY', cls: 'icy' },
+];
+/** Column widths in percent of the table, in the order of the cells (they add up to 100; the buttons of a row appear over its last cell on hover). */
+const WIDTHS = [PW.fig, PW.figVar, PW.item, PW.qty, PW.cage, PW.partNo, ...Array(INDENTURE_LEVELS).fill(PW.level), PW.name, PW.model, PW.icy];
+const COLUMN_COUNT = HEAD.reduce((n, h) => n + (h.span ?? 1), 0);
 
 function icon(r: Renderer, glyph: string, title: string, op: string): HTMLElement {
   const b = procButton(r, glyph, op, {}, 'x-proc-icon');
@@ -36,30 +44,36 @@ function partRow(r: Renderer, isn: Element, first: boolean): HTMLElement {
   const v = partValues(isn);
   const tr = r.baseEl('tr', isn, 'block');
   tr.classList.add('x-proc-row', 'x-ipd-row');
-  const value = (text: string, label: string): HTMLElement => {
+  // every cell is a place to click and fill: it opens the part's dialog (a level cell sets the level at once)
+  const value = (text: string, label: string, op = 'ipd-edit', data: Record<string, string> = {}): HTMLElement => {
     const td = r.gen('td', 'x-ipd-value');
-    const b = procButton(r, text || '—', 'ipd-edit', {}, 'x-ipd-edit');
-    b.title = `${label}: edit the part`;
+    const b = procButton(r, text || '\u00a0', op, data, 'x-ipd-edit');
+    b.title = op === 'ipd-level' ? `Indenture ${data.level}: make this part level ${data.level}` : `${label}: edit the part`;
     td.appendChild(b);
     return td;
   };
   const row = isn.parentNode as Element;
-  const indent = Number(v.indenture) || 1;
   const name = document.createElement('td');
   const descr = child(child(child(isn, 'partSegment'), 'itemIdentData'), 'descrForPart');
   name.appendChild(descr ? field(r, descr) : procButton(r, '+ Nomenclature', 'ipd-descr', {}, 'x-proc-missing'));
   // whatever else the part (or, on its first line, the catalogue row) holds stays visible and editable here
   const other = [
-    ...elementChildren(isn).filter((c) => !['quantityPerNextHigherAssy', 'partRef', 'partSegment'].includes(c.nodeName)),
+    ...elementChildren(isn).filter((c) => !['quantityPerNextHigherAssy', 'partRef', 'partSegment'].includes(c.nodeName) && !(c.nodeName === 'genericPartDataGroup' && elementChildren(c).every((d) => isSheetColumn(d.getAttribute('genericPartDataName'))))),
     ...(first ? elementChildren(row).filter((c) => c.nodeName !== 'itemSeqNumber') : []),
   ];
   for (const c of other) { const d = r.renderNode(c); if (d) name.appendChild(d); }
   const qty = document.createElement('td');
   const quantity = child(isn, 'quantityPerNextHigherAssy');
   qty.appendChild(quantity ? field(r, quantity) : procButton(r, '+ Qty', 'ipd-edit', {}, 'x-proc-missing'));
-  const tools = r.gen('td', 'x-proc-row-tools');
+  const tools = r.gen('span', 'x-ipd-tools');
   tools.append(icon(r, '✎', 'Edit the part', 'ipd-edit'), icon(r, '↑', 'Move part up', 'ipd-up'), icon(r, '↓', 'Move part down', 'ipd-down'), icon(r, '✕', 'Remove part', 'ipd-remove'));
-  tr.append(value(first ? v.item : `${v.item} ${v.variant}`, 'Item'), value(`${'.'.repeat(indent - 1)}${v.indenture}`, 'Indenture'), value(v.partNumber, 'Part number'), value(v.manufacturer, 'CAGE'), name, qty, tools);
+  const plain = (text: string, cls: string): HTMLElement => { const td = r.gen('td', `x-ipd-cell x-ipd-${cls}`); td.textContent = text; return td; };
+  const edit = (td: HTMLElement, cls: string): HTMLElement => { td.className += ` x-ipd-${cls}`; return td; };
+  const marks = indentureMarks(v.indenture).map((m, i) => edit(value(m, 'Indenture', 'ipd-level', { level: String(i + 1) }), 'level'));
+  name.className = 'x-ipd-name'; qty.className = 'x-ipd-qty';
+  const icy = edit(value(v.icy, 'ICY'), 'icy');
+  icy.appendChild(tools);
+  tr.append(plain(figureText(row), 'fig'), edit(value(v.figureVariant, 'Fig Var.'), 'figvar'), edit(value(first ? v.item : `${v.item} ${v.variant}`, 'Item'), 'item'), qty, edit(value(v.manufacturer, 'CAGE'), 'cage'), edit(value(v.partNumber, 'Part number'), 'partno'), ...marks, name, edit(value(v.modelVersion, 'Model Version'), 'model'), icy);
   return tr;
 }
 
@@ -68,12 +82,15 @@ function table(r: Renderer, rows: Element[], caption: string, figure: number): H
   box.className = 'x-ipd-parts';
   box.dataset.figure = String(figure);
   const t = document.createElement('table');
-  t.className = 'x-proc-table';
+  t.className = 'x-proc-table x-ipd-table';
   t.setAttribute('aria-label', caption);
   t.appendChild(r.gen('caption', 'x-ipd-caption', caption));
+  const cols = document.createElement('colgroup');
+  for (const w of WIDTHS) { const c = document.createElement('col'); c.style.width = `${w}%`; cols.appendChild(c); }
+  t.appendChild(cols);
   const head = r.gen('thead', 'x-proc-head');
   const tr = document.createElement('tr');
-  for (const c of COLUMNS) { const th = document.createElement('th'); th.textContent = c; if (!c) th.className = 'x-proc-tools-col'; tr.appendChild(th); }
+  for (const c of HEAD) { const th = document.createElement('th'); th.textContent = c.text; th.className = `x-ipd-h x-ipd-${c.cls}`; if (c.span) th.colSpan = c.span; tr.appendChild(th); }
   head.appendChild(tr);
   t.appendChild(head);
   const body = document.createElement('tbody');
@@ -81,7 +98,7 @@ function table(r: Renderer, rows: Element[], caption: string, figure: number): H
   if (!rows.length) {
     const empty = r.gen('tr', 'x-proc-empty-row');
     const td = document.createElement('td');
-    td.colSpan = COLUMNS.length;
+    td.colSpan = COLUMN_COUNT;
     td.textContent = 'No parts yet';
     empty.appendChild(td);
     body.appendChild(empty);

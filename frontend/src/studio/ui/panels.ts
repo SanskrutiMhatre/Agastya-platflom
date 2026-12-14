@@ -448,8 +448,8 @@ export class ElementsPanel {
     this.context.appendChild(container
       ? this.app.host ? h('span', null, 'Insert inside ', h('span', { class: 'el-context-name' }, container.nodeName)) : h('span', null, 'Editing inside ',h('span', { class: 'el-context-name' }, `<${container.nodeName}>`), ' ', h('span', { class: 'el-context-friendly' }, friendlyName(container.nodeName)))
       : h('span', { class: 'el-context-friendly' }, 'No insertion point selected'));
-    const { inline, block } = ed.insertableElements();
-    const mk = (title: string, names: string[], hint: string) => {
+    const { inside, inline, block } = ed.insertableElements();
+    const mk = (title: string, names: string[], hint: string, where?: 'inside') => {
       const f = names.filter((n) => !this.filter || n.toLowerCase().includes(this.filter) || friendlyName(n).toLowerCase().includes(this.filter));
       this.body.appendChild(h('div', { class: 'el-section' }, title, h('span', { class: 'el-count' }, String(f.length))));
       if (!f.length) {
@@ -459,12 +459,13 @@ export class ElementsPanel {
       const ul = h('ul', { class: 'el-list' });
       for (const n of f) {
         ul.appendChild(h('li', { class: 'el-item', title: elementDescription(n) || n, tabindex: '0', on: {
-          click: () => { ed.insertElementNamed(n); ed.focus(); },
-          keydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { ed.insertElementNamed(n); ed.focus(); } },
+          click: () => { ed.insertElementNamed(n, 'after', where); ed.focus(); },
+          keydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') { ed.insertElementNamed(n, 'after', where); ed.focus(); } },
         } }, h('span', { class: 'el-name' }, n), h('span', { class: 'el-friendly' }, friendlyName(n))));
       }
       this.body.appendChild(ul);
     };
+    if (inside.length) mk('Inside the selected element', inside, 'Nothing more can go inside it', 'inside');
     mk('At cursor', inline, 'No inline elements allowed at the cursor');
     mk('Insert nearby', block, 'No structural elements allowed here');
     void this.app;

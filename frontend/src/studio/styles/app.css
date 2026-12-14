@@ -368,6 +368,7 @@ kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 6px; border: 
 .ctx-item .icon { color: var(--text-muted); }
 .ctx-key { color: var(--text-faint); font-size: 11px; padding-left: 16px; }
 .ctx-sep { height: 1px; background: var(--border); margin: 4px 2px; }
+.ctx-head { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
 .ctx-sub { position: relative; }
 .ctx-submenu { display: none; position: absolute; left: 100%; top: -5px; }
 .ctx-sub:hover > .ctx-submenu, .ctx-sub:focus-within > .ctx-submenu { display: block; }
@@ -407,3 +408,19 @@ button.fm-recent-item:hover { background: var(--bg-hover); }
 .collab-name { position: absolute; left: -2px; bottom: 100%; padding: 0 4px; border-radius: 3px 3px 3px 0; font: 600 10.5px/16px var(--font-ui, sans-serif); white-space: nowrap;
   background: var(--collab-color, var(--accent)); color: var(--text-on-accent); }
 .collab-sel { position: absolute; background: var(--collab-color, var(--accent)); opacity: .18; border-radius: 2px; }
+
+/* the fault isolation flowchart (view/faultFlow.ts) */
+.ff-wrap { overflow: auto; max-height: 70vh; padding: 4px; }
+.ff-svg { display: block; margin: 0 auto; max-width: 100%; height: auto; font-family: inherit; }
+.ff-box { fill: var(--bg-elev); stroke: var(--accent); stroke-width: 2; }
+.ff-end .ff-box { stroke: var(--text-muted); }
+.ff-no { font-size: 10px; font-weight: 700; fill: var(--text-muted); letter-spacing: 0.05em; }
+.ff-text { font-size: 12px; font-weight: 600; fill: var(--text); }
+.ff-sub { font-size: 10.5px; fill: var(--text-muted); }
+.ff-edge { stroke: var(--text-muted); stroke-width: 1.6; fill: none; }
+.ff-arrowhead { fill: var(--text-muted); }
+.ff-label { font-size: 11px; font-weight: 700; fill: var(--text); }
+.ff-broken { stroke: var(--danger); stroke-dasharray: 4 3; }
+.ff-broken-text { fill: var(--danger); }
+.ff-legend { display: flex; gap: 1.2em; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 0 0 8px; }
+

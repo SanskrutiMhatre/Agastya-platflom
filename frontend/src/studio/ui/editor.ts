@@ -618,9 +618,12 @@ export class DocumentEditor {
   }
 
   // ------------------------------------------------------------ structure commands
-  insertElementNamed(name: string, prefer: 'after' | 'before' = 'after') {
+  insertElementNamed(name: string, prefer: 'after' | 'before' = 'after', where?: 'inside') {
     const g = this.grammar;
     this.exec(`Insert <${name}>`, (s) => {
+      const into = this.elementSelection;
+      // into the selected element when asked for, or when it is the only place for it
+      if (into && ops.allowedInside(into, g).includes(name) && (where === 'inside' || !ops.findInsertionPoint(into, name, g, prefer))) return ops.insertInside(into, name, g, this.buildNew(name)).sel;
       let pos = s.focus;
       if (this.elementSelection) pos = prefer === 'after' ? ops.after(this.elementSelection) : ops.before(this.elementSelection);
       else if (!ops.isCollapsed(s) && g?.has(name)) {
@@ -842,6 +845,7 @@ export class DocumentEditor {
     const pos = this.currentPos();
     const container = ops.containerElement(pos);
     if (ops.allowsText(container, g) && ops.inlineAllowedAt(ops.normalizePos(pos), name, g)) return true;
+    if (this.elementSelection && ops.allowedInside(this.elementSelection, g).includes(name)) return true;
     const from = this.elementSelection ?? (pos.node.nodeType === 3 ? pos.node.parentNode! : pos.node);
     return !!ops.findInsertionPoint(from, name, g, 'after');
   }
@@ -852,42 +856,9 @@ export class DocumentEditor {
     return this.elementSelection ?? ops.containerElement(this.currentPos());
   }
 
-  /** Elements insertable at the caret, split into inline (at caret) and block (nearby structure) lists. */
-  insertableElements(): { inline: string[]; block: string[] } {
-    const g = this.grammar;
-    if (!g) return { inline: [], block: [] };
-    const pos = ops.normalizePos(this.currentPos());
-    const container = ops.containerElement(pos);
-    const inline: string[] = [];
-    const block = new Set<string>();
-    if (!this.elementSelection && ops.allowsText(container, g) && g.has(container.nodeName)) {
-      const kids = elementChildren(container);
-      let idx = 0;
-      for (const k of kids) if (k.compareDocumentPosition(pos.node) & Node.DOCUMENT_POSITION_FOLLOWING || k === pos.node) idx++;
-      if (pos.node.nodeType === 1 && pos.node === container) idx = kids.filter((k) => nodeIndex(k) < pos.offset).length;
-      inline.push(...g.allowedAt(container.nodeName, kids.map((k) => k.nodeName), Math.min(idx, kids.length)));
-    }
-    // structural: positions around the current element chain
-    let child: Element | null = this.elementSelection ?? container;
-    let parent = child?.parentNode as Element | null;
-    if (this.elementSelection === null && !ops.allowsText(container, g) && pos.node === container) {
-      const kids = elementChildren(container);
-      const idx = kids.filter((k) => nodeIndex(k) < pos.offset).length;
-      g.allowedAt(container.nodeName, kids.map((k) => k.nodeName), idx).forEach((n) => block.add(n));
-    }
-    let depth = 0;
-    while (child && parent && parent.nodeType === 1 && depth < 6) {
-      if (g.has(parent.nodeName)) {
-        const kids = elementChildren(parent);
-        const i = kids.indexOf(child);
-        g.allowedAt(parent.nodeName, kids.map((k) => k.nodeName), i + 1).forEach((n) => block.add(n));
-      }
-      if (parent.nodeName === 'content') break;
-      child = parent;
-      parent = parent.parentNode as Element | null;
-      depth++;
-    }
-    return { inline: inline.sort(), block: [...block].filter((n) => !inline.includes(n)).sort() };
+  /** Elements insertable here by the schema: into the selected element, into the text at the caret, or beside the current structure. */
+  insertableElements(): ops.Insertable {
+    return ops.insertableAt(this.currentPos(), this.elementSelection, this.grammar);
   }
 
   // ------------------------------------------------------------ attributes

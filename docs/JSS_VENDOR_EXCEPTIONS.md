@@ -447,3 +447,28 @@ list of both divider layouts follows it. `engine/config.js`: sends it from `layo
 **Regression tests.** `backend/test/jss-landscape.test.js` (the contents depth test).
 
 **To undo.** Remove the parameter, restore `select="section"` in the two lists and delete the line in `config.js`.
+
+## Exception: "parts table with the reference sheet's columns" (2026-12-09, owner's request: the illustrated parts table must match the sheet)
+
+**Reason.** The owner supplied a reference sheet of an illustrated parts table and asked that the editor and the printed table match it exactly: Fig,
+Fig Var., Item, Units per assembly / Unit of issue, NCAGE, Part No. / NATO stock No., Indenture (an X in the column of the part's level), Nomenclature,
+Model Version, ICY.
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/ipd.xsl`: the column definitions and heading of `ipd-parts-table`, the cells written by the
+`catalogSeqNumber` template for `ipd-table`, and a new named template `ipd-level-cells` (five level columns; an X in the part's own, the digit itself in
+the last when the level is deeper than five). Fig Var. is the row's `@figureNumberVariant`; Model Version and ICY are left empty for filling in by hand.
+
+**Isolation.** Only illustrated parts data modules; the parts, their order and the figure pairing are unchanged. The Studio's Design view and quick PDF
+draw the same columns from `frontend/src/studio/core/ipdModel.ts`.
+
+**Regression tests.** `backend/test/ipd-layout.test.js`, `backend/test/pdf-multi-ipd.test.js`, `frontend/src/studio/__tests__/ipdEditor.test.ts`.
+
+## Exception: "the whole Yes / No answer is a link" (2026-12-14, owner's request: click an answer to go to its step)
+
+**Reason.** In a published fault isolation only the words "Step n" of an answer were a link. The owner asked that clicking the answer itself ("Yes: Go to Step 3.") moves to that step.
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/fault.xsl`: the named template `isolation.procedure.question`; the `fo:basic-link` now holds the answer word and the whole "Go to Step n." text. An answer with no target, or one that leads to the closing requirements, prints as before.
+
+**Isolation.** Only fault isolation data modules, only answers with a `nextActionRefId` that names an element of the module.
+
+**Regression test.** `backend/test/fault-links.test.js` (fails on the former stylesheet).

@@ -23,7 +23,31 @@ export function groupsOf(catalog: Element): CatalogGroups {
   return { figures, others };
 }
 
-export interface PartValues { item: string; indenture: string; variant: string; partNumber: string; manufacturer: string; name: string; quantity: string }
+export interface PartValues { item: string; indenture: string; variant: string; partNumber: string; manufacturer: string; name: string; quantity: string; figureVariant: string; modelVersion: string; icy: string }
+
+/** Model Version and ICY have no attribute in the schema: they are kept as generic part data of the part, under these names. */
+export const GENERIC_MODEL = 'Model Version';
+export const GENERIC_ICY = 'ICY';
+export const isSheetColumn = (name: string | null): boolean => name === GENERIC_MODEL || name === GENERIC_ICY;
+const genericOf = (isn: Element, name: string): string => {
+  const group = kid(isn, 'genericPartDataGroup');
+  const data = group ? kids(group, 'genericPartData').find((d) => d.getAttribute('genericPartDataName') === name) : undefined;
+  return data?.textContent?.trim() ?? '';
+};
+function setGeneric(isn: Element, name: string, value: string): void {
+  const doc = isn.ownerDocument!;
+  let group = kid(isn, 'genericPartDataGroup');
+  let data = group ? kids(group, 'genericPartData').find((d) => d.getAttribute('genericPartDataName') === name) : undefined;
+  if (!value) {
+    if (data && group) { group.removeChild(data); if (!kids(group, 'genericPartData').length) isn.removeChild(group); }
+    return;
+  }
+  if (!group) group = isn.appendChild(createEl(doc, 'genericPartDataGroup')) as Element;
+  if (!data) { data = group.appendChild(createEl(doc, 'genericPartData')) as Element; data.setAttribute('genericPartDataName', name); }
+  let v = kid(data, 'genericPartDataValue');
+  if (!v) v = data.appendChild(createEl(doc, 'genericPartDataValue')) as Element;
+  if (v.textContent !== value) v.textContent = value;
+}
 
 export function partValues(isn: Element): PartValues {
   const row = isn.parentNode as Element;
@@ -33,8 +57,27 @@ export function partValues(isn: Element): PartValues {
     item: row.getAttribute('item') ?? '', indenture: row.getAttribute('indenture') ?? '', variant: isn.getAttribute('itemSeqNumberValue') ?? '',
     partNumber: ref?.getAttribute('partNumberValue') ?? '', manufacturer: ref?.getAttribute('manufacturerCodeValue') ?? '',
     name: descr?.textContent ?? '', quantity: kid(isn, 'quantityPerNextHigherAssy')?.textContent ?? '',
+    figureVariant: row.getAttribute('figureNumberVariant') ?? '', modelVersion: genericOf(isn, GENERIC_MODEL), icy: genericOf(isn, GENERIC_ICY),
   };
 }
+
+/**
+ * The parts table as the owner's reference sheet draws it (2026-12-09): Fig, Fig Var., Item, Units per assembly / Unit of issue, NCAGE,
+ * Part No. / NATO stock No., Indenture (one narrow column per level, an X in the part's own), Nomenclature, Model Version, ICY. The editor, the
+ * quick PDF here and the publishing stylesheet (backend/vendor/pipeline/s1000dtofo/ipd.xsl) all follow it.
+ */
+export const INDENTURE_LEVELS = 5;
+/** Column widths in percent of the table (they add up to 100), in the order Fig ... ICY with the indenture columns after Part No. */
+export const PART_WIDTHS = { fig: 4.5, figVar: 4.5, item: 7, qty: 8, cage: 8, partNo: 16, level: 3.5, name: 22.5, model: 7, icy: 5 };
+/** The cells of the Indenture columns for one level: an X in its own column, the digit itself in the last when it is deeper than the table. */
+export function indentureMarks(indenture: string): string[] {
+  const n = Number(indenture);
+  const at = Number.isInteger(n) && n >= 1 ? Math.min(n, INDENTURE_LEVELS) : 0;
+  return Array.from({ length: INDENTURE_LEVELS }, (_, i) => (i + 1 === at ? (n > INDENTURE_LEVELS ? String(n) : 'X') : ''));
+}
+/** The figure number a catalogue row prints: 01 reads 1; a figure that is not a number is printed as it is. */
+export const figureText = (row: Element): string => { const f = row.getAttribute('figureNumber') ?? ''; return /^\d+$/.test(f) ? String(Number(f)) : f; };
+export const figureVariant = (row: Element): string => row.getAttribute('figureNumberVariant') ?? '';
 
 export const PART_RULES: Array<[keyof PartValues, RegExp, string]> = [
   ['item', /^[A-Z0-9]{3}$/, 'Item: 3 letters or digits (for example 001).'],
@@ -43,6 +86,9 @@ export const PART_RULES: Array<[keyof PartValues, RegExp, string]> = [
   ['partNumber', /^\S.{0,31}$/, 'Part number: 1 to 32 characters.'],
   ['manufacturer', /^[A-Z0-9]{5}$/, 'Manufacturer (CAGE) code: 5 letters or digits.'],
   ['quantity', /^.{1,8}$/, 'Quantity: 1 to 8 characters (a number, AR, REF ...).'],
+  ['figureVariant', /^[A-HJ-NP-Z]?$/, 'Fig Var.: one capital letter (not I or O), or empty.'],
+  ['modelVersion', /^.{0,60}$/, 'Model Version: at most 60 characters.'],
+  ['icy', /^.{0,60}$/, 'ICY: at most 60 characters.'],
 ];
 export const partProblems = (v: PartValues): string[] => PART_RULES.filter(([k, re]) => !re.test(v[k])).map(([, , why]) => why);
 
@@ -65,6 +111,9 @@ export function setPart(isn: Element, v: PartValues): void {
   const row = isn.parentNode as Element;
   row.setAttribute('item', v.item);
   row.setAttribute('indenture', v.indenture);
+  if (v.figureVariant) row.setAttribute('figureNumberVariant', v.figureVariant); else row.removeAttribute('figureNumberVariant');
+  setGeneric(isn, GENERIC_MODEL, v.modelVersion.trim());
+  setGeneric(isn, GENERIC_ICY, v.icy.trim());
   isn.setAttribute('itemSeqNumberValue', v.variant);
   let quantity = kid(isn, 'quantityPerNextHigherAssy');
   if (!quantity) quantity = isn.insertBefore(createEl(doc, 'quantityPerNextHigherAssy'), kid(isn, 'partRef') ?? isn.firstChild) as Element;
@@ -104,7 +153,7 @@ export function addPart(catalog: Element, index: number, manufacturer: string): 
   row.appendChild(isn);
   const after = rows[rows.length - 1] ?? kids(catalog, 'catalogSeqNumber').at(-1);
   catalog.insertBefore(row, after ? after.nextSibling : null);
-  setPart(isn, { item: row.getAttribute('item')!, indenture: '1', variant: '00A', partNumber: 'TBD', manufacturer: manufacturer || '00000', name: '', quantity: '1' });
+  setPart(isn, { item: row.getAttribute('item')!, indenture: '1', variant: '00A', partNumber: 'TBD', manufacturer: manufacturer || '00000', name: '', quantity: '1', figureVariant: '', modelVersion: '', icy: '' });
   descriptionOf(isn);
   return isn;
 }

@@ -17,7 +17,7 @@ import { allowsText } from '../core/ops';
 import { buildGrid, type Cell, type Grid } from '../core/table';
 import { lengthToPt, parseColWidth } from '../core/units';
 import { elementChildren, textOf } from '../core/xml';
-import { groupsOf, partValues } from '../core/ipdModel';
+import { figureText, groupsOf, indentureMarks, INDENTURE_LEVELS, PART_WIDTHS as PW, partValues } from '../core/ipdModel';
 import { dmRefLabel, find, formatDmc, readDmCode } from '../core/s1000d';
 import { buildLabels, type LabelIndex } from '../view/labels';
 import { applicIndex, dmApplicText } from './pdf-applic';
@@ -526,6 +526,18 @@ function renderStep(el: Element, cx: Cx, st: St): PNode[] {
   }];
 }
 
+/** An answer of a fault isolation: "Yes: Go to Step 3." as one link to the step or ending it leads to. */
+function renderAnswer(el: Element, cx: Cx, st: St): PNode[] {
+  const id = el.getAttribute('nextActionRefId');
+  const target = id ? cx.labels.byId.get(id) : undefined;
+  const said = el.nodeName === 'yesAnswer' ? 'Yes' : el.nodeName === 'noAnswer' ? 'No' : textOf(el);
+  let where = 'the next step';
+  if (target?.nodeName === 'isolationStep') where = `Step ${cx.labels.numbers.get(target) ?? ''}`.trim();
+  else if (target?.nodeName === 'isolationProcedureEnd') where = `End ${elementChildren(target.parentNode as Element).filter((c) => c.nodeName === 'isolationProcedureEnd').indexOf(target) + 1}`;
+  const link: Record<string, unknown> = target ? { linkToDestination: idOf(cx, target), color: COLOR.link, decoration: 'underline' } : {};
+  return [{ text: [{ text: `${said}: `, bold: true, ...link }, { text: `Go to ${where}.`, ...link }] as PNode[], lineHeight: LH, margin: margin(st.indent, 0, 0, GAP.cellPara) }];
+}
+
 // ------------------------------------------------------------------ admonitions
 const CHAR_SPACING = 0.55;
 
@@ -663,21 +675,23 @@ function renderFigure(el: Element, cx: Cx, st: St): PNode[] {
 }
 
 // ------------------------------------------------------------------ illustrated parts catalogue
-const PART_HEAD = ['Fig.', 'Item', 'Part number', 'CAGE', 'Nomenclature', 'Qty'];
-const PART_SHARE = [0.08, 0.07, 0.31, 0.1, 0.34, 0.1];
+// the columns of the owner's reference sheet (core/ipdModel.ts): the Indenture heading spans its five level columns
+const PART_HEAD = ['Fig', 'Fig Var.', 'Item', 'Units per assembly/ Unit of issue', 'NCAGE', 'Part No. NATO stock No.', 'Indenture', ...Array(INDENTURE_LEVELS - 1).fill(''), 'Nomenclature', 'Model Version', 'ICY'];
+const PART_SHARE = [PW.fig, PW.figVar, PW.item, PW.qty, PW.cage, PW.partNo, ...Array(INDENTURE_LEVELS).fill(PW.level), PW.name, PW.model, PW.icy].map((p) => p / 100);
+const PART_CENTRED = new Set([0, 1, 2, 3, 4, 6, 7, 8, 9, 10]);
 
 /** A parts table under its figure. The figure's name and the column headings are its header, repeated on every page it runs onto. */
 function partsTable(rows: Element[], caption: string): PNode[] {
   const widths = PART_SHARE.map((s) => Math.round(CONTENT_W * s * 100) / 100);
   const head: PNode[][] = [
     ...(caption ? [[{ text: withFallbackFonts([{ text: caption }]), bold: true, alignment: 'center', colSpan: PART_HEAD.length }, ...PART_HEAD.slice(1).map(() => ({ text: '' }))] as PNode[]] : []),
-    PART_HEAD.map((t) => ({ text: t, bold: true })),
+    PART_HEAD.map((t, i) => ({ text: t, bold: true, alignment: i >= 6 && i < 6 + INDENTURE_LEVELS ? 'center' : 'left', ...(i === 6 ? { colSpan: INDENTURE_LEVELS } : {}) } as PNode)),
   ];
   const body: PNode[][] = [];
   for (const row of rows) {
     for (const isn of elementChildren(row).filter((c) => c.nodeName === 'itemSeqNumber')) {
       const v = partValues(isn);
-      body.push([row.getAttribute('figureNumber') ?? '', `${'.'.repeat(Math.max(0, (Number(v.indenture) || 1) - 1))}${v.item}`, v.partNumber, v.manufacturer, v.name, v.quantity].map((t) => ({ text: withFallbackFonts([{ text: t }]) })));
+      body.push([figureText(row), v.figureVariant, v.item, v.quantity, v.manufacturer, v.partNumber, ...indentureMarks(v.indenture), v.name, v.modelVersion, v.icy].map((t, i) => ({ text: withFallbackFonts([{ text: t }]), alignment: PART_CENTRED.has(i) ? 'center' : 'left' } as PNode)));
     }
   }
   if (!body.length) body.push([{ text: 'No parts listed', colSpan: PART_HEAD.length }, ...PART_HEAD.slice(1).map(() => ({ text: '' }))] as PNode[]);
@@ -1009,6 +1023,12 @@ function renderElementBody(el: Element, cx: Cx, st: St): PNode[] {
     case 'crewDrillStep':
     case 'isolationStep':
       return renderStep(el, cx, st);
+    case 'yesAnswer':
+    case 'noAnswer':
+    case 'choice':
+      return renderAnswer(el, cx, st);
+    case 'isolationProcedureEnd':   // a target the answers can link to
+      return [{ stack: elementChildren(el).flatMap((c) => renderElement(c, cx, st)), id: idOf(cx, el) }];
     case 'preliminaryRqmts':
       return [sectionHeading(el, cx, CENTRED[name]), ...renderPreliminary(el, cx)];
     case 'closeRqmts': {

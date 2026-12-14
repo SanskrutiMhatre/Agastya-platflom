@@ -287,6 +287,20 @@ export interface SkeletonOptions {
   depth?: number;
 }
 
+/**
+ * Where the schema makes everything optional, the smallest valid element is an empty box the author can do nothing with. These start with
+ * the content they are written for instead (only names the issue's own content model has).
+ */
+const STARTERS: Record<string, string[]> = {
+  isolationStep: ['action', 'isolationStepQuestion', 'isolationStepAnswer'],
+  isolationStepAnswer: ['yesNoAnswer'],
+  isolationProcedureEnd: ['action'],
+  faultDescr: ['descr'],
+  faultIsolationTest: ['testDescr'],
+  displayText: ['simplePara'],
+  remarks: ['simplePara'],
+};
+
 /** Creates an element with its minimal valid content and required attributes. */
 export function createSkeleton(doc: Document, g: Grammar | null, name: string, opts: SkeletonOptions = {}): Element {
   const el = createEl(doc, name);
@@ -300,7 +314,8 @@ export function createSkeleton(doc: Document, g: Grammar | null, name: string, o
       setAttr(el, a.name, v);
     }
     if (depth < 8) {
-      for (const c of g.requiredChildren(name)) {
+      const starter = STARTERS[name]?.filter((c) => g.childCandidates(name).includes(c));
+      for (const c of starter?.length ? starter : g.requiredChildren(name)) {
         if (c.includes(':')) continue;
         el.appendChild(createSkeleton(doc, g, c, { ...opts, depth: depth + 1 }));
       }
@@ -888,6 +903,78 @@ export function insertNodeAt(pos: ModelPos, node: Node): void {
   } else {
     pos.node.insertBefore(node, pos.node.childNodes[pos.offset] ?? null);
   }
+}
+
+/** What the content rules let into `el` as it stands (at any position). */
+export function allowedInside(el: Element, g: Grammar | null): string[] {
+  if (!g || !g.has(el.nodeName)) return [];
+  const names = childNames(el);
+  const out = new Set<string>();
+  for (let i = 0; i <= names.length; i++) for (const n of g.allowedAt(el.nodeName, names, i)) out.add(n);
+  return [...out].sort();
+}
+
+/** Inserts `name` inside `el`, at the last position the content rules accept. */
+export function insertInside(el: Element, name: string, g: Grammar | null, made?: Element): InsertResult {
+  const kids = elementChildren(el);
+  let at = kids.length;
+  while (at >= 0 && !canInsertAt(g, el, at, name)) at--;
+  if (at < 0) throw new OpError(`<${name}> is not allowed in <${el.nodeName}>`);
+  const child = made ?? createSkeleton(el.ownerDocument!, g, name);
+  el.insertBefore(child, kids[at] ?? null);
+  const tb = firstTextBlock(child, g);
+  const sel = tb ? caret(startOf(tb, g)) : { anchor: after(child), focus: after(child), element: child };
+  return { element: child, sel };
+}
+
+export interface Insertable {
+  /** into the selected element */ inside: string[];
+  /** into the text at the caret */ inline: string[];
+  /** as an element of its own beside the current one or one of its parents */ block: string[];
+}
+
+/** What may be inserted at this place, by the content rules of the document's schema. */
+export function insertableAt(pos: ModelPos, selected: Element | null, g: Grammar | null): Insertable {
+  if (!g) return { inside: [], inline: [], block: [] };
+  pos = normalizePos(pos);
+  const container = containerElement(pos);
+  const inside = selected ? allowedInside(selected, g) : [];
+  const inline: string[] = [];
+  const block = new Set<string>();
+  if (!selected && allowsText(container, g) && g.has(container.nodeName)) {
+    const kids = elementChildren(container);
+    let idx = 0;
+    for (const k of kids) if (k.compareDocumentPosition(pos.node) & Node.DOCUMENT_POSITION_FOLLOWING || k === pos.node) idx++;
+    if (pos.node.nodeType === 1 && pos.node === container) idx = countElementsBefore(container, pos.offset);
+    inline.push(...g.allowedAt(container.nodeName, kids.map((k) => k.nodeName), Math.min(idx, kids.length)));
+  }
+  // structural: positions around the current element chain
+  let child: Element | null = selected ?? container;
+  let parent = child?.parentNode as Element | null;
+  if (!selected && !allowsText(container, g) && pos.node === container && g.has(container.nodeName)) {
+    g.allowedAt(container.nodeName, childNames(container), countElementsBefore(container, pos.offset)).forEach((n) => block.add(n));
+  }
+  let depth = 0;
+  while (child && parent && parent.nodeType === 1 && depth < 6) {
+    if (g.has(parent.nodeName)) {
+      const kids = elementChildren(parent);
+      g.allowedAt(parent.nodeName, kids.map((k) => k.nodeName), kids.indexOf(child) + 1).forEach((n) => block.add(n));
+    }
+    if (parent.nodeName === 'content') break;
+    child = parent;
+    parent = parent.parentNode as Element | null;
+    depth++;
+  }
+  return { inside, inline: inline.sort(), block: [...block].filter((n) => !inline.includes(n)).sort() };
+}
+
+/** Every element a data module of this schema can hold. */
+export function reachableElements(g: Grammar, from = 'dmodule'): string[] {
+  const seen = new Set<string>([from]);
+  const queue = [from];
+  while (queue.length) for (const c of g.childCandidates(queue.shift()!)) if (g.has(c) && !seen.has(c)) { seen.add(c); queue.push(c); }
+  seen.delete(from);
+  return [...seen].sort((a, b) => a.localeCompare(b));
 }
 
 export interface InsertResult {

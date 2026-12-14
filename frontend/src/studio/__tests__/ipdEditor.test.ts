@@ -39,7 +39,8 @@ describe('illustrated parts catalogue', () => {
       catalog.insertBefore(figure(doc, 'Pump', 'ICN-A'), first);
       expect(groupsOf(catalog).figures[0].rows).toHaveLength(1);           // one figure: its rows
       const bolt = addPart(catalog, 0, 'F6117');
-      setPart(bolt, { item: '002', indenture: '2', variant: '00A', partNumber: 'BOLT-8', manufacturer: 'F6117', name: 'Bolt', quantity: '4' });
+      setPart(bolt, { item: '002', indenture: '2', variant: '00A', partNumber: 'BOLT-8', manufacturer: 'F6117', name: 'Bolt', quantity: '4', figureVariant: 'A', modelVersion: 'Mk 2', icy: 'Y1' });
+      expect(partValues(bolt)).toMatchObject({ figureVariant: 'A', modelVersion: 'Mk 2', icy: 'Y1' });   // the sheet's columns survive a write and a read
       expect(validate(issue, doc)).toBe('');
       // a second illustration: the parts already there stay with the first
       catalog.insertBefore(figure(doc, 'Motor', 'ICN-B'), catalog.getElementsByTagName('catalogSeqNumber')[0]);
@@ -71,7 +72,7 @@ describe('illustrated parts catalogue', () => {
   }
 
   it('says what is wrong with a part before anything is written', () => {
-    expect(partProblems({ item: '1', indenture: '0', variant: 'A', partNumber: ' ', manufacturer: 'X', name: '', quantity: '' })).toHaveLength(6);
+    expect(partProblems({ item: '1', indenture: '0', variant: 'A', partNumber: ' ', manufacturer: 'X', name: '', quantity: '', figureVariant: 'I', modelVersion: '', icy: '' })).toHaveLength(7);   // Fig Var. is a letter other than I and O
   });
 
   it('draws each illustration with its own table in the Design view; the Tags view stays as the elements are', () => {

@@ -204,27 +204,35 @@
     <fo:block space-before="10pt">
       <fo:table xsl:use-attribute-sets="ipd-table">
         <!-- Column definitions -->
-        <fo:table-column column-width="8%"/>   <!-- FIG -->
-        <fo:table-column column-width="7%"/>   <!-- ITEM -->
-        <fo:table-column column-width="35%"/>  <!-- PART NUMBER -->
-        <fo:table-column column-width="6%"/>   <!-- CAGE -->
-        <fo:table-column column-width="34%"/>  <!-- NOMENCLATURE -->
-        <fo:table-column column-width="10%"/> <!-- QTY -->
+        <fo:table-column column-width="4.5%"/>   <!-- Fig -->
+        <fo:table-column column-width="4.5%"/>   <!-- Fig Var. -->
+        <fo:table-column column-width="7%"/>   <!-- Item -->
+        <fo:table-column column-width="8%"/>   <!-- Units per assembly / Unit of issue -->
+        <fo:table-column column-width="8%"/>   <!-- NCAGE -->
+        <fo:table-column column-width="16%"/>  <!-- Part No. / NATO stock No. -->
+        <fo:table-column column-width="3.5%" number-columns-repeated="5"/>   <!-- Indenture: one column per level -->
+        <fo:table-column column-width="22.5%"/> <!-- Nomenclature -->
+        <fo:table-column column-width="7%"/>   <!-- Model Version -->
+        <fo:table-column column-width="5%"/>   <!-- ICY -->
         <fo:table-header>
           <xsl:if test="$caption != ''">
             <fo:table-row keep-with-next="always">
-              <fo:table-cell xsl:use-attribute-sets="ipd-header-cell" number-columns-spanned="6">
+              <fo:table-cell xsl:use-attribute-sets="ipd-header-cell" number-columns-spanned="14">
                 <fo:block><xsl:value-of select="$caption"/></fo:block>
               </fo:table-cell>
             </fo:table-row>
           </xsl:if>
           <fo:table-row keep-with-next="always">
-            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>FIG.</fo:block></fo:table-cell>
-            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>ITEM</fo:block></fo:table-cell>
-            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>PART NUMBER</fo:block></fo:table-cell>
-            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>CAGE</fo:block></fo:table-cell>
-            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>NOMENCLATURE</fo:block></fo:table-cell>
-            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>QTY</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Fig</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Fig Var.</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Item</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Units per assembly/ Unit of issue</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>NCAGE</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Part No.</fo:block><fo:block>NATO stock No.</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell" number-columns-spanned="5" display-align="center"><fo:block>Indenture</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Nomenclature</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>Model Version</fo:block></fo:table-cell>
+            <fo:table-cell xsl:use-attribute-sets="ipd-header-cell"><fo:block>ICY</fo:block></fo:table-cell>
           </fo:table-row>
         </fo:table-header>
         <fo:table-body>
@@ -234,7 +242,7 @@
             </xsl:when>
             <xsl:otherwise>
               <fo:table-row>
-                <fo:table-cell xsl:use-attribute-sets="ipd-cell-center" number-columns-spanned="6"><fo:block>No parts listed.</fo:block></fo:table-cell>
+                <fo:table-cell xsl:use-attribute-sets="ipd-cell-center" number-columns-spanned="14"><fo:block>No parts listed.</fo:block></fo:table-cell>
               </fo:table-row>
             </xsl:otherwise>
           </xsl:choose>
@@ -274,43 +282,44 @@
     
     <xsl:for-each select="itemSeqNumber">
       <fo:table-row keep-together.within-page="always">
-        <!-- FIG column -->
+        <!-- Fig, Fig Var., Item and Units per assembly -->
         <fo:table-cell xsl:use-attribute-sets="ipd-cell-center">
           <fo:block>
-            <xsl:value-of select="$fig-num"/>
+            <xsl:choose>
+              <xsl:when test="string(number($fig-num)) != 'NaN'"><xsl:value-of select="number($fig-num)"/></xsl:when>
+              <xsl:otherwise><xsl:value-of select="$fig-num"/></xsl:otherwise>
+            </xsl:choose>
           </fo:block>
         </fo:table-cell>
-        
-        <!-- ITEM column with indenture -->
+        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center"><fo:block><xsl:value-of select="../@figureNumberVariant"/></fo:block></fo:table-cell>
+        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center"><fo:block><xsl:value-of select="$item-num"/></fo:block></fo:table-cell>
+        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center"><fo:block><xsl:value-of select="quantityPerNextHigherAssy"/></fo:block></fo:table-cell>
+
+        <!-- NCAGE column -->
         <fo:table-cell xsl:use-attribute-sets="ipd-cell-center">
-          <fo:block>
-            <xsl:call-template name="ipd-indenture">
-              <xsl:with-param name="level" select="$indenture"/>
-            </xsl:call-template>
-            <xsl:value-of select="$item-num"/>
+          <fo:block font-family="{$monospace-stack}">
+            <xsl:value-of select="partRef/@manufacturerCodeValue"/>
           </fo:block>
         </fo:table-cell>
-        
+
         <!-- PART NUMBER column -->
         <fo:table-cell xsl:use-attribute-sets="ipd-cell">
           <fo:block font-family="{$monospace-stack}">
             <xsl:value-of select="partRef/@partNumberValue"/>
           </fo:block>
           <!-- Show generic part data if present -->
-          <xsl:if test="genericPartDataGroup/genericPartData">
+          <xsl:if test="genericPartDataGroup/genericPartData[not(@genericPartDataName = 'Model Version' or @genericPartDataName = 'ICY')]">
             <fo:block font-size="7pt" font-style="italic" color="#666666">
-              <xsl:value-of select="genericPartDataGroup/genericPartData/@genericPartDataName"/>
+              <xsl:value-of select="genericPartDataGroup/genericPartData[not(@genericPartDataName = 'Model Version' or @genericPartDataName = 'ICY')]/@genericPartDataName"/>
             </fo:block>
           </xsl:if>
         </fo:table-cell>
         
-        <!-- CAGE column -->
-        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center">
-          <fo:block font-family="{$monospace-stack}">
-            <xsl:value-of select="partRef/@manufacturerCodeValue"/>
-          </fo:block>
-        </fo:table-cell>
-        
+        <!-- Indenture: an X in the column of the part's own level (the digit in the last when it is deeper) -->
+        <xsl:call-template name="ipd-level-cells">
+          <xsl:with-param name="level" select="number($indenture)"/>
+        </xsl:call-template>
+
         <!-- NOMENCLATURE column -->
         <fo:table-cell xsl:use-attribute-sets="ipd-cell">
           <fo:block>
@@ -320,12 +329,9 @@
           </fo:block>
         </fo:table-cell>
         
-        <!-- QTY column -->
-        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center">
-          <fo:block>
-            <xsl:value-of select="quantityPerNextHigherAssy"/>
-          </fo:block>
-        </fo:table-cell>
+        <!-- Model Version and ICY: generic part data of the part under those names -->
+        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center"><fo:block><xsl:text> </xsl:text><xsl:value-of select="genericPartDataGroup/genericPartData[@genericPartDataName = 'Model Version']/genericPartDataValue"/></fo:block></fo:table-cell>
+        <fo:table-cell xsl:use-attribute-sets="ipd-cell-center"><fo:block><xsl:text> </xsl:text><xsl:value-of select="genericPartDataGroup/genericPartData[@genericPartDataName = 'ICY']/genericPartDataValue"/></fo:block></fo:table-cell>
       </fo:table-row>
     </xsl:for-each>
   </xsl:template>
@@ -333,6 +339,26 @@
   <!-- ==================================================================== -->
   <!--                    INDENTURE INDICATOR                                -->
   <!-- ==================================================================== -->
+  <xsl:template name="ipd-level-cells">
+    <xsl:param name="level"/>
+    <xsl:param name="n" select="1"/>
+    <xsl:if test="$n &lt;= 5">
+      <fo:table-cell xsl:use-attribute-sets="ipd-cell-center" padding="2pt 0pt">
+        <fo:block font-weight="bold" text-decoration="underline">
+          <xsl:choose>
+            <xsl:when test="$level = $n and $n &lt; 5"><xsl:text>X</xsl:text></xsl:when>
+            <xsl:when test="$n = 5 and $level &gt;= 5"><xsl:choose><xsl:when test="$level = 5"><xsl:text>X</xsl:text></xsl:when><xsl:otherwise><xsl:value-of select="$level"/></xsl:otherwise></xsl:choose></xsl:when>
+            <xsl:otherwise><xsl:text> </xsl:text></xsl:otherwise>
+          </xsl:choose>
+        </fo:block>
+      </fo:table-cell>
+      <xsl:call-template name="ipd-level-cells">
+        <xsl:with-param name="level" select="$level"/>
+        <xsl:with-param name="n" select="$n + 1"/>
+      </xsl:call-template>
+    </xsl:if>
+  </xsl:template>
+
   <xsl:template name="ipd-indenture">
     <xsl:param name="level"/>
     <xsl:if test="$level and $level > 1">

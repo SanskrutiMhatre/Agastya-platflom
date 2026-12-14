@@ -186,6 +186,16 @@ export function renderRequirementSection(r: Renderer, el: Element, heading: stri
 /** What stands under an element of a procedure besides its content: the buttons that extend it, and the end of the data module. */
 export function procedureFooter(r: Renderer, el: Element): HTMLElement | null {
   const name = el.nodeName;
+  if (name === 'isolationMainProcedure') {
+    const bar = r.gen('div', 'x-proc-bar');
+    bar.append(procButton(r, '+ Add yes / no question', 'fault-step'), procButton(r, '+ Add ending', 'fault-end'), procButton(r, 'Show as flowchart', 'fault-flow'));
+    return bar;
+  }
+  if (name === 'isolationStep' || name === 'isolationProcedureEnd') {   // more to do in this step: a further action (before its question)
+    const bar = r.gen('div', 'x-proc-bar x-fault-bar');
+    bar.append(procButton(r, '+ Add action', 'fault-action', {}, 'x-proc-missing'));
+    return bar;
+  }
   if (name === 'preliminaryRqmts') {
     const missing = OPTIONAL_PRELIM.filter((k) => !child(el, k.name) && r.allows(el.nodeName, k.name));
     if (!missing.length) return null;
@@ -221,6 +231,31 @@ export function procedureHead(r: Renderer, el: Element): HTMLElement | null {
 }
 
 /** The controls of one step of the main procedure. */
+/** A step or an ending of a fault isolation as the author knows it. */
+export function faultTargetLabel(el: Element): string {
+  const said = (n: string): string => (child(el, n)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const text = said('isolationStepQuestion') || said('action') || said('title');
+  const cards = el.parentNode ? Array.from(el.parentNode.childNodes).filter((n) => n.nodeName === 'isolationStep' || n.nodeName === 'isolationProcedureEnd') : [];   // the numbers on the cards
+  return `${cards.indexOf(el) + 1}. ${el.nodeName === 'isolationStep' ? 'Step' : 'End'}: ${text ? (text.length > 48 ? `${text.slice(0, 47)}…` : text) : el.getAttribute('id') ?? ''}`;
+}
+
+/** Where an answer of a fault isolation leads, as a button that changes it. */
+export function answerTarget(r: Renderer, el: Element): HTMLElement | null {
+  if (el.nodeName !== 'yesAnswer' && el.nodeName !== 'noAnswer' && el.nodeName !== 'choice') return null;
+  const id = el.getAttribute('nextActionRefId');
+  const to = id ? Array.from(el.ownerDocument.getElementsByTagName('*')).find((e) => e.getAttribute('id') === id) : undefined;
+  return procButton(r, to ? faultTargetLabel(to) : id ? `Missing: ${id}` : 'Choose where it leads…', 'answer-target', {}, 'x-proc-target');
+}
+
+/** Move and remove for a question or an ending of a fault isolation. */
+export function faultControls(r: Renderer, el: Element): HTMLElement | null {
+  if (el.nodeName !== 'isolationStep' && el.nodeName !== 'isolationProcedureEnd') return null;
+  const what = el.nodeName === 'isolationStep' ? 'question' : 'ending';
+  const box = r.gen('span', 'x-proc-step-tools');
+  box.append(icon(r, '↑', `Move this ${what} up`, 'up'), icon(r, '↓', `Move this ${what} down`, 'down'), icon(r, '✕', `Remove this ${what}`, 'fault-remove'));
+  return box;
+}
+
 export function stepControls(r: Renderer, el: Element): HTMLElement | null {
   if (el.nodeName !== 'proceduralStep') return null;
   let top: Node | null = el.parentNode;
