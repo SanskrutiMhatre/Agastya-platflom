@@ -27,7 +27,7 @@ export interface GatePass {
 }
 
 /**
- * `allowRuleBreaks`: let a build go ahead when the ONLY thing wrong is that a module breaks a business rule (BREX). Schema errors, unusable BREX files and bad references are never let through, and a release is always checked strictly.
+ * `allowRuleBreaks`: let a build go ahead when the ONLY thing wrong is that a module breaks a business rule (BREX) or, in a DRAFT (`waivable`), does not match its schema / has unresolved applicability references (each is returned as a rule break, nothing is edited). Malformed XML, unjudged modules, unusable BREX files and bad references are never let through, and a release is always checked strictly.
  * `waivable`: the caller is a DRAFT build (a PDF of unreleased work or a one-module preview), so a recorded waiver may stand in for a BREX the project lacks.
  * A release request or approval never sets it.
  */

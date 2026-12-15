@@ -472,3 +472,31 @@ draw the same columns from `frontend/src/studio/core/ipdModel.ts`.
 **Isolation.** Only fault isolation data modules, only answers with a `nextActionRefId` that names an element of the module.
 
 **Regression test.** `backend/test/fault-links.test.js` (fails on the former stylesheet).
+
+## Exception: "task duration and alternative steps are printed" (2026-12-14, owner's request: nothing of the data may be missing from the PDF)
+
+**Reason.** A real S1000D package (the CIWS user handbook) holds `productionMaintData/taskDuration` (the task's start-up, procedure and close-up times) and `proceduralStepAlts` (alternative steps). The stylesheets had no template for either, so the build log said "Unmapped elements (content dropped)" and the PDF simply left them out.
+
+**Affected files (two).** `backend/vendor/pipeline/s1000dtofo/requirements.xsl`: new template `productionMaintData` (a "Task duration" table in the same style as "Required persons"; `preliminaryRqmts` already applied it). `backend/vendor/pipeline/s1000dtofo/proced.xsl`: new template `proceduralStepAlts` (its steps print in place through the existing `proceduralStep` templates). Nothing existing is edited.
+
+**Isolation.** Only modules that contain one of the two elements; every other module's output is unchanged.
+
+**Check.** Preview of `DMC-GNT-A-05-40-01-7AA-913A-D_001-00_EN-IN.xml` prints its alternative-step schedule.
+
+## Exception: "a table wider than the page is fitted to it" (2026-12-14, owner's request: tables ran past the right margin and were cut off)
+
+**Reason.** Authored CALS tables with absolute column widths (for example 0.5 in + 2.2 in + 4 in = 170.2 mm) are wider than the text area beside the table indent (A4: 210 - 25 - 15 - 20 = 150 mm), so the right-hand column ran off the page.
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/tables.xsl`: the `tgroup` and `colspec` templates, plus helper templates `mm-of-number`, `mm-of`, `column-sum`, `column-fit`. When EVERY column has an absolute width (in, mm, cm, pt, pc, px) and their sum is more than the text area, all widths are multiplied by one common factor, so the proportions are kept and the table ends at the margin.
+
+**Isolation.** A table that fits, a table with proportional (`*`) or missing widths, and a table in a landscape (`orient="land"`) part are not touched.
+
+**Check.** The CIWS user handbook, Tables 2 and 5 (`DMC-GNT-A-0A-02-00-00A-030A-D`, `DMC-GNT-A-B4-20-03-00A-040A-A`) now end at the right margin.
+
+## Exception: "a module code inside a table cell can wrap" (2026-12-14, owner's request: find and fix table problems in the handbook)
+
+**Reason.** A dmRef code such as `GNT-A-05-40-02-6BA-913A-D` in a narrow table cell offers FOP no line break between two digits around a hyphen, so it ran through the cell border (page 811 of the CIWS handbook).
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/refs.xsl`: template `dmref-label` (the form without a title) and a new helper `break-after-hyphen`. Inside an `entry` a zero-width space (never printed) follows each hyphen of the code.
+
+**Isolation.** Only a dmRef code printed inside a table cell; everywhere else the text is unchanged.

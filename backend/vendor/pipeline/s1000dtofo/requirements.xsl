@@ -557,4 +557,42 @@
     </xsl:choose>
   </xsl:template>
 
+  <!-- ==================================================================== -->
+  <!--   PRODUCTION MAINTENANCE DATA (task duration)                         -->
+  <!--   AGASTYA: was not printed at all ("Unmapped elements" in the build log). -->
+  <!-- ==================================================================== -->
+  <xsl:template match="productionMaintData">
+    <xsl:if test="taskDuration">
+      <fo:block>
+        <fo:block xsl:use-attribute-sets="sidehead0">Task duration</fo:block>
+        <fo:block padding-top="{$standard-leading}">
+          <fo:table xsl:use-attribute-sets="req-table">
+            <fo:table-column column-width="proportional-column-width(1)"/>
+            <fo:table-column column-width="proportional-column-width(1)"/>
+            <fo:table-column column-width="proportional-column-width(1)"/>
+            <fo:table-column column-width="proportional-column-width(1)"/>
+            <fo:table-header font-weight="bold">
+              <fo:table-row>
+                <fo:table-cell xsl:use-attribute-sets="req-header-cell"><fo:block>Start-up</fo:block></fo:table-cell>
+                <fo:table-cell xsl:use-attribute-sets="req-header-cell"><fo:block>Procedure</fo:block></fo:table-cell>
+                <fo:table-cell xsl:use-attribute-sets="req-header-cell"><fo:block>Close-up</fo:block></fo:table-cell>
+                <fo:table-cell xsl:use-attribute-sets="req-header-cell"><fo:block>Unit</fo:block></fo:table-cell>
+              </fo:table-row>
+            </fo:table-header>
+            <fo:table-body>
+              <xsl:for-each select="taskDuration">
+                <fo:table-row>
+                  <fo:table-cell xsl:use-attribute-sets="req-body-cell"><fo:block><xsl:value-of select="@startupDuration"/></fo:block></fo:table-cell>
+                  <fo:table-cell xsl:use-attribute-sets="req-body-cell"><fo:block><xsl:value-of select="@procedureDuration"/></fo:block></fo:table-cell>
+                  <fo:table-cell xsl:use-attribute-sets="req-body-cell"><fo:block><xsl:value-of select="@closeupDuration"/></fo:block></fo:table-cell>
+                  <fo:table-cell xsl:use-attribute-sets="req-body-cell"><fo:block><xsl:value-of select="@unitOfMeasure"/></fo:block></fo:table-cell>
+                </fo:table-row>
+              </xsl:for-each>
+            </fo:table-body>
+          </fo:table>
+        </fo:block>
+      </fo:block>
+    </xsl:if>
+  </xsl:template>
+
 </xsl:stylesheet>

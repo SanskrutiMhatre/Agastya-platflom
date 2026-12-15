@@ -220,9 +220,19 @@
         <xsl:otherwise><xsl:value-of select="$declared"/></xsl:otherwise>
       </xsl:choose>
     </xsl:variable>
+    <!-- AGASTYA: authored absolute column widths (0.5in + 2.2in + 4in = 170.2 mm) that together are wider than the text area
+         ran past the right margin and were cut off. When EVERY column has an absolute width and their sum does not fit, the
+         widths are scaled down by one common factor (their proportions are kept); a table that fits is untouched. -->
+    <xsl:variable name="fit">
+      <xsl:call-template name="column-fit">
+        <xsl:with-param name="specs" select="colspec"/>
+      </xsl:call-template>
+    </xsl:variable>
     <fo:table xsl:use-attribute-sets="table-bordered" table-omit-header-at-break="false"
         end-indent="0pt">
-      <xsl:apply-templates select="colspec"/>
+      <xsl:apply-templates select="colspec">
+        <xsl:with-param name="fit" select="$fit"/>
+      </xsl:apply-templates>
       <xsl:call-template name="filler-columns">
         <xsl:with-param name="n" select="number($widest) - $declared"/>
       </xsl:call-template>
@@ -252,9 +262,77 @@
   <!--                         COLUMN SPEC                                   -->
   <!-- ==================================================================== -->
   <xsl:template match="colspec">
+    <xsl:param name="fit" select="1"/>
     <fo:table-column>
-      <xsl:apply-templates select="@colwidth"/>
+      <xsl:choose>
+        <xsl:when test="number($fit) &lt; 1 and @colwidth">
+          <xsl:attribute name="column-width">
+            <xsl:call-template name="mm-of"><xsl:with-param name="v" select="@colwidth"/><xsl:with-param name="scale" select="number($fit)"/></xsl:call-template>
+          </xsl:attribute>
+        </xsl:when>
+        <xsl:otherwise><xsl:apply-templates select="@colwidth"/></xsl:otherwise>
+      </xsl:choose>
     </fo:table-column>
+  </xsl:template>
+  <!-- A length (in, mm, cm, pt, pc, px) in millimetres, or NaN for anything else (a proportional width, no unit). -->
+  <xsl:template name="mm-of-number">
+    <xsl:param name="v"/>
+    <xsl:variable name="s" select="normalize-space($v)"/>
+    <xsl:variable name="unit" select="substring($s, string-length($s) - 1)"/>
+    <xsl:variable name="n" select="number(substring($s, 1, string-length($s) - 2))"/>
+    <xsl:choose>
+      <xsl:when test="contains($s, '*') or string($n) = 'NaN'">NaN</xsl:when>
+      <xsl:when test="$unit = 'in'"><xsl:value-of select="$n * 25.4"/></xsl:when>
+      <xsl:when test="$unit = 'mm'"><xsl:value-of select="$n"/></xsl:when>
+      <xsl:when test="$unit = 'cm'"><xsl:value-of select="$n * 10"/></xsl:when>
+      <xsl:when test="$unit = 'pt'"><xsl:value-of select="$n * 0.352778"/></xsl:when>
+      <xsl:when test="$unit = 'pc'"><xsl:value-of select="$n * 4.233333"/></xsl:when>
+      <xsl:when test="$unit = 'px'"><xsl:value-of select="$n * 0.264583"/></xsl:when>
+      <xsl:otherwise>NaN</xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+  <xsl:template name="mm-of">
+    <xsl:param name="v"/>
+    <xsl:param name="scale" select="1"/>
+    <xsl:variable name="mm"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$v"/></xsl:call-template></xsl:variable>
+    <xsl:value-of select="concat(format-number(number($mm) * $scale, '0.###'), 'mm')"/>
+  </xsl:template>
+  <!-- Sum of the absolute widths of the colspecs from position $i on (NaN as soon as one column has none). -->
+  <xsl:template name="column-sum">
+    <xsl:param name="specs"/>
+    <xsl:param name="i" select="1"/>
+    <xsl:param name="acc" select="0"/>
+    <xsl:choose>
+      <xsl:when test="$i &gt; count($specs)"><xsl:value-of select="$acc"/></xsl:when>
+      <xsl:otherwise>
+        <xsl:variable name="mm"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$specs[$i]/@colwidth"/></xsl:call-template></xsl:variable>
+        <xsl:choose>
+          <xsl:when test="string(number($mm)) = 'NaN'">NaN</xsl:when>
+          <xsl:otherwise>
+            <xsl:call-template name="column-sum">
+              <xsl:with-param name="specs" select="$specs"/>
+              <xsl:with-param name="i" select="$i + 1"/>
+              <xsl:with-param name="acc" select="$acc + number($mm)"/>
+            </xsl:call-template>
+          </xsl:otherwise>
+        </xsl:choose>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+  <!-- The factor (at most 1) that makes the colspec widths fit the text area beside the table indent; 1 when they fit or cannot be judged. -->
+  <xsl:template name="column-fit">
+    <xsl:param name="specs"/>
+    <xsl:variable name="total"><xsl:call-template name="column-sum"><xsl:with-param name="specs" select="$specs"/></xsl:call-template></xsl:variable>
+    <xsl:variable name="page"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$page-width"/></xsl:call-template></xsl:variable>
+    <xsl:variable name="m1"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$margin-inner"/></xsl:call-template></xsl:variable>
+    <xsl:variable name="m2"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$margin-outer"/></xsl:call-template></xsl:variable>
+    <xsl:variable name="ind"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$table.indent"/></xsl:call-template></xsl:variable>
+    <xsl:variable name="avail" select="number($page) - number($m1) - number($m2) - number($ind)"/>
+    <xsl:choose>
+      <xsl:when test="count($specs) = 0 or string(number($total)) = 'NaN' or string($avail) = 'NaN' or number($total) &lt;= 0 or ancestor::*[@orient = 'land']">1</xsl:when>
+      <xsl:when test="number($total) &gt; $avail + 0.5"><xsl:value-of select="$avail div number($total)"/></xsl:when>
+      <xsl:otherwise>1</xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
   <xsl:template match="@colwidth">
     <xsl:attribute name="column-width">

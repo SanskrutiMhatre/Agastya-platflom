@@ -147,6 +147,18 @@ test('a graphic entity that points outside the package (URL, absolute path, pare
   assert.ok(!scanPackage([{ name: dmFile(A), bytes: Buffer.from(fine) }]).findings.some((x) => x.id === 'entity-external-target'), 'a relative path inside the package is fine');
 });
 
+test('a "../Media/<file>" graphic target that stays inside the package and names a shipped file is flattened, not refused', () => {
+  const A = 'TST-A-10-00-00-00A-040A-D';
+  const entry = (target) => [{ name: 'project/csdb/' + dmFile(A), bytes: Buffer.from(dm({ dmc: A, entities: [{ name: 'ICN-TST-X', target }] })) }];
+  const png = { name: 'project/Media/ICN-TST-X.png', bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]) };
+  const ok = scanPackage([...entry('../Media/ICN-TST-X.png'), png]);
+  assert.ok(!ok.findings.some((x) => x.id === 'xml-unsafe' || x.id === 'entity-external-target'), 'the in-package parent path is accepted');
+  const gone = scanPackage(entry('../Media/ICN-TST-X.png'));
+  assert.ok(gone.findings.some((x) => x.id === 'xml-unsafe' || x.id === 'entity-external-target'), 'a path to a file the package does not hold stays refused');
+  const out = scanPackage([...entry('../../../../outside/ICN-TST-X.png'), png]);
+  assert.ok(out.findings.some((x) => x.id === 'xml-unsafe' || x.id === 'entity-external-target'), 'a path that leaves the package stays refused');
+});
+
 test('the repair plan counts what each rule would do on a defective package', () => {
   const A = 'TST-A-10-00-00-00A-040A-D';
   const r = scanPackage([{ name: dmFile(A), bytes: Buffer.from(dm({ dmc: A, brex: 'H', body: table(3, [8, 8]) })) }]);

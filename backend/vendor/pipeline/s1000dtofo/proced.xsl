@@ -418,4 +418,12 @@
       <xsl:apply-templates/>
     </fo:block>
   </xsl:template>
+  <!-- AGASTYA: alternative steps (proceduralStepAlts) were dropped from the PDF ("Unmapped elements" in the build log).
+       Their steps print in place, in order, exactly as an ordinary step does. -->
+  <xsl:template match="proceduralStepAlts">
+    <fo:block>
+      <xsl:apply-templates select="*|processing-instruction('page-break')"/>
+    </fo:block>
+  </xsl:template>
+
 </xsl:stylesheet>
