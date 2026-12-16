@@ -123,13 +123,13 @@
 .x-symbol-tool { display: inline-grid; place-items: center; white-space: nowrap; min-width: 26px; height: 24px; padding: 0 6px; border-radius: 4px; cursor: pointer; user-select: none; }
 .x-symbol-tool:hover { background: color-mix(in srgb, var(--sel) 16%, transparent); }
 .x-symbol-resizing::after { content: attr(data-size); margin-left: 8px; font: 11px Arial, sans-serif; color: var(--page-muted); }
-@media print { .x-symbol-handle, .x-symbol-bar { display: none !important; } }
+@media print { .x-symbol-handle, .x-symbol-bar, .x-notice-del { display: none !important; } }
 
 /* admonitions */
 .x-warning, .x-caution, .x-note { margin: 0.9em 0; padding: 0.5em 0.9em 0.6em; border-radius: 4px; position: relative; }
-.x-warning { border: 2px solid var(--warn-c); background: color-mix(in srgb, var(--warn-c) 6%, var(--page-bg)); }
-.x-caution { border: 2px solid var(--caution-c); background: color-mix(in srgb, var(--caution-c) 7%, var(--page-bg)); }
-.x-note { border-left: 4px solid var(--note-c); background: color-mix(in srgb, var(--note-c) 6%, var(--page-bg)); }
+.x-warning { border: 1pt solid var(--warn-c); background: color-mix(in srgb, var(--warn-c) 6%, var(--page-bg)); }
+.x-caution { border: 1pt solid var(--caution-c); background: color-mix(in srgb, var(--caution-c) 7%, var(--page-bg)); }
+.x-note { border: 1pt solid var(--note-c); background: color-mix(in srgb, var(--note-c) 6%, var(--page-bg)); }
 .x-admonition-label { display: block; text-align: center; font-weight: 800; letter-spacing: 0.14em; font-size: 0.9em; margin-bottom: 0.3em; }
 .x-warning > .x-admonition-label { color: var(--warn-c); }
 .x-caution > .x-admonition-label { color: var(--caution-c); }
@@ -382,6 +382,9 @@ body.export { overflow: auto; background: var(--export-canvas); }
 .x-graphic-del { position: absolute; top: 4px; right: 4px; z-index: 3; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--page-rule); border-radius: 50%; background: var(--page-bg); color: var(--page-text); font-size: 12px; cursor: pointer; opacity: 0; user-select: none; }
 .x-graphic-wrap:hover .x-graphic-del, .x-selected .x-graphic-del { opacity: 1; }
 .x-graphic-del:hover { border-color: var(--sel); }
+.x-notice-del { position: absolute; top: 4px; right: 4px; z-index: 3; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--page-rule); border-radius: 50%; background: var(--page-bg); color: var(--page-text); font: 12px/1 Arial, sans-serif; letter-spacing: 0; cursor: pointer; opacity: 0; user-select: none; }
+.x-warning:hover > .x-notice-del, .x-caution:hover > .x-notice-del, .x-note:hover > .x-notice-del, .x-selected > .x-notice-del, .x-notice-del:focus-visible { opacity: 1; }
+.x-notice-del:hover { border-color: var(--sel); }
 
 /* the title page of a front matter module (view/titlePage.ts): set out like the printed cover */
 .x-titlepage-bar { margin-bottom: 0.8em; }

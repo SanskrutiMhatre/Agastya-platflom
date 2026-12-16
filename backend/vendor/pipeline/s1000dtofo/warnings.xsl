@@ -51,7 +51,9 @@
               first one's bottom padding already separates them); any other
               note takes the usual space above.
             -->
-            <xsl:when test="$note.style = 'label'">
+            <!-- Under the striped notice styles a note is framed like a warning or caution, in green and black (owner's request
+                 2026-12-16), whatever note.style says. -->
+            <xsl:when test="$note.style = 'label' and not($notice.style = 'hazard' or $notice.style = 'band')">
                 <!-- Inside a list item the note sits at the item's own text edge (the indent it inherits from the list item body),
                      directly under the paragraph above it; anywhere else it is placed from the publication's inner margin. -->
                 <fo:block padding-bottom="{$note.pad.bottom}">
@@ -184,86 +186,57 @@
             <!--
               hazard: the industrial "hazard tape" frame — a diagonal
               yellow/black striped border for CAUTION, red/white for
-              WARNING, around centred text on white. NOTE falls back to a
-              plain thin border rather than either stripe set: a note is
-              informational, not a hazard, and striping it would say
-              something the content doesn't mean.
-
-              Built as a 3x3 table rather than a border property: XSL-FO has
-              no diagonal border, so the frame is four striped table-cells
-              (plus four striped corners) surrounding a white centre cell,
-              each side painted with the same tileable SVG background-image
-              the corners use. A table cell's background always covers its
-              full allocated area regardless of what is actually inside it,
-              which is what lets the thin top/bottom/side cells paint a
-              continuous frame at a fixed thickness while the centre cell's
-              own content — however long — sets the row's real height.
-
-              The stripe table sits inside two nested fo:block borders — a
-              grey outer line then a black inner line — matching the
-              reference hazard-tape artwork, which frames the diagonal
-              stripes the same way before the content area.
+              WARNING and green/black for NOTE, around centred text on white.
+              XSL-FO has no diagonal border, so the stripes are one tileable
+              SVG background image painted behind a 1 pt black frame, with a
+              white box (its own 1 pt black border) inset in it by the stripe
+              width. (Until 2026-12-16 a 3x3 table of striped cells inside a
+              grey and a black line; its corner cells broke the stripes and
+              its centre cell pushed the text right of centre.)
             -->
             <xsl:when test="$notice.style = 'hazard'">
                 <xsl:variable name="stripe.image">
                     <xsl:choose>
                         <xsl:when test="$label = 'CAUTION'"><xsl:value-of select="$notice.hazard.caution.image"/></xsl:when>
                         <xsl:when test="$label = 'WARNING'"><xsl:value-of select="$notice.hazard.warning.image"/></xsl:when>
+                        <!-- NOTE: green/black, the file beside the warning's (owner's request 2026-12-16) -->
+                        <xsl:when test="contains($notice.hazard.warning.image, 'hazard-warning-stripes.svg')">
+                            <xsl:value-of select="concat(substring-before($notice.hazard.warning.image, 'hazard-warning-stripes.svg'), 'hazard-note-stripes.svg')"/>
+                        </xsl:when>
                         <xsl:otherwise/>
+                    </xsl:choose>
+                </xsl:variable>
+                <!-- One 1 pt black frame filled with the stripes (one background image, so they run unbroken round the corners), and a
+                     white box with its own 1 pt black border inset in it by the stripe width. FOP puts a block's border and padding OUTSIDE
+                     its start-indent, so each block is indented by what hangs outside it (as in the 'band' style below); the text is then
+                     centred on the white box, not pushed right by the inherited indent as it was inside the former 3 x 3 table. -->
+                <!-- A note inside a list item stands at the item's text edge, as its text would; anything else from the inner margin. -->
+                <xsl:variable name="base">
+                    <xsl:choose>
+                        <xsl:when test="parent::listItem">inherited-property-value(start-indent)</xsl:when>
+                        <xsl:otherwise><xsl:value-of select="$inner-type-limit"/></xsl:otherwise>
                     </xsl:choose>
                 </xsl:variable>
                 <fo:block keep-together.within-page="always"
                           margin-top="{$standard-leading}" margin-bottom="{$standard-leading}"
-                          start-indent="{$inner-type-limit}">
+                          start-indent="{$base} + 1pt + 4mm" end-indent="1pt + 4mm">
                     <xsl:call-template name="unique-id-attr"/>
-                    <fo:block border="0.75pt solid #999999" padding="1mm">
-                        <fo:block border="1.25pt solid black">
-                            <fo:table table-layout="fixed" width="100%">
-                                <fo:table-column column-width="4mm"/>
-                                <fo:table-column column-width="proportional-column-width(1)"/>
-                                <fo:table-column column-width="4mm"/>
-                                <fo:table-body>
-                                    <fo:table-row>
-                                        <xsl:call-template name="hazard-frame-cell">
-                                            <xsl:with-param name="image" select="$stripe.image"/>
-                                        </xsl:call-template>
-                                        <xsl:call-template name="hazard-frame-cell">
-                                            <xsl:with-param name="image" select="$stripe.image"/>
-                                        </xsl:call-template>
-                                        <xsl:call-template name="hazard-frame-cell">
-                                            <xsl:with-param name="image" select="$stripe.image"/>
-                                        </xsl:call-template>
-                                    </fo:table-row>
-                                    <fo:table-row>
-                                        <fo:table-cell background-image="url('{$stripe.image}')" background-repeat="repeat">
-                                            <fo:block/>
-                                        </fo:table-cell>
-                                        <fo:table-cell background-color="white" padding="4mm">
-                                            <fo:block text-align="center" font-weight="bold" font-size="12pt" space-after="2mm">
-                                                <xsl:value-of select="$label"/>
-                                            </fo:block>
-                                            <fo:block text-align="center">
-                                                <xsl:call-template name="notice-text-attrs"/>
-                                                <xsl:apply-templates select="$content"/>
-                                            </fo:block>
-                                        </fo:table-cell>
-                                        <fo:table-cell background-image="url('{$stripe.image}')" background-repeat="repeat">
-                                            <fo:block/>
-                                        </fo:table-cell>
-                                    </fo:table-row>
-                                    <fo:table-row>
-                                        <xsl:call-template name="hazard-frame-cell">
-                                            <xsl:with-param name="image" select="$stripe.image"/>
-                                        </xsl:call-template>
-                                        <xsl:call-template name="hazard-frame-cell">
-                                            <xsl:with-param name="image" select="$stripe.image"/>
-                                        </xsl:call-template>
-                                        <xsl:call-template name="hazard-frame-cell">
-                                            <xsl:with-param name="image" select="$stripe.image"/>
-                                        </xsl:call-template>
-                                    </fo:table-row>
-                                </fo:table-body>
-                            </fo:table>
+                    <fo:block border="1pt solid black" padding="4mm">
+                        <xsl:if test="string($stripe.image) != ''">
+                            <xsl:attribute name="background-image">url('<xsl:value-of select="$stripe.image"/>')</xsl:attribute>
+                            <xsl:attribute name="background-repeat">repeat</xsl:attribute>
+                        </xsl:if>
+                        <fo:block background-color="white" border="1pt solid black" padding="4mm"
+                                  start-indent="inherited-property-value(start-indent) + 1pt + 4mm" end-indent="2pt + 8mm">
+                            <fo:block text-align="center" font-weight="bold" font-size="12pt" space-after="2mm">
+                                <xsl:value-of select="$label"/>
+                            </fo:block>
+                            <fo:block text-align="center">
+                                <xsl:if test="$quiet != '1'">
+                                    <xsl:call-template name="notice-text-attrs"/>
+                                </xsl:if>
+                                <xsl:apply-templates select="$content"/>
+                            </fo:block>
                         </fo:block>
                     </fo:block>
                 </fo:block>
@@ -283,14 +256,25 @@
                     <xsl:choose>
                         <xsl:when test="$label = 'CAUTION'"><xsl:value-of select="$notice.band.caution.image"/></xsl:when>
                         <xsl:when test="$label = 'WARNING'"><xsl:value-of select="$notice.band.warning.image"/></xsl:when>
+                        <!-- NOTE: green/black, the file beside the warning's (owner's request 2026-12-16) -->
+                        <xsl:when test="contains($notice.band.warning.image, 'hazard-band-warning.svg')">
+                            <xsl:value-of select="concat(substring-before($notice.band.warning.image, 'hazard-band-warning.svg'), 'hazard-band-note.svg')"/>
+                        </xsl:when>
                         <xsl:otherwise/>
                     </xsl:choose>
                 </xsl:variable>
                 <xsl:variable name="band.edge" select="number($notice.band.outline.width) + number($notice.band.pad)"/>
                 <xsl:variable name="box.edge" select="number($notice.box.border.width) + number($notice.box.pad)"/>
+                <!-- A note inside a list item stands at the item's text edge, as its text would; anything else from the inner margin. -->
+                <xsl:variable name="base">
+                    <xsl:choose>
+                        <xsl:when test="parent::listItem">inherited-property-value(start-indent)</xsl:when>
+                        <xsl:otherwise><xsl:value-of select="$inner-type-limit"/></xsl:otherwise>
+                    </xsl:choose>
+                </xsl:variable>
                 <fo:block keep-together.within-page="always"
                           space-before="{$notice.band.space.before}" space-after="{$notice.band.space.after}"
-                          start-indent="{$inner-type-limit} + {$band.edge}pt" end-indent="{$band.edge}pt">
+                          start-indent="{$base} + {$band.edge}pt" end-indent="{$band.edge}pt">
                     <xsl:call-template name="unique-id-attr"/>
                     <fo:block border="{$notice.band.outline.width}pt solid {$notice.band.outline.color}" padding="{$notice.band.pad}pt">
                         <xsl:if test="string($band.image) != ''">
@@ -298,14 +282,16 @@
                             <xsl:attribute name="background-repeat">repeat</xsl:attribute>
                         </xsl:if>
                         <fo:block background-color="white" border="{$notice.box.border.width}pt solid black" padding="{$notice.box.pad}pt"
-                                  start-indent="{$inner-type-limit} + {$band.edge + $box.edge}pt" end-indent="{$band.edge + $box.edge}pt">
+                                  start-indent="inherited-property-value(start-indent) + {$box.edge}pt" end-indent="{$band.edge + $box.edge}pt">
                             <fo:block text-align="center" font-weight="bold" font-size="12pt" space-after="{$notice.box.label.gap}pt">
                                 <xsl:value-of select="$label"/>
                             </fo:block>
                             <!-- Ragged right, the last line centred (measured: the reference does not justify). The paragraphs are set
                                  here rather than through warningAndCautionPara, whose own leading would stack on the label gap. -->
                             <fo:block text-align="start" text-align-last="center">
-                                <xsl:call-template name="notice-text-attrs"/>
+                                <xsl:if test="$quiet != '1'">
+                                    <xsl:call-template name="notice-text-attrs"/>
+                                </xsl:if>
                                 <xsl:for-each select="$content">
                                     <fo:block>
                                         <xsl:if test="position() &gt; 1">

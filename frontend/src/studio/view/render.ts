@@ -244,6 +244,13 @@ export class Renderer {
     }
     if (ADMONITION_LABEL[name]) {
       d.appendChild(this.gen('div', 'x-admonition-label', ADMONITION_LABEL[name]));
+      const what = ADMONITION_LABEL[name].charAt(0) + ADMONITION_LABEL[name].slice(1).toLowerCase();
+      const del = this.gen('span', 'x-notice-del', '✕');
+      del.dataset.deleteNotice = '1';
+      del.title = `Remove this ${what.toLowerCase()}`;
+      del.setAttribute('role', 'button');
+      del.setAttribute('aria-label', `Remove this ${what.toLowerCase()}`);
+      d.appendChild(del);
       return;
     }
     if (name === 'identAndStatusSection') {
@@ -520,7 +527,6 @@ export class Renderer {
       cg.appendChild(col);
     }
     t.appendChild(cg);
-    let firstRow = true;
     for (const sec of Array.from(tg.childNodes)) {
       if (sec.nodeType !== 1) continue;
       const s = sec as Element;
@@ -557,7 +563,9 @@ export class Renderer {
             br.setAttribute('data-gen', 'br');
             td.appendChild(br);
           }
-          if (firstRow && cell) {
+          // every cell whose right edge is a column boundary can be dragged there, not only the first row's: after a cell is split
+          // into columns, the new boundary exists only in the rows below the cells that span it
+          if (cell) {
             const lastCol = cell.col + cell.colspan - 1;
             if (lastCol < grid.cols - 1) {
               const handle = this.gen('span', 'x-col-resize');
@@ -569,7 +577,6 @@ export class Renderer {
           tr.appendChild(td);
         }
         hs.appendChild(tr);
-        firstRow = false;
       }
       t.appendChild(hs);
     }

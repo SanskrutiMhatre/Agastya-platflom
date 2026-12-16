@@ -820,6 +820,18 @@ export class DocumentEditor {
     return T.entryOf(this.elementSelection ?? this.currentPos().node) ?? null;
   }
 
+  /**
+   * The list item the caret is in, or null. S1000D lets a list item hold only paragraphs and notes: a picture in it is a symbol
+   * inside its paragraph, never a figure (a figure asked for there would land after the whole list).
+   */
+  listItem(): Element | null {
+    for (let n: Node | null = this.elementSelection ?? this.currentPos().node; n && n.nodeType !== 9; n = n.parentNode) {
+      if (n.nodeName === 'listItem' || n.nodeName === 'listItemDefinition') return n as Element;
+      if (n.nodeName === 'entry' || n.nodeName === 'figure') return null;
+    }
+    return null;
+  }
+
   /** The entry the caret or the selection is directly on: not inside a paragraph of it (an empty cell, or a click beside its text). */
   private bareCell(): Element | null {
     const el = this.elementSelection ?? ops.containerElement(this.currentPos());
@@ -1197,7 +1209,7 @@ export class DocumentEditor {
     if (!entry && op !== 'deleteTable' && op !== 'frame') return this.app.toast('Place the caret in a table cell', 'info');
     const labels: Record<string, string> = {
       rowAbove: 'Insert row above', rowBelow: 'Insert row below', colLeft: 'Insert column left', colRight: 'Insert column right', deleteRow: 'Delete row',
-      deleteCol: 'Delete column', mergeRight: 'Merge cells right', mergeDown: 'Merge cells down', split: 'Split cell', header: 'Toggle header row', deleteTable: 'Delete table',
+      deleteCol: 'Delete column', mergeRight: 'Merge cells right', mergeDown: 'Merge cells down', split: 'Split cell', splitCols: 'Split cell into columns', splitRows: 'Split cell into rows', header: 'Toggle header row', deleteTable: 'Delete table',
     };
     this.exec(labels[op] ?? op, (s) => {
       const e = entry!;
@@ -1220,6 +1232,8 @@ export class DocumentEditor {
         case 'mergeRight': T.mergeRight(e); return ops.caret(ops.startOf(e, g));
         case 'mergeDown': T.mergeDown(e); return ops.caret(ops.startOf(e, g));
         case 'split': T.splitCell(e, g); return ops.caret(ops.startOf(e, g));
+        case 'splitCols': { const n = T.splitCellIntoColumns(e, g); return ops.caret(ops.startOf(n, g)); }
+        case 'splitRows': { const n = T.splitCellIntoRows(e, g); return ops.caret(ops.startOf(n, g)); }
         case 'header': T.toggleHeaderRow(e); return s;
         case 'deleteTable': {
           const t = T.tableOf(entry ?? this.elementSelection ?? pos.node);
@@ -1278,14 +1292,28 @@ export class DocumentEditor {
     });
   }
 
-  /** A picture symbol in the line of text (also in a table entry): <symbol infoEntityIdent="ICN-…" reproductionHeight="5mm"/>, with its entity. */
-  insertSymbol(o: { icn: string; fileName?: string; heightMm: number }) {
+  /**
+   * A picture symbol in the line of text (also in a table entry): <symbol infoEntityIdent="ICN-…" reproductionHeight="5mm"/>, with its entity.
+   * `ownLine`: in a list item, the symbol gets a paragraph of its own inside the item, right after the paragraph the caret is in, so the
+   * picture stands under the item's text and the list goes on numbering after it (S1000D has no figure in a list).
+   */
+  insertSymbol(o: { icn: string; fileName?: string; heightMm: number; ownLine?: boolean }) {
     const g = this.grammar;
     const cell = this.bareCell();
+    const item = o.ownLine ? this.listItem() : null;
     this.exec('Insert symbol', (s) => {
       const sym = createEl(this.doc.xml, 'symbol');
       sym.setAttribute('infoEntityIdent', o.icn);
       sym.setAttribute('reproductionHeight', `${o.heightMm}mm`);
+      if (item) {
+        let ref: Node | null = this.elementSelection ?? s.focus.node;
+        while (ref && ref.parentNode !== item) ref = ref.parentNode;
+        const para = createEl(this.doc.xml, 'para');
+        para.appendChild(sym);
+        item.insertBefore(para, ref ? ref.nextSibling : null);
+        this.ensureEntity(o.icn, o.fileName);
+        return ops.caret(ops.normalizePos(ops.after(sym)));
+      }
       const pos = cell ? ops.endOf(this.cellPara(cell), g) : this.elementSelection ? ops.after(this.elementSelection) : s.focus;
       ops.insertElement(pos, sym, g);
       this.ensureEntity(o.icn, o.fileName);

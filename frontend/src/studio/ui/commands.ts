@@ -86,8 +86,8 @@ export function buildCommands(): Command[] {
   add({ id: 'insert.para', label: 'Paragraph', icon: 'para', keys: ['Mod+Alt+P'], group: 'Insert', run: (_, ed) => ed!.insertElementNamed('para'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('para') });
   add({ id: 'insert.step', label: 'Procedural step', icon: 'step', keys: ['Mod+Alt+S'], group: 'Insert', run: (_, ed) => ed!.insertSibling('proceduralStep', ['proceduralStep']), enabled: (a, ed) => editable(a, ed) && ed.canInsert('proceduralStep') });
   add({ id: 'insert.substep', label: 'Sub-step', icon: 'substep', group: 'Insert', run: (_, ed) => ed!.insertSibling('proceduralStep', ['proceduralStep'], true), enabled: (a, ed) => editable(a, ed) && ed.isInside('proceduralStep') });
-  add({ id: 'insert.warning', label: 'Warning', icon: 'warning', keys: ['Mod+Alt+1'], group: 'Insert', run: (_, ed) => ed!.insertElementNamed('warning', 'before'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('warning') });
-  add({ id: 'insert.caution', label: 'Caution', icon: 'caution', keys: ['Mod+Alt+2'], group: 'Insert', run: (_, ed) => ed!.insertElementNamed('caution', 'before'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('caution') });
+  add({ id: 'insert.warning', label: 'Warning', icon: 'warning', keys: ['Mod+Alt+1'], group: 'Insert', run: (a, ed) => { const inList = !!ed!.listItem(); ed!.insertElementNamed('warning', 'before'); if (inList) a.toast('S1000D does not allow a warning inside a list: it was placed before the paragraph that holds the list. A list item can hold a note.', 'info'); }, enabled: (a, ed) => editable(a, ed) && ed.canInsert('warning') });
+  add({ id: 'insert.caution', label: 'Caution', icon: 'caution', keys: ['Mod+Alt+2'], group: 'Insert', run: (a, ed) => { const inList = !!ed!.listItem(); ed!.insertElementNamed('caution', 'before'); if (inList) a.toast('S1000D does not allow a caution inside a list: it was placed before the paragraph that holds the list. A list item can hold a note.', 'info'); }, enabled: (a, ed) => editable(a, ed) && ed.canInsert('caution') });
   add({ id: 'insert.note', label: 'Note', icon: 'note', keys: ['Mod+Alt+3'], group: 'Insert', run: (_, ed) => ed!.insertElementNamed('note'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('note') });
   add({ id: 'insert.randomList', label: 'Bulleted list', icon: 'bullets', keys: ['Mod+Alt+B'], group: 'Insert', run: (_, ed) => ed!.insertElementNamed('randomList'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('randomList') });
   add({ id: 'insert.sequentialList', label: 'Numbered list', icon: 'numbers', keys: ['Mod+Alt+Q'], group: 'Insert', run: (_, ed) => ed!.insertElementNamed('sequentialList'), enabled: (a, ed) => editable(a, ed) && ed.canInsert('sequentialList') });
@@ -114,6 +114,8 @@ export function buildCommands(): Command[] {
   tbl('table.mergeRight', 'Merge cell right', 'merge', 'mergeRight');
   tbl('table.mergeDown', 'Merge cell down', 'merge', 'mergeDown');
   tbl('table.split', 'Split cell', 'splitCell', 'split');
+  tbl('table.splitCols', 'Split cell into columns', 'splitCols', 'splitCols');
+  tbl('table.splitRows', 'Split cell into rows', 'splitRows', 'splitRows');
   tbl('table.header', 'Toggle header row', 'header', 'header');
   add({ id: 'table.delete', label: 'Delete table', icon: 'trash', group: 'Table', run: (_, ed) => ed!.tableOp('deleteTable'), enabled: (a, ed) => editable(a, ed) && inAnyTable(a, ed) });
   add({ id: 'table.properties', label: 'Table properties…', icon: 'tableProps', group: 'Table', run: (a, ed) => a.dialogs.tableProps(ed!), enabled: (a, ed) => editable(a, ed) && inAnyTable(a, ed) });
@@ -224,7 +226,7 @@ export const RIBBON: RibbonTab[] = [
     contextual: (a, ed) => !!ed && !!T.tableOf(ed.elementSelection ?? ed.currentPos().node),
     groups: [
       { label: 'Rows & columns', items: ['table.rowAbove', 'table.rowBelow', 'table.colLeft', 'table.colRight', 'table.deleteRow', 'table.deleteCol'] },
-      { label: 'Merge', items: ['table.mergeRight', 'table.mergeDown', 'table.split'] },
+      { label: 'Merge & split', items: ['table.mergeRight', 'table.mergeDown', 'table.split', 'table.splitCols', 'table.splitRows'] },
       { label: 'Cell alignment', items: ['table.alignLeft', 'table.alignCenter', 'table.alignRight', 'table.alignJustify', 'table.valignTop', 'table.valignMiddle', 'table.valignBottom'] },
       { label: 'Symbols', items: ['insert.specialChar', 'insert.symbol'] },
       { label: 'Table', items: ['table.header', 'table.properties', 'table.delete'] },

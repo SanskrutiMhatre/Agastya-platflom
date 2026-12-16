@@ -692,7 +692,7 @@
     <xsl:param name="notice.band.outline.width">0.7</xsl:param>
     <xsl:param name="notice.band.outline.color">#BFBFBF</xsl:param>
     <xsl:param name="notice.band.pad">14.17</xsl:param>
-    <xsl:param name="notice.box.border.width">1.4</xsl:param>
+    <xsl:param name="notice.box.border.width">1</xsl:param>
     <xsl:param name="notice.box.pad">11.34</xsl:param>
     <xsl:param name="notice.box.label.gap">8.5</xsl:param>
     <xsl:param name="notice.band.space.before">11.3pt</xsl:param>

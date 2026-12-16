@@ -516,6 +516,12 @@ export class DesignView {
       this.startColumnResize(e, t as HTMLElement);
       return;
     }
+    if ((t as HTMLElement).dataset?.deleteNotice && e.button === 0) {
+      e.preventDefault();
+      const notice = t.parentElement ? (this.renderer.xmlOf.get(t.parentElement) as Element | undefined) : undefined;
+      if (notice) this.host.deleteElement(notice);
+      return;
+    }
     if ((t as HTMLElement).dataset?.deleteGraphic && e.button === 0) {
       e.preventDefault();
       const block = t.closest('.x-atomic-block');
@@ -571,13 +577,15 @@ export class DesignView {
       if (c && c.colspan === 1 && !px[c.col]) px[c.col] = cell.getBoundingClientRect().width;
     }
     const fallback = (table.getBoundingClientRect().width || 1) / Math.max(1, grid.cols);
-    for (let i = 0; i < px.length; i++) if (!px[i]) px[i] = fallback;
+    const colEls = Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLElement[];
+    // a column that has no single-column cell (one made by splitting a cell, spanned everywhere else): its <col>'s width
+    for (let i = 0; i < px.length; i++) if (!px[i]) px[i] = colEls[i]?.getBoundingClientRect().width || fallback;
     const startX = e.clientX;
     const startA = px[colIndex] ?? fallback;
     const startB = px[colIndex + 1] ?? fallback;
     const minW = Math.min(40, (startA + startB) * 0.25);
     const delta = (ev: MouseEvent) => Math.max(minW - startA, Math.min(startB - minW, ev.clientX - startX));
-    const cols = Array.from(table.querySelectorAll(':scope > colgroup > col')) as HTMLElement[];
+    const cols = colEls;
     const original = cols.map((c) => c.style.width);
     handle.classList.add('x-resizing');
     const move = (ev: MouseEvent) => {

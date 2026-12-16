@@ -1418,9 +1418,9 @@ export class App {
     setTimeout(() => this.attributes.focusFirst(), 50);
   }
 
-  /** A picture at the caret: in a table cell it is a symbol (S1000D has no figure there), anywhere else a figure. */
+  /** A picture at the caret: in a table cell or a list item it is a symbol (S1000D has no figure there), anywhere else a figure. */
   insertPicture(ed: DocumentEditor, file?: File) {
-    if (ed.tableCell()) this.dialogs.symbolPicture(ed, file);
+    if (ed.tableCell() || (ed.listItem() && ed.canInsert('symbol'))) this.dialogs.symbolPicture(ed, file);
     else this.openFigureDialog(ed, file);
   }
 
@@ -1540,7 +1540,7 @@ export class App {
       // the same groups as the Table ribbon tab, so the two never drift apart
       const tableGroups = [
         ['table.rowAbove', 'table.rowBelow', 'table.colLeft', 'table.colRight', 'table.deleteRow', 'table.deleteCol'],
-        ['table.mergeRight', 'table.mergeDown', 'table.split'],
+        ['table.mergeRight', 'table.mergeDown', 'table.split', 'table.splitCols', 'table.splitRows'],
         ['table.alignLeft', 'table.alignCenter', 'table.alignRight', 'table.alignJustify', 'table.valignTop', 'table.valignMiddle', 'table.valignBottom'],
         ['insert.specialChar', 'insert.symbol'],
         ['table.header', 'table.properties', 'table.delete'],

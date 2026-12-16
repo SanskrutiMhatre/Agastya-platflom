@@ -5,7 +5,7 @@
 import type { Grammar } from './grammar';
 import { OpError, createSkeleton, startOf } from './ops';
 import { createEl, elementChildren } from './xml';
-import { colWeight, colWidthKind, formatLengthPx, lengthUnit } from './units';
+import { colWeight, colWidthKind, formatLengthPx, lengthToPx, lengthUnit } from './units';
 import type { ModelPos } from './document';
 
 export interface Cell {
@@ -411,6 +411,101 @@ export function splitCell(entry: Element, g: Grammar | null): void {
       row.insertBefore(e, ref);
     }
   }
+}
+
+/**
+ * Splits a cell into two side by side, as Word's "Split cells" does. A cell that spans several columns is divided between them
+ * (the left part keeps the content); a cell of one column gets a new column right of it, which the cells above and below
+ * also span, so only the chosen cell looks divided. The new column takes half the old one's width: the table keeps its width.
+ */
+export function splitCellIntoColumns(entry: Element, g: Grammar | null): Element {
+  const { grid, cell } = cellOrThrow(entry);
+  const doc = entry.ownerDocument!;
+  const e = newEntry(doc, g);
+  if (cell.colspan > 1) {
+    const half = Math.ceil(cell.colspan / 2);
+    setSpan(entry, grid, cell.col, cell.col + half - 1);
+    setSpan(e, grid, cell.col + half, cell.col + cell.colspan - 1);
+    if (cell.rowspan > 1) setMoreRows(e, cell.rowspan - 1);
+    entry.parentNode!.insertBefore(e, entry.nextSibling);
+    return e;
+  }
+  const tg = grid.tgroup;
+  const k = cell.col;
+  const oldName = grid.colNames[k];
+  const used = new Set(grid.colNames);
+  let n = grid.cols + 1;
+  while (used.has('col' + n)) n++;
+  const name = 'col' + n;
+  const cs = createEl(doc, 'colspec');
+  cs.setAttribute('colname', name);
+  const old = grid.colspecs[k];
+  for (const a of Array.from(old.attributes)) if (!['colname', 'colnum', 'colwidth'].includes(a.name)) cs.setAttribute(a.name, a.value);
+  const w = old.getAttribute('colwidth');
+  const kind = colWidthKind(w);
+  if (kind === 'flex') {
+    for (const s of grid.colspecs) if (!s.getAttribute('colwidth')) s.setAttribute('colwidth', '1*');
+    const total = colWeight(w);
+    const a = Math.round((total / 2) * 100) / 100;
+    old.setAttribute('colwidth', `${a}*`);
+    cs.setAttribute('colwidth', `${Math.round((total - a) * 100) / 100}*`);
+  } else if (kind === 'abs') {
+    const px = (lengthToPx(w) ?? 0) / 2;
+    old.setAttribute('colwidth', formatLengthPx(px, lengthUnit(w)));
+    cs.setAttribute('colwidth', formatLengthPx(px, lengthUnit(w)));
+  }
+  tg.insertBefore(cs, old.nextSibling);
+  renumberColspecs(tg);
+  // every other cell in column k now also covers the new column
+  const seen = new Set<Cell>([cell]);
+  for (let r = 0; r < grid.rows.length; r++) {
+    const x = grid.at[r][k];
+    if (!x || seen.has(x)) continue;
+    seen.add(x);
+    if (x.col + x.colspan - 1 !== k) continue; // the new column lies inside its span already
+    x.entry.removeAttribute('spanname');
+    x.entry.removeAttribute('colname');
+    x.entry.setAttribute('namest', x.colspan > 1 ? grid.colNames[x.col] : oldName);
+    x.entry.setAttribute('nameend', name);
+  }
+  e.setAttribute('colname', name);
+  if (cell.rowspan > 1) setMoreRows(e, cell.rowspan - 1);
+  entry.parentNode!.insertBefore(e, entry.nextSibling);
+  return e;
+}
+
+/**
+ * Splits a cell into two, one above the other, as Word's "Split cells" does. A cell that spans several rows is divided between
+ * them (the top part keeps the content); a cell of one row gets a new row under it, which the other cells of the row also span,
+ * so only the chosen cell looks divided.
+ */
+export function splitCellIntoRows(entry: Element, g: Grammar | null): Element {
+  const { grid, cell } = cellOrThrow(entry);
+  const doc = entry.ownerDocument!;
+  const e = newEntry(doc, g);
+  if (cell.colspan > 1) setSpan(e, grid, cell.col, cell.col + cell.colspan - 1);
+  else e.setAttribute('colname', grid.colNames[cell.col]);
+  if (cell.rowspan > 1) {
+    const half = Math.ceil(cell.rowspan / 2);
+    setMoreRows(entry, half - 1);
+    setMoreRows(e, cell.rowspan - half - 1);
+    placeInRow(grid.rows[cell.row + half], e, cell.col, grid);
+    return e;
+  }
+  const refRow = grid.rows[cell.row];
+  const row = createEl(doc, 'row');
+  for (const a of Array.from(refRow.attributes)) if (a.name !== 'id') row.setAttribute(a.name, a.value);
+  // every other cell of the row now also covers the new row
+  const seen = new Set<Cell>([cell]);
+  for (let c = 0; c < grid.cols; c++) {
+    const x = grid.at[cell.row][c];
+    if (!x || seen.has(x)) continue;
+    seen.add(x);
+    setMoreRows(x.entry, x.rowspan);
+  }
+  row.appendChild(e);
+  refRow.parentNode!.insertBefore(row, refRow.nextSibling);
+  return e;
 }
 
 function parseColName(e: Element, grid: Grid): number {

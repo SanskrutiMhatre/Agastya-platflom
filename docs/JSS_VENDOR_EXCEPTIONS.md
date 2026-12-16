@@ -518,3 +518,44 @@ content of a paragraph inside an `entry`. Nothing else in the template changes.
 **Regression test.** `backend/test/inline-symbol.test.js` (the S1000D test: a symbol with `reproductionScale` alone in a cell must carry `width="100%"`; fails on the former stylesheet).
 
 **To undo.** Remove the two `xsl:if` blocks marked by the comment above them in `figures.xsl`.
+
+## Exception: "the issue date under the applicability in the S1000D footer" (2026-12-16, owner's request)
+
+**Reason.** The default S1000D footer put the issue date in the second row beside the page number, at the opposite side from the applicability line ("Applicable to:" left, date right on an odd
+page). The owner wants the date directly under the applicability.
+
+**Affected file (one).** `backend/vendor/pipeline/s1000dtofo/headers_footers.xsl`: row 2 of the templates `footer-content-odd-default` and `footer-content-even-default`. The issue date moves to the
+cell under the applicability (left on odd pages, right on even pages); the page number ("Page N") stays alone at the outer edge, where it was. Classification and the end-of-module line are unchanged.
+
+**Second file, same request.** `backend/vendor/pipeline/s1000dtofo/xignal-furniture.xsl` (the Xignal footer): the issue date is a second line in the applicability cell of row A (new template
+`xs-date-under-applic`), and row C prints only "Page n" beside the classification.
+
+**Isolation.** Only the two S1000D footers. The JSS and JSG engines and every page body print as before. The `s1000d-plain` baseline still matches (dates are masked, and the date is the only
+thing that moved); the `s1000d-xignal` baseline was re-taken for the notice change below, with its date masks in the new place.
+
+**Regression test.** `backend/test/s1000d-footer-date.test.js` (reads the default footer templates and the Xignal `xs-footer-core`: date under the applicability, page number alone; fails on the
+former stylesheets).
+
+**To undo.** Put the issue-date marker back in the folio cell of row 2 (default) or row C (Xignal) and remove it from under the applicability.
+
+## Exception: "notices: 1 pt frames, the hazard frame rebuilt, notes framed in green and black" (2026-12-16, owner's request)
+
+**Reason.** The owner asked for 1 pt notice borders, for the warning frame to be fixed (in the `hazard` style the stripes broke at the corners and the text stood right of centre), and for a note
+to be framed like a warning, in green and black, in the PDF.
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/`:
+* `warnings.xsl`: the `hazard` style is now one 1 pt black frame painted with the stripe tile and a white box with a 1 pt black border inset in it (as the `band` style is built), instead of a
+  3 x 3 table inside a grey and a black line; the former centre cell inherited the page indent, which pushed the text right. A note under the `hazard` or `band` style takes the notice frame
+  with a green/black tile (the file beside the warning's tile, so `engine/build.js` is unchanged), its text not bold or capitals; `note.style` "label" (a numbered "Note 1") still applies
+  under every other notice style. A framed note inside a list item stands at the item's text edge.
+* `s1000dtofo.xsl`: `notice.box.border.width` defaults to 1 (was the reference's 1.4).
+* New tiles `hazard-note-stripes.svg` and `hazard-band-note.svg` (green #00A651 and black, the construction of the warning tiles).
+
+**Isolation.** Only the `hazard` and `band` notice styles and notes under them; `classic`, `boxed` and `jss` print as before, and so do the JSS and JSG engines.
+
+**Baselines.** `s1000d-xignal` re-taken (2026-12-16): page 9's note is now a framed box and moves whole to the next page (it is kept together), and the date masks follow the footer change.
+
+**Regression test.** `backend/test/notices-lists.test.js` (band box 1 pt, the green/black note tile, the rebuilt hazard frame, the framed note at the list item edge, the label note under
+`classic`).
+
+**To undo.** Restore `warnings.xsl` and the parameter default from git, and delete the two tiles.

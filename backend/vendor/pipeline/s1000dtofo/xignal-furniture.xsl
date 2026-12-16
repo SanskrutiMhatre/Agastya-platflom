@@ -15,8 +15,9 @@
        foot   a 19 mm band, rule 1.13 pt at its upper edge
               row A  applicability (10 pt) | data module code (bold)
               row B  "End of data module" (last page of a module only)
-              row C  recto: classification | date  Page n
-                     verso: Page n  date | classification
+              row A  the issue date on a second line under the applicability
+              row C  recto: classification | Page n
+                     verso: Page n | classification
        marks  three 8 pt lines turned 90 degrees in the outer margin:
               draft line and printed stamp (a centred pair) and the company line
 
@@ -216,11 +217,13 @@
                   </fo:table-cell>
                   <fo:table-cell text-align="end" padding-top="{$xs.foot.pad.top}">
                     <xsl:call-template name="xs-applic"/>
+                    <xsl:call-template name="xs-date-under-applic"/>
                   </fo:table-cell>
                 </xsl:when>
                 <xsl:otherwise>
                   <fo:table-cell text-align="start" padding-top="{$xs.foot.pad.top}">
                     <xsl:call-template name="xs-applic"/>
+                    <xsl:call-template name="xs-date-under-applic"/>
                   </fo:table-cell>
                   <fo:table-cell text-align="end" padding-top="{$xs.foot.pad.top}">
                     <fo:block><xsl:call-template name="xs-dmc"/></fo:block>
@@ -251,7 +254,7 @@
               <xsl:choose>
                 <xsl:when test="$verso = '1'">
                   <fo:table-cell text-align="start" padding-top="{$xs.foot.pad.top}">
-                    <fo:block><xsl:text>Page </xsl:text><fo:page-number/><xsl:text>&#160; </xsl:text><xsl:call-template name="xs-issue-date"/></fo:block>
+                    <fo:block><xsl:text>Page </xsl:text><fo:page-number/></fo:block>
                   </fo:table-cell>
                   <fo:table-cell text-align="center" padding-top="{$xs.foot.pad.top}">
                     <fo:block><xsl:call-template name="xs-classification"/></fo:block>
@@ -264,7 +267,7 @@
                     <fo:block><xsl:call-template name="xs-classification"/></fo:block>
                   </fo:table-cell>
                   <fo:table-cell text-align="end" padding-top="{$xs.foot.pad.top}">
-                    <fo:block><xsl:call-template name="xs-issue-date"/><xsl:text>&#160; Page </xsl:text><fo:page-number/></fo:block>
+                    <fo:block><xsl:text>Page </xsl:text><fo:page-number/></fo:block>
                   </fo:table-cell>
                 </xsl:otherwise>
               </xsl:choose>
@@ -273,6 +276,14 @@
         </fo:table>
       </fo:block-container>
     </fo:block-container>
+  </xsl:template>
+
+  <!-- The issue date on its own line directly under the applicability (owner's request 2026-12-16; until then it stood beside the
+       page number in row C, at the opposite edge on a recto page). -->
+  <xsl:template name="xs-date-under-applic">
+    <fo:block font-size="{$header-footer-size}" font-weight="bold">
+      <xsl:call-template name="xs-issue-date"/>
+    </fo:block>
   </xsl:template>
 
   <xsl:template name="xs-applic">

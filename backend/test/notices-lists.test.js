@@ -69,12 +69,16 @@ test('band notices: striped band, inset white box, bold sentence-case text, ragg
   assert.equal(fo.split('hazard-band-warning.svg').length - 1, 1, 'the warning band uses the red/white tile');
   assert.equal(fo.split('hazard-band-caution.svg').length - 1, 1, 'the caution band uses the yellow/black tile');
   assert.match(fo, /background-repeat="repeat"/);
-  // measured on the reference: band outline 0.7 pt, stripe margin 14.17, box border 1.4 and padding 11.34
+  // measured on the reference: band outline 0.7 pt, stripe margin 14.17, box padding 11.34; the box border is 1 pt (owner's request 2026-12-16,
+  // it was the reference's 1.4)
   assert.match(fo, /border="0\.7pt solid #BFBFBF" padding="14\.17pt"/);
-  assert.match(fo, /border="1\.4pt solid black" padding="11\.34pt"/);
-  // FOP hangs border and padding outside the indent, so the band is indented by what hangs outside it: 0.7 + 14.17, and the box by 1.4 + 11.34 more
+  assert.match(fo, /border="1pt solid black" padding="11\.34pt"/);
+  // FOP hangs border and padding outside the indent, so the band is indented by what hangs outside it: 0.7 + 14.17, and the box by 1 + 11.34 more
   assert.match(fo, /start-indent="56\.7pt \+ 14\.87pt" end-indent="14\.87pt"/);
-  assert.match(fo, /start-indent="56\.7pt \+ 27\.61pt" end-indent="27\.61pt"/);
+  assert.match(fo, /start-indent="inherited-property-value\(start-indent\) \+ 12\.34pt" end-indent="27\.21pt"/);
+  // a note is framed the same way, in green and black (owner's request 2026-12-16), its text not bold
+  assert.equal(fo.split('hazard-band-note.svg').length - 1, 1, 'the note band uses the green/black tile');
+  assert.match(flat(fo), /NOTE In case the system needs to be relocated/);
   // the text: bold, as written (not folded to capitals), ragged right, last line centred
   assert.doesNotMatch(fo, /text-transform="uppercase"/);
   assert.match(fo, /text-align="start" text-align-last="center"/);
@@ -85,7 +89,12 @@ test('band notices: striped band, inset white box, bold sentence-case text, ragg
 test('without the band style the existing notice styles are unchanged', { skip: SKIP }, () => {
   const fo = render({ 'layout.profile': '', 'notice.style': 'hazard', 'notice.hazard.warning.image': 'file:///assets/w.svg', 'notice.hazard.caution.image': 'file:///assets/c.svg' });
   assert.doesNotMatch(fo, /hazard-band/);
-  assert.match(fo, /border="0\.75pt solid #999999"/, 'the hazard frame is still the nested-border table');
+  // the hazard frame since 2026-12-16 (owner's request): one 1 pt black frame painted with the stripes, a white box with a 1 pt black
+  // border inset in it, the text centred on the box (the former 3 x 3 table pushed it right of centre)
+  assert.doesNotMatch(fo, /#999999/, 'no grey outer line');
+  assert.doesNotMatch(fo, /<fo:table-column column-width="4mm"\/>/, 'no 3 x 3 stripe table');
+  assert.match(fo, /border="1pt solid black" padding="4mm" background-image="url\('file:\/\/\/assets\/w\.svg'\)"/);
+  assert.match(fo, /background-color="white" border="1pt solid black" padding="4mm" start-indent="inherited-property-value\(start-indent\) \+ 1pt \+ 4mm"/);
   assert.match(fo, /text-transform="uppercase"/, 'and its text is still capitals by default');
 });
 
@@ -100,9 +109,13 @@ test('a note written inside a list item is printed, at the list item text edge',
     assert.match(flat(fo), /In case the system needs to be relocated, retract the outrigger\./, 'the note text is in the book');
     assert.match(flat(fo), /Switch OFF the cooling fan\./, 'and the item after it is still there');
   }
-  const fo = render(XIGNAL);
-  assert.match(flat(fo), /Note 1 In case the system/, 'the label note is numbered');
-  assert.match(fo, /start-indent="inherited-property-value\(start-indent\) \+ 22\.6pt"/, 'its text is indented from the list item, not from the page');
+  // note.style 'label' (a numbered "Note 1") applies outside the striped notice styles; under them a note is framed (owner's request 2026-12-16)
+  const labelled = render({ ...XIGNAL, 'notice.style': 'classic' });
+  assert.match(flat(labelled), /Note 1 In case the system/, 'the label note is numbered');
+  assert.match(labelled, /start-indent="inherited-property-value\(start-indent\) \+ 22\.6pt"/, 'its text is indented from the list item, not from the page');
+  const framed = render(XIGNAL);
+  assert.doesNotMatch(flat(framed), /Note 1 In case/);
+  assert.match(framed, /start-indent="inherited-property-value\(start-indent\) \+ 14\.87pt"/, 'the framed note stands at the list item text edge, not the page margin');
 });
 
 test('the 20mm reserved under a data module belongs to the engine profiles only; the Xignal profile has none', { skip: SKIP }, () => {

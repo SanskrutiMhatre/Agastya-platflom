@@ -1087,10 +1087,12 @@ export class Dialogs {
   symbolPicture(ed: DocumentEditor, file?: File) {
     const chooser = graphicChooser(this.app, ed, file ? { file, symbol: true } : { symbol: true });
     const inCell = !!ed.tableCell();
-    const height = input('5', { type: 'number', min: '1', max: '100', step: '0.5' });
+    const inList = !inCell && !!ed.listItem();
+    const height = input(inList ? '40' : '5', { type: 'number', min: '1', max: '100', step: '0.5' });
     const err = h('div', { class: 'form-errors', role: 'alert' });
     const body = h('div', null,
       inCell ? h('p', { class: 'confirm-text' }, 'A picture in a table cell is a symbol. Click it afterwards to change its size.') : null,
+      inList ? h('p', { class: 'confirm-text' }, 'A picture in a list item goes on its own line under the item\'s text (S1000D has no figure inside a list). Click it afterwards to change its size.') : null,
       chooser.el, field('Height (mm)', height, 'The width follows the picture. 1 to 100 mm.'), err);
     modal('Picture symbol', body, [
       { label: 'Cancel' },
@@ -1101,7 +1103,7 @@ export class Dialogs {
           const got = await chooser.take();
           if (typeof got === 'string') { err.textContent = got; return false; }
           ed.focus();
-          ed.insertSymbol({ icn: got.icn, fileName: got.fileName, heightMm: mm });
+          ed.insertSymbol({ icn: got.icn, fileName: got.fileName, heightMm: mm, ownLine: inList });
           return true;
         },
       },

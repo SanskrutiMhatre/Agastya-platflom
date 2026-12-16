@@ -285,15 +285,17 @@ function footerNode(meta: SegMeta, page: number, frameW: number, pageH: number, 
   const lh = FOOTER.step / (0.925 * FOOTER.size);
   const t = (s: string, extra: PNode = {}): PNode => ({ text: withFallbackFonts([{ text: s }]), fontSize: FOOTER.size, lineHeight: lh, ...extra });
   const dmc = meta.dmc ? t(meta.dmc, { bold: true }) : t('');
-  const pn = t(recto ? `${meta.date ? meta.date + ' ' : ''}Page ${page}` : `Page ${page}${meta.date ? ' ' + meta.date : ''}`, { bold: true });
+  // the issue date sits under the applicability, the page number alone at the outer edge (as the s1000dtofo footer prints it)
+  const pn = t(`Page ${page}`, { bold: true });
+  const date = t(meta.date, { bold: true });
   const appl = t(applicLabel(meta.applic, meta.dmc, frameW, FOOTER.size));
   const line1 = recto
     ? { columns: [{ width: '*', ...appl }, { width: 'auto', ...dmc, alignment: 'right' }], columnGap: 0 }
     : { columns: [{ width: 'auto', ...dmc }, { width: '*', ...appl, alignment: 'right', margin: m4(0, 0, 2.5, 0) }], columnGap: 0 };
   const mid = t(cls, { bold: true, alignment: 'center' });
   const line2 = recto
-    ? { columns: [{ width: '*', ...t('') }, { width: 'auto', ...mid }, { width: '*', ...pn, alignment: 'right' }], columnGap: 0 }
-    : { columns: [{ width: '*', ...pn }, { width: 'auto', ...mid }, { width: '*', ...t('') }], columnGap: 0 };
+    ? { columns: [{ width: '*', ...date }, { width: 'auto', ...mid }, { width: '*', ...pn, alignment: 'right' }], columnGap: 0 }
+    : { columns: [{ width: '*', ...pn }, { width: 'auto', ...mid }, { width: '*', ...date, alignment: 'right', margin: m4(0, 0, 2.5, 0) }], columnGap: 0 };
   const stack: PNode[] = [line1, line2];
   if (lastPage) stack.push(t('End of data module', { bold: true, alignment: 'center' }));
   // the footer is measured from the bottom of the sheet, so a landscape page (shorter) carries it as far from the edge
