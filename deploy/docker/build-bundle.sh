@@ -48,23 +48,27 @@ echo "[bundle] Agastya Platform $VERSION, commit $COMMIT (uncommitted changes: $
 [ "$NO_ARIAL" = "0" ] && echo "[bundle] NOTE: the proprietary Arial fonts in backend/vendor/tools/fonts are included, as in the Windows product. Whoever distributes the images must hold a licence to redistribute them; use --no-arial otherwise."
 
 ARGS="--build-arg AGASTYA_VERSION=$VERSION --build-arg GIT_COMMIT=$COMMIT --build-arg GIT_DIRTY=$DIRTY --build-arg BUILT_AT=$BUILT_AT"
-docker build -f "$HERE/backend.Dockerfile" --target build --build-arg NO_ARIAL=$NO_ARIAL -t "agastya/backend-build:$VERSION" .
+docker build --pull -f "$HERE/backend.Dockerfile" --target build --build-arg NO_ARIAL=$NO_ARIAL -t "agastya/backend-build:$VERSION" .
 # shellcheck disable=SC2086
-docker build -f "$HERE/backend.Dockerfile" --target runtime $ARGS --build-arg NO_ARIAL=$NO_ARIAL -t "agastya/backend:$VERSION" .
+docker build --pull -f "$HERE/backend.Dockerfile" --target runtime $ARGS --build-arg NO_ARIAL=$NO_ARIAL -t "agastya/backend:$VERSION" .
 # shellcheck disable=SC2086
 docker build -f "$HERE/backend.Dockerfile" --target test $ARGS --build-arg NO_ARIAL=$NO_ARIAL -t "agastya/backend-test:$VERSION" .
 # shellcheck disable=SC2086
+# the frontend starts FROM the local build stage too, so its public base image is refreshed here instead of with --pull
+docker pull "$(sed -n 's/^ARG NGINX_IMAGE=//p' "$HERE/frontend.Dockerfile")"
 docker build -f "$HERE/frontend.Dockerfile" $ARGS --build-arg "BACKEND_BUILD=agastya/backend-build:$VERSION" -t "agastya/frontend:$VERSION" .
 [ "$IMAGES_ONLY" = "1" ] && { echo "[bundle] images built"; exit 0; }
 
 NAME="agastya-platform-$VERSION-docker"
 B="$OUT/$NAME"
-rm -rf "$B"; mkdir -p "$B/images" "$B/projects" "$B/secrets" "$B/backups"
+rm -rf "$B"; mkdir -p "$B/images" "$B/projects" "$B/secrets" "$B/backups" "$B/certs"
 cp "$HERE/docker-compose.yml" "$HERE/.env.example" "$HERE/load-images.sh" "$HERE/import-project.sh" "$B/"
 cp "$ROOT/docs/DOCKER-DEPLOYMENT.md" "$B/DOCKER-DEPLOYMENT.md"
+# A ready .env (same as .env.example): docker-compose.yml names it in env_file, and Compose before 2.24 has no "required: false".
+cp "$HERE/.env.example" "$B/.env"
 : > "$B/secrets/admin_password.txt"; chmod 600 "$B/secrets/admin_password.txt"
 chmod 755 "$B/load-images.sh" "$B/import-project.sh"
-echo "$PROJECTS" | while IFS= read -r p; do [ -n "$p" ] && cp "$p" "$B/projects/"; done
+echo "$PROJECTS" | while IFS= read -r p; do if [ -n "$p" ]; then cp "$p" "$B/projects/"; fi; done
 echo "[bundle] saving images"
 docker save "agastya/backend:$VERSION" "agastya/frontend:$VERSION" -o "$B/images/agastya-images-$VERSION.tar"
 cat > "$B/VERSION.txt" <<EOF
@@ -75,7 +79,7 @@ built    $BUILT_AT
 images   agastya/backend:$VERSION $(docker image inspect -f '{{.Id}}' "agastya/backend:$VERSION")
          agastya/frontend:$VERSION $(docker image inspect -f '{{.Id}}' "agastya/frontend:$VERSION")
 EOF
-(cd "$B" && find . -type f ! -name SHA256SUMS ! -path './secrets/*' | sort | xargs sha256sum > SHA256SUMS)
+(cd "$B" && find . -type f ! -name SHA256SUMS ! -name .env ! -path './secrets/*' | sort | xargs sha256sum > SHA256SUMS)
 echo "[bundle] packing $NAME.tar.gz"
 tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"
 (cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")

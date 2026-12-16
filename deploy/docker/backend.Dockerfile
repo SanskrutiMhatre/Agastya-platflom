@@ -52,11 +52,17 @@ LABEL org.opencontainers.image.title="Agastya Platform backend" \
 
 # OpenJDK 21 (FOP), xsltproc (XSLT 1.0), fontconfig and HarfBuzz (the JVM font manager, libfontmanager.so, needs both; Debian lists
 # HarfBuzz only as a recommendation of the headless JRE), util-linux setpriv (drop root after fixing volume ownership)
+# apt-get upgrade: the base image's packages with every security fix published for this Debian release (VAPT 2026-12-16: images are
+# scanned with Trivy before shipping, docs/audit/VAPT-2026-12.md)
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends openjdk-21-jre-headless libharfbuzz0b xsltproc fontconfig ca-certificates util-linux \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 agastya \
- && useradd --system --uid 10001 --gid agastya --home-dir /data --shell /usr/sbin/nologin agastya
+ && useradd --system --uid 10001 --gid agastya --home-dir /data --shell /usr/sbin/nologin agastya \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+# ^ the server runs node only: the package managers of the base image stay out of the runtime (VAPT 2026-12-16: npm's own bundled
+#   tar carried 22 HIGH CVEs; nothing here installs anything at run time)
 
 WORKDIR /opt/agastya/app/backend
 # the whole program in one layer (assembled in the build stage): the server, the vendored renderer, schemas, templates, the built client

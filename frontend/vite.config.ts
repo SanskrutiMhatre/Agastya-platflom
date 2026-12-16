@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { searchForWorkspaceRoot } from 'vite';
+import { pdfmakeModules } from './vite-pdfmake-modules';
 
 // WP-26: the client's own version, for the handshake with /api/version (src/lib/handshake.ts). The product version is the root package.json's
 // (the server reads the same, services/version.ts), so a page and a server from the same build always agree.
@@ -17,7 +18,7 @@ const VERIFY_HEAVY = ['src/studio/__tests__/verify/{rules,controls,editor,editor
 
 export default defineConfig({
   base: '/',
-  plugins: [react()],
+  plugins: [react(), pdfmakeModules()],
   // Phase 3 (P3-1): the live co-editing schema and protocol are shared with the server (backend/src/shared/collab/), which imports Yjs too.
   // One Yjs instance in the page: the shared files resolve yjs, lib0 and y-protocols from the frontend, never from backend/node_modules
   // (two copies of Yjs break instanceof checks and Yjs warns about it). tsconfig.json "paths" says the same to the type checker.
@@ -54,7 +55,8 @@ export default defineConfig({
       },
     },
   },
-  worker: { format: 'es' },
+  // the PDF worker imports the export code too, and a worker bundle uses only the plugins named here
+  worker: { format: 'es', plugins: () => [pdfmakeModules()] },
   test: {
     // WP-09 (QA-016): *.test.tsx are the React component tests (src/testing/render.tsx is their harness)
     environment: 'jsdom', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'], globalSetup: ['./test-support/global-setup.ts'],

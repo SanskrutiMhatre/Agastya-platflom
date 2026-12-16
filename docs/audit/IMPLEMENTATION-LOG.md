@@ -3148,7 +3148,7 @@ samples), `jss-cover-isolation` subtest 4 (also failing on ca34dd6, see 2026-12-
 intermittent (also on 967263f), one layout test closed its page once (71/71 on two reruns).
 Not done: Windows run, installer, screenshot baselines (Windows/Edge), `npm audit` (needs the network), penetration test, 24 h soak.
 
-<<<<<<< HEAD
+
 ## Windows verification and release fixes (2026-12-08/09, Windows Server 2025, Node 22.23, Edge; on 638a6ee)
 
 The owner's December work (pulled at 638a6ee) had not been run on Windows. Everything below was run there; output generation (engines,
@@ -3213,7 +3213,7 @@ both uninstalls); release tests 15/15 + the new one; `npm run package:win` build
 
 Not done / open: code signing (needs the company certificate); the SOP's Word copy (LibreOffice); development-tool advisories (above);
 penetration test and 24 h soak (external gates). `workspace\` was left untouched as decided (the installer never ships it).
-=======
+
 ## Owner request 2026-12-09: every element addable in the Studio, not through XML (not committed)
 
 * Cause: the schema makes the content of a fault-isolation step optional, so the editor made an empty step, and for a SELECTED element it offered
@@ -3241,7 +3241,7 @@ Nomenclature, Model Version, ICY. Shared helpers in `core/ipdModel.ts` (`indentu
 * "+ Add action" on every question and ending of the Design view adds another `<action>` where the schema wants it (a step takes actions before its question; an action alone is not a valid step, so there is no "action-only step").
 * Published PDF (`fault.xsl`, vendor exception recorded) and the Studio quick PDF: each Yes / No answer is one link to the step or ending it leads to. The quick PDF now prints the answers ("Yes: Go to End 1.") and gives endings a link target.
 * Same day: parts table cells all clickable and fillable (Fig Var., Model Version, ICY kept as generic part data), rows of the requirements and parts tables line up under their headings.
->>>>>>> 76d81e2 (s1000d dm type changes)
+
 
 ## Docker deployment (2026-12-15/16, Linux, Docker 29.9, Compose 5.6; on 173bc3a; not committed)
 
@@ -3292,3 +3292,48 @@ project exported through *Project > Export*. Guide: `docs/DOCKER-DEPLOYMENT.md`.
   Not investigated.
 * **Gate.** 151 of 154 steps green. The failures are `wp07-jsg-deep-path` (passes alone), `wp32-event-loop` (too fast here to sample) and
   `jss-cover-isolation` subtest 4, all recorded as Linux failures before this work.
+
+## VAPT, HTTPS by default, and the four SOPs (2026-12-16, Linux, Docker 29.9; on 730da83; not committed)
+
+Owner request: test the code to production level against VAPT, fix the findings, write four SOPs in the SOP tab (General, S1000D, JSS,
+JSG, each an in-depth author guide), then build a Docker bundle with no project content. Owner decisions: the temporary password stays
+`username@year` (accepted risk V-03); HTTPS by default in the Docker deployment.
+
+* **VAPT.** Report: `docs/audit/VAPT-2026-12.md` (95 black-box cases plus image scans). Fixed:
+  * V-01: an uploaded SVG opened at its `/api/` address could run script. Active content types (SVG, XML, HTML) served under `/api/` now get
+    a sandboxed CSP (`STORED_FILE_CSP`, `securityHeaders.ts`).
+  * V-02: plain HTTP. nginx now serves HTTPS only (TLS 1.2/1.3, AEAD ciphers, HSTS), and port 80 redirects. The entry point makes a local CA
+    and a certificate for `AGASTYA_SERVER_NAMES` (or uses the owner's `certs/tls.crt`). Cookies are `Secure`.
+  * V-04: nginx base image moved to 1.30-alpine with `apk upgrade` (Trivy: 99 HIGH/CRITICAL, now 0).
+  * V-05: `'unsafe-eval'` removed from the CSP. pdfmake is patched at build time by `frontend/vite-pdfmake-modules.ts` instead of
+    `new Function` at run time; pdf.js runs with `isEvalSupported: false`.
+  * V-06: `/api/version` gives the commit only to signed-in callers.
+  * V-07: npm, npx and corepack removed from the runtime image (22 HIGH in npm's bundled tar).
+  * Test: `backend/test/vapt-2026-12.test.js` (fails without the fixes).
+  * Accepted or not exploitable: V-03, V-08 (commons-io in FOP, not reachable), V-09 (Debian CVEs with no fix), V-10, V-11.
+  * Final run over HTTPS: 94 of 95 pass; the one failure is the accepted V-03.
+* **SOPs.** `docs/sop/`:
+  * `Agastya-Platform-SOP.html` is now SOP 1, General (Draft 2.0). It adds the HTTPS address, the certificate (9.9), Docker data and
+    admin reset, and points to the other three SOPs.
+  * New: `Agastya-SOP-2-S1000D.html`, `Agastya-SOP-3-JSS.html`, `Agastya-SOP-4-JSG.html`. Each covers every screen, tab and button; headings,
+    text, lists, tables, figures, references and notices; renaming and resizing; ancillary pages; building the PDF. Screenshots are in
+    `docs/sop/images/{s1000d,jss,jsg}`, taken from sample projects with dummy data.
+  * `build.py` and `print.cjs` build all four PDFs and Word copies (`CHROME_PATH` for a browser other than installed Chrome).
+* **SOP page.** `SopPage.tsx` now has four tabs (`sop-tab-general|s1000d|jss|jsg`, `?sop=` in the address). The download follows the tab;
+  `sop-page` and `sop-download` are kept. `e2e/issues-help.spec.ts` checks the tabs, the download link and each PDF.
+* **Log.** The conflict markers committed at lines 3151/3216/3244 were removed, keeping both sections.
+* **Verified.** The guard tests and the PR gate:
+  * `vapt-2026-12` and `wp03-auth`: 14/14.
+  * vitest: 1093 passed. Both `tsc` clean.
+  * lint, parity, cleanup and lint:theme: 0 literals.
+  * `issues-help.spec.ts` on Chromium: 1/1.
+  * Gate with `--keep-going`: 152/155. The failures are `wp07-jsg-deep-path`, `wp32-event-loop` and `jss-cover-isolation` subtest 4, the
+    same Linux failures recorded before this work.
+* **Empty bundle.** `build-bundle.sh` without `--project` stopped after making the folder: the project-copy loop ended on a false `[ -n "" ]`,
+  which ended the script under `set -e`. Fixed with an `if`.
+  * Built into `release/docker-empty/`: 260 MB, `projects/` empty, `SHA256SUMS` verified.
+  * Smoke test on a separately named stack (`agastya-emptysmoke`, removed afterwards):
+    * all three services healthy, and port 80 redirects to https;
+    * HSTS and the CSP without `unsafe-eval` are present;
+    * the 4 SOP PDFs are served;
+    * 0 projects, and the first visit shows "Set up Agastya".

@@ -70,6 +70,16 @@ test('an issue goes from an Author to the administrator and back; the SOP and th
   await expect(author.locator('[data-testid=sop-page] canvas').first()).toBeVisible({ timeout: 30_000 });
   const pdf = await author.request.get('/sop/Agastya-Platform-SOP.pdf');
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  // the four SOPs: one tab each, the download follows the tab, and every PDF ships with the client
+  await expect(author.getByRole('tab')).toHaveText(['1 General', '2 S1000D', '3 JSS', '4 JSG']);
+  for (const [tab, file] of [['s1000d', 'Agastya-SOP-2-S1000D.pdf'], ['jss', 'Agastya-SOP-3-JSS.pdf'], ['jsg', 'Agastya-SOP-4-JSG.pdf']]) {
+    await author.getByTestId(`sop-tab-${tab}`).click();
+    await expect(author.getByTestId(`sop-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
+    await expect(author.getByTestId('sop-download')).toHaveAttribute('href', `/sop/${file}`);
+    await expect(author.locator('[data-testid=sop-page] canvas').first()).toBeVisible({ timeout: 30_000 });
+    const each = await author.request.get(`/sop/${file}`);
+    expect((await each.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  }
 
   await nav.getByRole('link', { name: 'About', exact: true }).click();
   await expect(author.getByTestId('about-page')).toContainText('Team Prathamesh');

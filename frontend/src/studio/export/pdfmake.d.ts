@@ -22,3 +22,9 @@ declare module 'pdfmake/build/standard-fonts/Helvetica.js' {
   const fontContainer: unknown;
   export default fontContainer;
 }
+
+/** pdfmake and its fonts as ES modules patched at build time: their URLs, and the patches applied (frontend/vite-pdfmake-modules.ts). */
+declare module 'virtual:pdfmake-modules' {
+  export const PDFMAKE_MODULES: { pdfmake: string; helvetica: string; roboto: string; courier: string };
+  export const PDFMAKE_PATCHES: { applied: import('./pdfmake-patch').PatchId[]; missing: import('./pdfmake-patch').PatchId[] };
+}

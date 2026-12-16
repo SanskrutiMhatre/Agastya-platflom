@@ -356,7 +356,8 @@ export const PdfJsViewer: React.FC<PdfJsViewerProps> = ({ src, downloadName = 'o
     setError('');
     setMatches([]);
 
-    const task = pdfjsLib.getDocument({ url: src });
+    // isEvalSupported false: pdf.js never tries to compile font programs with `new Function` (the CSP has no 'unsafe-eval', VAPT 2026-12-16)
+    const task = pdfjsLib.getDocument({ url: src, isEvalSupported: false });
     task.promise.then(async doc => {
       if (cancelled) { try { doc.destroy(); } catch { /* ignore */ } return; }
       adopted = true;

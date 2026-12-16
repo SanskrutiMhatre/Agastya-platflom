@@ -17,11 +17,9 @@
 import { instantiatePdfmake, patchPdfmakeSource, type PatchId } from './pdfmake-patch';
 import { JUSTIFY } from './pdf-theme';
 import { TABLE_LAYOUTS } from './pdf-layouts';
-// only the URLs (a few bytes each); the files are fetched when a PDF is exported
-import pdfmakeUrl from 'pdfmake/build/pdfmake.js?url';
-import helveticaUrl from 'pdfmake/build/standard-fonts/Helvetica.js?url';
-import robotoUrl from 'pdfmake/build/fonts/Roboto.js?url';
-import courierUrl from 'pdfmake/build/standard-fonts/Courier.js?url';
+// only the URLs (a few bytes each) of pdfmake and its fonts as ES modules, patched at build time (frontend/vite-pdfmake-modules.ts);
+// the files are loaded when a PDF is exported
+import { PDFMAKE_MODULES, PDFMAKE_PATCHES } from 'virtual:pdfmake-modules';
 
 export interface PdfMakeLike {
   createPdf(def: unknown, options?: unknown): {
@@ -37,45 +35,52 @@ export interface PdfMakeLike {
 
 let loaded: Promise<PdfMakeLike> | null = null;
 
-/**
- * A fresh pdfmake instance with the fonts and the named table layouts registered. `patch: false` gives stock pdfmake
- * (for comparison in the tests); the export uses `loadPdfMake()`, which keeps one patched instance.
- */
-/**
- * pdfmake and its three font files. In the built application they are plain files fetched by URL (WP-18, FE-031): the export runs on the
- * page or in the PDF worker, and Vite builds the worker as a graph of its own, so `import()` of them gave every file twice (2.75 MB); a URL
- * asset is the same file for both. The unit tests (Node, MODE "test") import them as before; that branch is removed from the build.
- */
+/** The unit tests (Node): pdfmake as text and its fonts as modules, patched and evaluated in memory (pdfmake-patch.ts). */
 async function pdfmakeFiles(): Promise<[string, unknown, unknown, unknown]> {
-  if (import.meta.env.MODE === 'test') {
-    const [{ default: rawSource }, helvetica, roboto, courier] = await Promise.all([
-      // the unminified bundle as text: it is patched and evaluated here (see pdfmake-patch.ts)
-      import('pdfmake/build/pdfmake.js?raw'),
-      import('pdfmake/build/standard-fonts/Helvetica.js'),
-      import('pdfmake/build/fonts/Roboto.js'),
-      import('pdfmake/build/standard-fonts/Courier.js'),
-    ]);
-    return [rawSource, helvetica, roboto, courier];
-  }
-  const text = async (url: string) => {
-    const r = await fetch(new URL(url, self.location.href), { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(`Could not load ${url} (${r.status})`);
-    return r.text();
-  };
-  const [rawSource, ...fonts] = await Promise.all([pdfmakeUrl, helveticaUrl, robotoUrl, courierUrl].map(text));
-  // each font file is a small CommonJS module (`module.exports = fontContainer`): evaluated the way the pdfmake bundle is
-  const [helvetica, roboto, courier] = fonts.map((src) => instantiatePdfmake(src));
+  const [{ default: rawSource }, helvetica, roboto, courier] = await Promise.all([
+    // the unminified bundle as text: it is patched and evaluated here (see pdfmake-patch.ts)
+    import('pdfmake/build/pdfmake.js?raw'),
+    import('pdfmake/build/standard-fonts/Helvetica.js'),
+    import('pdfmake/build/fonts/Roboto.js'),
+    import('pdfmake/build/standard-fonts/Courier.js'),
+  ]);
   return [rawSource, helvetica, roboto, courier];
 }
 
+/**
+ * The browser: pdfmake (already patched) and its fonts are ES modules of the application's own origin, loaded with import(), so the page
+ * runs without 'unsafe-eval' (VAPT 2026-12-16; frontend/vite-pdfmake-modules.ts). One module instance per page or worker, as before.
+ */
+async function pdfmakeModules(): Promise<[PdfMakeLike, unknown, unknown, unknown]> {
+  const load = async (url: string): Promise<unknown> => ((await import(/* @vite-ignore */ new URL(url, self.location.href).href)) as { default: unknown }).default;
+  const [pdfMake, helvetica, roboto, courier] = await Promise.all([PDFMAKE_MODULES.pdfmake, PDFMAKE_MODULES.helvetica, PDFMAKE_MODULES.roboto, PDFMAKE_MODULES.courier].map(load));
+  (pdfMake as PdfMakeLike).patches = { applied: PDFMAKE_PATCHES.applied, missing: PDFMAKE_PATCHES.missing };
+  return [pdfMake as PdfMakeLike, helvetica, roboto, courier];
+}
+
+/**
+ * A pdfmake instance with the fonts and the named table layouts registered; the export uses `loadPdfMake()`, which keeps one patched
+ * instance. In the built application pdfmake and its three font files are plain files loaded by URL (WP-18, FE-031): the export runs on the
+ * page or in the PDF worker, and Vite builds the worker as a graph of its own, so bundling them gave every file twice (2.75 MB); a URL is
+ * the same file for both. The unit tests (Node, MODE "test") import and patch them in memory; that branch is removed from the build.
+ * `patch: false` (stock pdfmake, for comparison) exists in the tests only.
+ */
 export async function createPdfMake(patch = true): Promise<PdfMakeLike> {
-  const [rawSource, helvetica, roboto, courier] = await pdfmakeFiles();
-  const patched = patch ? patchPdfmakeSource(rawSource, JUSTIFY.shrink) : { source: rawSource, applied: [] as PatchId[], missing: [] as PatchId[] };
-  const pdfMake = instantiatePdfmake(patched.source) as PdfMakeLike;
-  pdfMake.patches = { applied: patched.applied, missing: patched.missing };
+  let pdfMake: PdfMakeLike; let fonts: unknown[];
+  if (import.meta.env.MODE === 'test') {
+    const [rawSource, helvetica, roboto, courier] = await pdfmakeFiles();
+    const patched = patch ? patchPdfmakeSource(rawSource, JUSTIFY.shrink) : { source: rawSource, applied: [] as PatchId[], missing: [] as PatchId[] };
+    pdfMake = instantiatePdfmake(patched.source) as PdfMakeLike;
+    pdfMake.patches = { applied: patched.applied, missing: patched.missing };
+    fonts = [helvetica, roboto, courier];
+  } else {
+    if (!patch) throw new Error('Stock pdfmake is available in the unit tests only.');
+    const [m, helvetica, roboto, courier] = await pdfmakeModules();
+    pdfMake = m; fonts = [helvetica, roboto, courier];
+  }
   // tables name their layout (see pdf-layouts.ts) so that a document definition stays plain data
   pdfMake.addTableLayouts(TABLE_LAYOUTS);
-  for (const c of [helvetica, roboto, courier]) {
+  for (const c of fonts) {
     const container = (c as { default: unknown }).default ?? c;
     // pdfkit applies the AFM kerning pairs of the standard fonts ("Ta" is 1.3 pt tighter at 11 pt); the reference
     // (Apache FOP) does not kern, so its text is wider. Dropping the pairs makes line breaks, justification and

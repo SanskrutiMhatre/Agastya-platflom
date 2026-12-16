@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agastya Platform - SOP 4: JSG Authoring</title>
+<style>
+@font-face { font-family: "SopArial"; src: url("../../backend/vendor/tools/fonts/arial.ttf"); }
+@font-face { font-family: "SopArial"; font-weight: bold; src: url("../../backend/vendor/tools/fonts/arialbd.ttf"); }
+@font-face { font-family: "SopArial"; font-style: italic; src: url("../../backend/vendor/tools/fonts/ariali.ttf"); }
+body { font-family: SopArial, Arial, "Liberation Sans", sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; }
+h1 { font-size: 20pt; margin: 0 0 4pt; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1pt solid #444; padding-bottom: 2pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ol, ul { margin: 0 0 6pt; padding-left: 20pt; }
+li { margin-bottom: 2pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 0.5pt solid #666; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #e8e8e8; }
+tr { break-inside: avoid; }
+.note { border: 0.5pt solid #666; border-left: 4pt solid #444; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+figure { margin: 8pt 0 10pt; text-align: center; break-inside: avoid; }
+figure img { width: 92%; height: auto; border: 0.5pt solid #999; }
+figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
+.sub { font-size: 12pt; margin-bottom: 10pt; }
+.new-page { break-before: page; }
+kbd { font-family: SopArial, Arial, sans-serif; font-size: 9pt; border: 0.5pt solid #888; border-radius: 2pt; padding: 0 3pt; background: #f2f2f2; }
+.tip { border: 0.5pt solid #666; border-left: 4pt solid #888; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>Standard Operating Procedure 4: JSG Authoring</h1>
+<p class="sub">Agastya Platform: writing JSG User Handbooks and Illustrated Spare Parts Lists, and building the PDF</p>
+
+<table>
+<tr><th width="30%">Document number</th><td>[to be assigned]</td></tr>
+<tr><th>Revision and date</th><td>Draft 2.0, 16 December 2026</td></tr>
+<tr><th>Applies to</th><td>Agastya Platform version 2.0.1 (offline, on-premises), JSG projects</td></tr>
+<tr><th>Audience</th><td>Authors and Project Managers who write JSG manuals</td></tr>
+<tr><th>Prepared By</th><td>Sanskruti Mhatre</td></tr>
+<tr><th>Read first</th><td>SOP 1: General (signing in, roles, review and release)</td></tr>
+</table>
+
+<h2>1. Purpose and the path to a PDF</h2>
+<p>This SOP tells an author where every screen, tab and button of a JSG project is, and how to write the manual and print it. JSG has two kinds of manual, each with its own editor:</p>
+<ul>
+<li><b>User Handbook (UHB)</b>: chapters, sections, numbered headings, text, lists, tables and figures (Part A of this SOP, sections 3 to 10).</li>
+<li><b>Illustrated Spare Parts List (ISPL)</b>: plates, each with pictures and a parts table, and appendices (Part B, section 11).</li>
+</ul>
+<p>The JSG stencil sets the look: Times New Roman 12 pt, blue capital headings numbered CHAPTER n / SECTION n / n.n, and captions numbered Figure n and Table n. You write the content; the stencil makes the pages.</p>
+<ol>
+<li>Create or open the project (section 2).</li>
+<li>Write the content in the <b>Editor</b>.</li>
+<li>Choose <b>Check</b> and clear the problems (section 12).</li>
+<li>Fill the cover and front pages on <b>Ancillary pages</b> (section 13).</li>
+<li>Check the order on <b>Publication</b> and choose <b>Build publication</b> (sections 14 and 15).</li>
+<li>Proof-read and submit on <b>Release</b> (section 16).</li>
+</ol>
+
+<h2>2. The project screens</h2>
+<p>Create the project on <b>Projects &gt; New project</b> with the type <b>JSG</b> and the kind of manual: User Handbook or Illustrated Spare Parts List (SOP 1, section 7.1). Open it.</p>
+<figure><img src="images/jsg/01-home.png" width="560" alt="JSG project home"><figcaption>Figure 1: the Home page of a JSG project</figcaption></figure>
+<table>
+<tr><th width="22%">Left bar</th><th>What it is for</th></tr>
+<tr><td>Home</td><td>The state of the manual: document, check, review, last build; team and timeline. <b>Open editor</b> starts writing.</td></tr>
+<tr><td>Editor</td><td>The UHB or ISPL editor.</td></tr>
+<tr><td>Explore</td><td>Chapters, sections and appendices as a tree.</td></tr>
+<tr><td>Publication</td><td>Order of the content and the PDF build.</td></tr>
+<tr><td>Graphics</td><td>The pictures of the project.</td></tr>
+<tr><td>Ancillary pages</td><td>The cover and the 15 other front pages.</td></tr>
+<tr><td>Release</td><td>Review, comments, watermark and approval.</td></tr>
+<tr><td>Settings (gear)</td><td>Name, team, access, publishing defaults, export and delete.</td></tr>
+</table>
+
+<h1 class="new-page">Part A: User Handbook</h1>
+
+<h2>3. The User Handbook editor</h2>
+<figure><img src="images/jsg/02-editor.png" width="560" alt="JSG editor"><figcaption>Figure 2: the JSG User Handbook editor</figcaption></figure>
+<table>
+<tr><th width="22%">Area</th><th>What is there</th></tr>
+<tr><td>Top bar</td><td><b>Check out</b>, <b>Comments</b>, the command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), <b>Check</b>, <b>Quick preview</b> (renders only the section, appendix or plate you are in) with <b>Refresh on save</b>, <b>Generate PDF</b> (the whole document), panel buttons, shortcuts, focus mode, theme and account.</td></tr>
+<tr><td>Explorer (left)</td><td>The outline: CHAPTER, SECTION and appendix titles. Click one to go there. Below it: <b>+ Chapter</b>, <b>+ Section</b>, <b>+ Appendix</b> and <b>− Last chapter</b>.</td></tr>
+<tr><td>Document bar</td><td>The manual type; <b>Import Word…</b>; <b>Auto-save</b> (save a minute after the last change); <b>Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>, records a version); <b>Export</b> (.jsspub.zip); <b>Editor / Split / PDF</b>.</td></tr>
+<tr><td>Toolbar</td><td><b>Undo</b>, <b>Redo</b>, <b>Find</b> (<kbd>Ctrl</kbd>+<kbd>F</kbd>, replace <kbd>Ctrl</kbd>+<kbd>H</kbd>) and five tabs: <b>Write</b>, <b>Insert</b>, <b>Table</b>, <b>Arrange</b>, <b>Document</b>.</td></tr>
+<tr><td>Counts and zoom</td><td>Words, figures and tables in the document; <b>Zoom</b> 75% to 150%.</td></tr>
+<tr><td>Page</td><td>The handbook as printed. A grey box at the top reminds you that the cover and front pages are on Ancillary pages.</td></tr>
+<tr><td>Right panel</td><td><b>Element</b> (the block at the cursor and its details), <b>Document</b>, <b>Comments</b>.</td></tr>
+</table>
+
+<h3>3.1 The toolbar tabs</h3>
+<table>
+<tr><th width="14%">Tab</th><th>Buttons</th></tr>
+<tr><td>Write</td><td><b>B</b> <kbd>Ctrl</kbd>+<kbd>B</kbd>, <b>I</b> <kbd>Ctrl</kbd>+<kbd>I</kbd>, <b>U</b> <kbd>Ctrl</kbd>+<kbd>U</kbd>, superscript, subscript, <b>Symbol…</b>; <b>Align ▾</b>, <b>Indent ▸</b> and <b>◂ Outdent</b> (the stencil's L2 to L5 paragraph levels). They act on the text you clicked in.</td></tr>
+<tr><td>Insert</td><td><b>Paragraph</b>, <b>Heading</b>, <b>List ▾</b>, <b>Table</b>, <b>Figure</b>, <b>Notice ▾</b> (note, warning, caution), <b>Figure / table ref ▾</b>, <b>Page break</b>.</td></tr>
+<tr><td>Table</td><td>Rows and columns, cells, in a cell, alignment and size (section 7).</td></tr>
+<tr><td>Arrange</td><td><b>Move up</b>, <b>Move down</b>, <b>Orientation ▾</b> (portrait, landscape, A3 landscape), <b>Delete</b>.</td></tr>
+<tr><td>Document</td><td><b>Check</b>, <b>Outline</b> (show or hide the outline).</td></tr>
+</table>
+<figure><img src="images/jsg/03-tab-insert.png" width="560" alt="Insert tab"><figcaption>Figure 3: the Insert tab</figcaption></figure>
+
+<h2>4. Chapters, sections and headings</h2>
+<p>The handbook is made of <b>chapters</b> (CHAPTER 1 GENERAL DESCRIPTION ...), each with <b>sections</b> (SECTION 1 INTRODUCTION ...), and inside a section numbered <b>headings</b> (1.1, 1.1.1 ...). After the chapters come <b>appendices</b> (A, B ...). All numbers are automatic.</p>
+<h3>4.1 Add chapters, sections and appendices</h3>
+<p>Point at a chapter or section title: small buttons appear under it.</p>
+<table>
+<tr><th width="28%">Under a</th><th>Buttons</th></tr>
+<tr><td>Chapter title</td><td><b>+ Section</b> (a section at the start of this chapter), <b>+ Chapter</b> (a chapter after this one), <b>↑</b> <b>↓</b> (move the chapter), <b>× Chapter</b> (delete it).</td></tr>
+<tr><td>Section title</td><td><b>+ Section</b> (a section after this one), <b>+ Heading</b> (a numbered heading at the end of this section), <b>+ Text</b> (a paragraph at the end of this section), <b>↑</b> <b>↓</b>, <b>× Section</b>.</td></tr>
+<tr><td>Appendix title</td><td><b>+ Appendix</b> (an appendix after this one), <b>+ Text</b>.</td></tr>
+</table>
+<p>The buttons under the Explorer do the same at the end of the document: <b>+ Chapter</b>, <b>+ Section</b>, <b>+ Appendix</b>, and <b>− Last chapter</b> removes the last chapter.</p>
+<h3>4.2 Add a numbered heading</h3>
+<ol>
+<li>Click the block after which the heading should come (or a heading, to put a sub-heading under it).</li>
+<li><b>Insert &gt; Heading</b>, or <b>+ Heading</b> under the section title.</li>
+<li>Type the heading where it says "Heading". It is numbered 1.1, 1.2 ... (or 1.1.1 under 1.1).</li>
+</ol>
+<h3>4.3 Rename</h3>
+<p>Click in any chapter, section, heading or appendix title and type. The outline, contents and references follow. The project name is changed on <b>Settings</b>; the cover wording on <b>Ancillary pages</b>.</p>
+<h3>4.4 Landscape pages</h3>
+<p>Click in a section or heading, then <b>Arrange &gt; Orientation ▾</b> and choose <b>Landscape</b> or <b>A3 landscape</b>. The page shows "This section prints on landscape pages"; for a heading, it gets its own landscape page.</p>
+
+<h2>5. Text and paragraph levels</h2>
+<ul>
+<li>Click in the text and type. <kbd>Enter</kbd> starts a new paragraph. <b>Insert &gt; Paragraph</b> adds one after the selected block (for example after a table).</li>
+<li><b>Indent ▸</b> / <b>◂ Outdent</b> move a paragraph or list between the stencil's paragraph levels L2 to L5.</li>
+<li><b>Align ▾</b> sets left, centre, right or justified (justified is the default).</li>
+<li><b>Find</b> highlights and counts every match in the text, headings, captions and cells; type a replacement to replace one or all.</li>
+<li>Pasting a table from Word or Excel makes a table; check its header row and caption afterwards.</li>
+</ul>
+
+<h2>6. Lists</h2>
+<ol>
+<li><b>Insert &gt; List ▾</b> and choose <b>(a) (b) (c) lettered</b>, <b>1. 2. 3. numbered</b>, <b>(i) (ii) (iii) roman</b>, <b>Step 1) Step 2) procedure</b>, bullets or dashes.</li>
+<li>Type an item; <kbd>Enter</kbd> for the next; <kbd>Enter</kbd> on an empty item ends the list. Use <b>+ item</b> / <b>− item</b> beside the list to add or remove items.</li>
+<li>In a procedure, <b>Notice ▾</b> puts a note, warning or caution inside the step you are in.</li>
+</ol>
+
+<h2>7. Tables</h2>
+<h3>7.1 Insert a table</h3>
+<ol>
+<li>Click the block after which the table belongs. <b>Insert &gt; Table</b> adds a 3 × 3 table.</li>
+<li>Click in "TABLE NAME" above it and type the caption. It is numbered Table n.</li>
+<li>Click in the cells and type.</li>
+</ol>
+<h3>7.2 The Table tab</h3>
+<p>Click in a cell first, then open the <b>Table</b> tab.</p>
+<figure><img src="images/jsg/03-tab-table.png" width="560" alt="Table tab"><figcaption>Figure 4: the Table tab</figcaption></figure>
+<table>
+<tr><th width="26%">Group</th><th>Buttons</th></tr>
+<tr><td>Rows and columns</td><td><b>Row +</b> (below the cursor), <b>Row −</b>, <b>Col +</b> (right of the cursor), <b>Col −</b>.</td></tr>
+<tr><td>Cells</td><td><b>Select ▾</b> (a row, a column or the whole table; or drag across cells, <kbd>Shift</kbd>+click, <kbd>Ctrl</kbd>+click), <b>Merge cells</b>, <b>Merge right</b>, <b>Merge down</b>, <b>Split</b>.</td></tr>
+<tr><td>In a cell</td><td><b>Picture / symbol…</b> (in the cell, or in every selected cell), <b>Bold cells</b>, <b>Italic cells</b>, <b>Underline cells</b>.</td></tr>
+<tr><td>Alignment and size</td><td><b>Align ▾</b> (a cell, a column or the whole table), <b>Header row</b> (bold, repeated on every page), <b>Equal columns</b>.</td></tr>
+</table>
+<h3>7.3 Resize columns and rows</h3>
+<ul>
+<li><b>Column width:</b> point at the border between two columns until the pointer shows the resize arrows, and drag. The width moves from one column to its neighbour; the table stays as wide as the page.</li>
+<li><b>Row height:</b> drag the border under a row. Double-click that border to give the row back its natural height.</li>
+<li><b>Keyboard:</b> in a cell, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> / <kbd>→</kbd> changes the column, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> the row.</li>
+<li><b>Equal columns</b> resets all columns to the same width.</li>
+</ul>
+<figure><img src="images/jsg/04-table-cell.png" width="560" alt="Table"><figcaption>Figure 5: a JSG table with its caption; the Element panel shows its widths and rows</figcaption></figure>
+<h3>7.4 Rename, move or delete a table</h3>
+<p>Click in the caption and type. Click in the table, then <b>Arrange &gt; Move up / Move down</b>, or <b>Arrange &gt; Delete</b>.</p>
+
+<h2>8. Figures (pictures)</h2>
+<h3>8.1 Insert a figure</h3>
+<ol>
+<li>Click the block after which the figure belongs. <b>Insert &gt; Figure</b>. An empty figure appears ("No picture yet").</li>
+<li>Choose <b>Choose picture</b>: pick a picture of the project, or upload one from your computer.</li>
+<li>Click in "FIGURE NAME" under it and type the caption. It is numbered Figure n.</li>
+</ol>
+<h3>8.2 Resize a picture</h3>
+<ol>
+<li>Click the picture. A small bar appears above it: <b>Width</b>, <b>−</b>, a box in millimetres, <b>+</b>, and <b>Remove</b>.</li>
+<li>Press <b>+</b> or <b>−</b> (or the <kbd>+</kbd> and <kbd>-</kbd> keys) to change the width by 10 mm, or type the width in the box and press <kbd>Enter</kbd>. A picture is between 1 and 170 mm wide (the text width); the height follows.</li>
+<li>A picture symbol in a line of text is sized by its height instead, in 1 mm steps.</li>
+</ol>
+<h3>8.3 Rename, replace or delete a figure</h3>
+<ul>
+<li><b>Rename:</b> click in the caption and type.</li>
+<li><b>Replace:</b> <b>Change picture</b> under the picture.</li>
+<li><b>Delete the picture only:</b> click it and press <kbd>Delete</kbd> or <b>Remove</b>. <b>Delete the whole figure:</b> <b>Delete figure</b>.</li>
+</ul>
+
+<h2>9. Notices, references and page breaks</h2>
+<ul>
+<li><b>Insert &gt; Notice ▾</b>: Note, Warning or Caution, then type its text.</li>
+<li><b>Insert &gt; Figure / table ref ▾</b> lists every figure and captioned table as the PDF numbers them ("Figure 3: ..."); choose one to put a reference at the cursor. It follows the number if the figure moves.</li>
+<li><b>Insert &gt; Page break</b> starts a new page.</li>
+<li><b>Write &gt; Symbol…</b> puts a character or picture symbol at the cursor.</li>
+</ul>
+
+<h2>10. Import from Word</h2>
+<div class="note"><b>Caution:</b> <b>Import Word…</b> <u>replaces the whole handbook</u> with the Word file. Export the project first if you may need the current content.</div>
+<ol>
+<li>Prepare the Word file in the JSG styles: Section, Heading 1 to 5, L2 to L5 paragraphs, Caption and the others.</li>
+<li>Choose <b>Import Word…</b> and select the file.</li>
+<li>Check every chapter, table and figure against the Word file, then <b>Check</b>.</li>
+</ol>
+
+<h1 class="new-page">Part B: Illustrated Spare Parts List</h1>
+
+<h2>11. The ISPL editor</h2>
+<p>An ISPL is mostly data: a certificate, a preface, a few tables, then <b>plates</b>. Each plate has one or more <b>views</b>: a picture page and the table of the parts shown on it. The editor is structured: every part of the list is a card, and the parts table is a grid you type into. The PDF engine sets the pages.</p>
+<figure><img src="images/jsg/30-ispl-editor.png" width="560" alt="ISPL editor"><figcaption>Figure 6: the ISPL editor with Page preview open on the right</figcaption></figure>
+<h3>11.1 Toolbar</h3>
+<table>
+<tr><th width="14%">Tab</th><th>Buttons</th></tr>
+<tr><td>(always)</td><td><b>Undo</b>, <b>Redo</b>, <b>Page preview</b>: the stencil-style pages of the selected plate beside the grid. Choose the plate at the top of the preview.</td></tr>
+<tr><td>Plates</td><td>Add: <b>+ Plate</b> (after the selected one; the reference is suggested), <b>+ Sub-plate</b> (under the selected one: I-A becomes I-A/1), <b>+ View</b> (a picture page and its parts table). Selected plate: <b>↑</b> <b>↓</b>, <b>Duplicate</b> (with its views and parts), <b>Delete plate</b>, <b>Remove view</b>.</td></tr>
+<tr><td>Insert</td><td><b>+ Appendix</b> (APPX 'A' ...: list of spares, tools, suppliers, with a table), <b>+ Sentence</b> (under the appendix title), <b>+ Table</b> (in the appendix), <b>Note</b> (a "Note:" line under the parts table of the view), <b>Symbol…</b>.</td></tr>
+<tr><td>Table</td><td>Rows: <b>Row +</b> (a new part), <b>Row −</b>, <b>Row ↑</b> / <b>Row ↓</b> (move the part), <b>Copy row</b>, <b>Group row</b> (one cell across the table), <b>Paste rows</b> (from a spreadsheet). Columns: <b>Col +</b>, <b>Col −</b>, <b>Col ←</b> / <b>Col →</b>, <b>Stencil columns</b> (back to the stencil's columns). Cells, In a cell, Alignment as in section 7.2, and <b>Remove table</b>.</td></tr>
+<tr><td>Document</td><td><b>Check</b>.</td></tr>
+</table>
+<h3>11.2 Make a plate</h3>
+<ol>
+<li><b>Plates &gt; + Plate</b> (or <b>+ Sub-plate</b> for a plate under the selected one).</li>
+<li>In the plate header fill <b>PLATE –</b> reference (I, I-A, I-A/1 ...), the short title and the caption printed on the page (for example GENERAL ASSY OF DEMO EQUIPMENT).</li>
+<li>Tick <b>divider page</b> to print the big PLATE page and the index of its sub-plates; tick <b>"for 1 set" column</b> to add the No. Off (For 1 Set) column to the parts table.</li>
+<li>In <b>View 1</b> type the view title, then <b>+ picture</b> to add the picture. Several pictures make a grid; type each one's label (for example I-B/1) under it. <b>×</b> removes a picture.</li>
+<li>Click in the parts table and type the parts, one row per part. <b>Row +</b> adds a part; <b>Paste rows</b> takes rows copied from Excel.</li>
+<li><b>+ note</b> adds a note under the parts table.</li>
+<li><b>+ View</b> adds another picture page and parts table to the same plate.</li>
+</ol>
+<h3>11.3 Rename, reorder, resize</h3>
+<ul>
+<li><b>Rename</b> a plate, view or appendix by typing in its header boxes.</li>
+<li><b>Reorder</b> plates with ↑ ↓ on the Plates tab; parts with Row ↑ / Row ↓.</li>
+<li><b>Resize</b> a parts or appendix table column by dragging its border, as in section 7.3. Resize a picture by clicking it (section 8.2).</li>
+<li>The Contents page and its page ranges are made from the plates automatically.</li>
+</ul>
+
+<h2>12. Check</h2>
+<p>Choose <b>Check</b> (top bar or Document tab). The Problems panel lists what is wrong (an empty caption, a missing picture, a view without parts); click a problem to go to it. Check again until "No problems found by the last check".</p>
+
+<h2>13. Ancillary pages</h2>
+<p>Open <b>Ancillary pages</b>. The <b>Checklist, in print order</b> on the left has 16 pages for a User Handbook: 1 Cover, 2 Certificate, 3 Associated handbooks, 4 Amendments, 5 Warning, 6 Demolition of equipment, 7 First aid (electrical shock), 8 Abbreviations, 9 Preface, 10 Do's, 11 Don'ts, 12 Important points, 13 System photos, 14 to 16 Contents, List of figures, List of tables (automatic). An ISPL has its own list (certificate, preface, list of equipment supplied, contents ...).</p>
+<ol>
+<li>Tick the pages to print.</li>
+<li>Click a page. <b>Page</b> mode shows it as printed, with an editing toolbar; <b>Form</b> mode shows labelled fields (document number, titles, project name, dates, classification ...).</li>
+<li>On the Cover, <b>Emblem picture</b> and <b>Supplier logo</b>: drop a picture or press to choose one (empty uses the stencil's own). <b>Add supplied by line</b> and <b>Add issued by line</b> add those lines.</li>
+<li>Replace all sample wording with the wording approved for your manual.</li>
+<li><b>Save</b>, or <b>Save and preview PDF</b> to see the result in a new tab.</li>
+</ol>
+<figure><img src="images/jsg/21-ancillary.png" width="560" alt="JSG ancillary"><figcaption>Figure 7: JSG ancillary pages, Cover</figcaption></figure>
+
+<h2>14. Publication</h2>
+<p>Open <b>Publication</b>. The <b>Structure</b> list shows every chapter and section (or plate and appendix) with a tick box: untick to leave it out of the PDF. <b>Add chapter</b> and <b>Add appendix</b> are at the top; the message at the bottom confirms that every section is in the publication.</p>
+<figure><img src="images/jsg/22-publication.png" width="560" alt="JSG publication"><figcaption>Figure 8: the Publication page of a JSG handbook</figcaption></figure>
+
+<h2>15. Generate the PDF</h2>
+<ol>
+<li>On <b>Publication</b>, right-hand <b>Build</b> panel: check the <b>Output profile</b> (JSG UHB or ISPL layout), the <b>Watermark</b> (Automatic prints NOT RELEASED until approval) and the <b>Publication code</b>; open <b>Publication identity</b> and <b>Picture names</b> to check them.</li>
+<li>Choose <b>Build publication</b>. The PDF appears in the centre; <b>Pop out</b> opens it in its own window; <b>Download PDF</b> saves it.</li>
+<li>In the editor, <b>Generate PDF</b> builds the whole document and <b>Quick preview</b> only the section, appendix or plate you are in. <b>Split</b> shows page and PDF side by side.</li>
+<li>Proof-read: cover and front pages, contents and page numbers, chapter and section numbers, every table and figure, plates and parts, landscape pages and warnings.</li>
+</ol>
+
+<h2>16. Review and release</h2>
+<p>Open <b>Release</b>, download the NOT RELEASED PDF, add comments, then <b>Submit for review</b>. See SOP 1, sections 7.9 and 8.4.</p>
+
+<h2>17. Quick reference: keyboard</h2>
+<table>
+<tr><th width="40%">Keys</th><th>Action</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save and record a version</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Undo / Redo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>H</kbd></td><td>Find / Replace</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>Bold / Italic / Underline</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+arrows in a cell</td><td>Change column width / row height</td></tr>
+<tr><td><kbd>+</kbd> / <kbd>-</kbd> on a clicked picture</td><td>Wider / narrower by 10 mm</td></tr>
+<tr><td><kbd>Delete</kbd> on a clicked picture</td><td>Remove the picture</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td><td>Editor / Split / PDF</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Command palette</td></tr>
+</table>
+
+<h2>18. Troubleshooting</h2>
+<table>
+<tr><th width="38%">Problem</th><th>Action</th></tr>
+<tr><td>The Table tab buttons do nothing</td><td>Click in a table cell first.</td></tr>
+<tr><td>"A picture is between 1 and 170 mm"</td><td>Type a width within the text width; for wider drawings use a landscape section.</td></tr>
+<tr><td>"(missing picture: ...)"</td><td>Use Change picture and choose or upload it again.</td></tr>
+<tr><td>The handbook content disappeared after Import Word</td><td>Import Word replaces the handbook. Bring back the earlier content from the project export made before the import, or ask the administrator for the version history.</td></tr>
+<tr><td>A plate does not show in Contents</td><td>Check its reference and that it is ticked on the Publication page.</td></tr>
+<tr><td>Pasted rows go into the wrong columns</td><td>Arrange the spreadsheet columns in the order of the parts table, or use Stencil columns first.</td></tr>
+</table>
+
+</body>
+</html>

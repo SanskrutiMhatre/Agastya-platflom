@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agastya Platform - SOP 2: S1000D Authoring</title>
+<style>
+@font-face { font-family: "SopArial"; src: url("../../backend/vendor/tools/fonts/arial.ttf"); }
+@font-face { font-family: "SopArial"; font-weight: bold; src: url("../../backend/vendor/tools/fonts/arialbd.ttf"); }
+@font-face { font-family: "SopArial"; font-style: italic; src: url("../../backend/vendor/tools/fonts/ariali.ttf"); }
+body { font-family: SopArial, Arial, "Liberation Sans", sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; }
+h1 { font-size: 20pt; margin: 0 0 4pt; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1pt solid #444; padding-bottom: 2pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ol, ul { margin: 0 0 6pt; padding-left: 20pt; }
+li { margin-bottom: 2pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 0.5pt solid #666; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #e8e8e8; }
+tr { break-inside: avoid; }
+.note { border: 0.5pt solid #666; border-left: 4pt solid #444; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+figure { margin: 8pt 0 10pt; text-align: center; break-inside: avoid; }
+figure img { width: 92%; height: auto; border: 0.5pt solid #999; }
+figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
+.sub { font-size: 12pt; margin-bottom: 10pt; }
+.new-page { break-before: page; }
+kbd { font-family: SopArial, Arial, sans-serif; font-size: 9pt; border: 0.5pt solid #888; border-radius: 2pt; padding: 0 3pt; background: #f2f2f2; }
+.tip { border: 0.5pt solid #666; border-left: 4pt solid #888; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>Standard Operating Procedure 2: S1000D Authoring</h1>
+<p class="sub">Agastya Platform: writing S1000D data modules and building the publication PDF</p>
+
+<table>
+<tr><th width="30%">Document number</th><td>[to be assigned]</td></tr>
+<tr><th>Revision and date</th><td>Draft 2.0, 16 December 2026</td></tr>
+<tr><th>Applies to</th><td>Agastya Platform version 2.0.1 (offline, on-premises), S1000D projects</td></tr>
+<tr><th>Audience</th><td>Authors and Project Managers who write S1000D manuals</td></tr>
+<tr><th>Prepared By</th><td>Sanskruti Mhatre</td></tr>
+<tr><th>Read first</th><td>SOP 1: General (signing in, roles, review and release)</td></tr>
+</table>
+
+<h2>1. Purpose and the path to a PDF</h2>
+<p>This SOP tells an author where every screen, panel, tab and button of an S1000D project is, and how to use them to write data modules and print the manual. Follow the steps in this order the first time:</p>
+<ol>
+<li>Open the project (section 2) and look at its <b>Home</b> page.</li>
+<li>Create the data modules (section 4) or import existing ones (section 4.3).</li>
+<li>Write each module in the <b>Editor</b>: headings, text, lists, tables, figures, references and warnings (sections 5 to 11).</li>
+<li>Validate each module with <kbd>F7</kbd> and clear the errors (section 13).</li>
+<li>Place every module in a chapter on the <b>Publication</b> page (section 14).</li>
+<li>Set the front pages on <b>Ancillary pages</b> (section 15).</li>
+<li>Choose <b>Build publication</b>, proof-read the PDF and submit it on <b>Release</b> (sections 16 and 17).</li>
+</ol>
+
+<h3>1.1 S1000D words used in this SOP</h3>
+<table>
+<tr><th width="26%">Word</th><th>Meaning</th></tr>
+<tr><td>Data module (DM)</td><td>One self-contained piece of the manual, such as "Engine - Description" or "Filter - Remove procedure". Each is one XML file.</td></tr>
+<tr><td>Data module code (DMC)</td><td>The identifier of a data module, for example DMC-S1KSTUDIO-A-29-10-00-00A-040A-D. Its parts are the model, the system (SNS), the disassembly, the information code (what kind of information it is, such as 040 Description or 520 Remove) and the location.</td></tr>
+<tr><td>Type</td><td>The schema of the module: Descriptive, Procedural, Fault isolation, Crew / operator, Illustrated parts and the others. It decides which elements are allowed.</td></tr>
+<tr><td>Levelled paragraph</td><td>A numbered heading with its text (1, 1.1, 1.1.1 ...) in a descriptive module.</td></tr>
+<tr><td>Step</td><td>A numbered action in a procedural module.</td></tr>
+<tr><td>ICN</td><td>Information control number: the identifier of a picture (ICN-...). Every figure points to one ICN.</td></tr>
+<tr><td>BREX</td><td>Business rules checked on top of the schema.</td></tr>
+<tr><td>Publication module (PM)</td><td>The list of chapters and data modules that makes the book.</td></tr>
+<tr><td>SNS</td><td>Standard numbering system: the breakdown of the equipment into systems and sub-systems, used in the DMC.</td></tr>
+</table>
+
+<h2>2. The project screens</h2>
+<p>Open <b>Projects</b>, then the project. The bar on the far left goes to every page of the project:</p>
+<table>
+<tr><th width="22%">Left bar</th><th>What it is for</th></tr>
+<tr><td>Back arrow</td><td>Back to the list of projects.</td></tr>
+<tr><td>Home</td><td>The state of the project: modules complete, validation, review, last build, the team and the timeline. Each card opens the page it describes.</td></tr>
+<tr><td>Editor</td><td>Writes the data modules (section 3).</td></tr>
+<tr><td>Explore</td><td>Chapters, data modules and the cross-references between them, as a tree (<b>Hierarchy</b>) or a list (<b>All data modules</b>).</td></tr>
+<tr><td>SNS Management</td><td>The numbering structure, labels and reserved ICNs (section 4.4).</td></tr>
+<tr><td>Publication</td><td>Arranges chapters and modules and builds the PDF (section 14).</td></tr>
+<tr><td>Graphics</td><td>The pictures (ICNs) and symbols of the project (section 9.5).</td></tr>
+<tr><td>Ancillary pages</td><td>Title page, contents, lists, page numbering and footer (section 15).</td></tr>
+<tr><td>Validation</td><td>Schema, BREX and link checks of all modules (section 13).</td></tr>
+<tr><td>Release</td><td>Review, comments, watermark and approval (section 17).</td></tr>
+<tr><td>Settings (gear, bottom)</td><td>General, S1000D, Publishing, Team, Activity, Access and Danger zone (rename, export or delete the project).</td></tr>
+</table>
+<figure><img src="images/s1000d/01-home.png" width="560" alt="S1000D project home"><figcaption>Figure 1: the Home page of an S1000D project</figcaption></figure>
+<p>The top bar of every page shows the project name, <b>Jump to…</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>: type part of a module title, code or page name and press Enter), the light or dark theme switch and the account menu.</p>
+
+<h2>3. The Editor screen</h2>
+<p>Choose <b>Editor</b> on the left bar. The screen has five areas:</p>
+<figure><img src="images/s1000d/03-editor-dm.png" width="560" alt="S1000D editor"><figcaption>Figure 2: the S1000D editor: Explorer (left), page (centre), Element panel (right), Problems (bottom)</figcaption></figure>
+<table>
+<tr><th width="22%">Area</th><th>What is there</th></tr>
+<tr><td>Top bar</td><td>Where you are (project / SNS / module code) and the issue badge; <b>Check out</b>; <b>Comments</b>; search (<kbd>Ctrl</kbd>+<kbd>K</kbd>); <b>Validate</b> (<kbd>F7</kbd>); <b>Quick preview</b> with its refresh-on-save switch; <b>Generate</b> (the whole PDF); buttons to show or hide the Explorer, the Problems panel and the right panel; keyboard shortcuts; full screen; theme; account.</td></tr>
+<tr><td>Explorer (left)</td><td>The data modules, grouped by type (Description, Procedures, Fault isolation ...). Above it: <b>+</b> New data module, <b>Collapse all</b>, the filter menu and <b>×</b> to hide it. Type in <b>Filter by title, code or file…</b> to find a module. Each module row has a flag button (<b>Labels and details</b>) and a bin (<b>Delete</b>).</td></tr>
+<tr><td>Page (centre)</td><td>The open module tabs (<b>+</b> opens another), the <b>Editor / Split / PDF</b> switch, the toolbar, the element path (breadcrumb) and the page you type on.</td></tr>
+<tr><td>Right panel</td><td>Three tabs. <b>Element</b>: the element at the cursor, its attributes and the elements you may insert there. <b>Document</b>: the module outline. <b>Comments</b>: the review comments of this module.</td></tr>
+<tr><td>Problems (bottom)</td><td>Errors, warnings and information from the last validation, with the schema and BREX used and a <b>Validate</b> button. Click a finding to jump to it.</td></tr>
+<tr><td>Status bar</td><td>Saved state, word count, S1000D issue and type, valid or not, zoom.</td></tr>
+</table>
+
+<h3>3.1 Editor, Split and PDF</h3>
+<ul>
+<li><b>Editor</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>): the page only.</li>
+<li><b>Split</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd>): the page and the PDF of this module side by side. Drag the bar between them to change the widths.</li>
+<li><b>PDF</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>3</kbd>): the PDF only.</li>
+</ul>
+<p><b>Quick preview</b> saves and renders the open module as a draft PDF. With <b>Refresh on save</b> on (the circular arrows beside it), the preview updates each time you save. <b>Generate</b> builds the whole publication.</p>
+<figure><img src="images/s1000d/10-pane-split.png" width="560" alt="Split view"><figcaption>Figure 3: Split view, page and PDF side by side</figcaption></figure>
+
+<h3>3.2 Design, Tags and XML views</h3>
+<ul>
+<li><b>Design</b> (<kbd>Alt</kbd>+<kbd>1</kbd>): the page as it will print. Use this for writing.</li>
+<li><b>Tags</b> (<kbd>Alt</kbd>+<kbd>2</kbd>): the same page with the element names shown, to see exactly where the cursor is.</li>
+<li><b>XML</b> (<kbd>Alt</kbd>+<kbd>4</kbd>): the source. Only for experienced authors; a change that breaks the XML cannot be saved.</li>
+</ul>
+
+<h3>3.3 The toolbar, button by button</h3>
+<table>
+<tr><th width="26%">Button</th><th>What it does</th></tr>
+<tr><td>Save (disk)</td><td>Saves the module (<kbd>Ctrl</kbd>+<kbd>S</kbd>) and records a version. Work is also saved as you type when co-editing.</td></tr>
+<tr><td>Undo, Redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</td></tr>
+<tr><td>Block list</td><td>Changes or adds the block at the cursor: <b>Title</b>, <b>Paragraph</b>, <b>Step</b>, <b>Sub-step</b>, <b>Levelled paragraph</b>, <b>Sub-paragraph</b>. Only the blocks the type allows are offered.</td></tr>
+<tr><td>B, I, x²</td><td>Bold (<kbd>Ctrl</kbd>+<kbd>B</kbd>), italic (<kbd>Ctrl</kbd>+<kbd>I</kbd>), superscript (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd>). Subscript is <kbd>Ctrl</kbd>+<kbd>=</kbd>.</td></tr>
+<tr><td>Bulleted, numbered list</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd>.</td></tr>
+<tr><td>Table</td><td>Insert table (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>), section 8.</td></tr>
+<tr><td>Link ▾</td><td><b>Internal reference</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>), <b>External DM</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>), <b>External publication</b>. Section 10.</td></tr>
+<tr><td>Picture</td><td>Insert figure (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>), section 9.</td></tr>
+<tr><td>Ω ▾</td><td><b>Picture symbol…</b> and <b>Special character…</b>, section 11.2.</td></tr>
+<tr><td>Warning ▾</td><td><b>Warning</b>, <b>Caution</b>, <b>Note</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd>), section 11.1.</td></tr>
+<tr><td>Design, Tags, XML</td><td>The views, section 3.2.</td></tr>
+<tr><td>⋯</td><td>Opens the full ribbon: <b>File</b>, <b>Home</b>, <b>Insert</b>, <b>Review</b>, <b>View</b>, <b>Tools</b>. Double-click a ribbon tab, or <kbd>Ctrl</kbd>+<kbd>F1</kbd>, to pin it open.</td></tr>
+</table>
+<figure><img src="images/s1000d/37-ribbon.png" width="560" alt="Ribbon"><figcaption>Figure 4: the full ribbon opened with ⋯ (Home tab)</figcaption></figure>
+
+<h3>3.4 The right-click menu</h3>
+<p>Right-click anywhere on the page for <b>Cut</b>, <b>Copy</b>, <b>Paste</b>, <b>Paste as plain text</b>, <b>Text ›</b>, <b>Insert ›</b>, <b>All elements…</b>, <b>Wrap in element…</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>), <b>Change element…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>), <b>Remove tag (keep content)</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd>), <b>Delete element</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>), <b>Select element / parent</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>), <b>Move up / down</b> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>), <b>Demote</b> and <b>Promote</b> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> / <kbd>←</kbd>), <b>Table ›</b> (in a table), <b>Find…</b> (<kbd>Ctrl</kbd>+<kbd>F</kbd>), <b>Change mark ›</b> and <b>Properties…</b>.</p>
+<figure><img src="images/s1000d/33-table-context.png" width="560" alt="Right-click menu"><figcaption>Figure 5: the right-click menu</figcaption></figure>
+
+<h2>4. Create, find and organise data modules</h2>
+<h3>4.1 Create a new data module</h3>
+<ol>
+<li>In the Explorer choose <b>+</b> (New data module), or <b>New data module</b> on SNS Management.</li>
+<li><b>Type</b>: Descriptive for descriptions, Procedural for tasks, Fault isolation for fault finding, and so on.</li>
+<li><b>S1000D issue</b>: keep the project's issue unless told otherwise.</li>
+<li><b>Data module code</b>: fill <b>Model ident</b>, <b>Sys diff</b>, <b>System</b>, <b>Sub</b>, <b>Sub-sub</b>, <b>Assy</b>, <b>Disassy</b>, <b>Var</b>, <b>Info code</b> and <b>Location</b>. The finished code is shown below the boxes. The info code list follows the type; tick <b>Also list the information codes of other module types</b> to see all.</li>
+<li><b>Technical name</b> is the subject (for example "Hydraulic pump"); <b>Information name</b> is what the module tells (for example "Description"). Together they are the title of the module.</li>
+<li>Check <b>Language</b>, <b>Country</b>, <b>Issue number</b>, <b>In work</b>, <b>Security classification</b>, <b>Applicability</b>, <b>Enterprise code</b> and <b>Enterprise name</b>, then <b>Create</b>.</li>
+</ol>
+<figure><img src="images/s1000d/12-new-dm.png" width="560" alt="New data module dialog"><figcaption>Figure 6: the New data module dialog</figcaption></figure>
+<p>A new module is not placed in the publication by itself. It waits under <b>Unassigned</b> on the Publication page (section 14).</p>
+
+<h3>4.2 Find and open a module</h3>
+<ul>
+<li>Click it in the Explorer, or type in the Explorer's filter box.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type part of its title or code.</li>
+<li>The Explorer's filter menu (funnel) has <b>Filter by label</b>, <b>Import data modules and graphics…</b>, <b>Import package…</b>, <b>Import without validation…</b>, <b>Add from the common repository…</b>, <b>Refresh</b> and <b>Hide this panel</b>.</li>
+</ul>
+<figure><img src="images/s1000d/35-explorer-more.png" width="560" alt="Explorer menu"><figcaption>Figure 7: the Explorer's filter, import and more menu</figcaption></figure>
+
+<h3>4.3 Import modules and pictures</h3>
+<ol>
+<li>Explorer filter menu &gt; <b>Import data modules and graphics…</b>, then select the XML files and pictures. Each module is validated as it comes in.</li>
+<li><b>Import package…</b> takes a whole S1000D zip package.</li>
+<li><b>Import without validation…</b> brings in modules that still have errors, so you can correct them here. Correct them before building.</li>
+<li><b>Add from the common repository…</b> copies a shared module (CIR) into this project.</li>
+</ol>
+
+<h3>4.4 SNS, labels and reserved ICNs</h3>
+<ol>
+<li>Open <b>SNS Management</b>. The left tree is the numbering structure; the right shows the modules of the selected entry, with the tabs <b>Data modules</b> and <b>Reserved ICNs</b>.</li>
+<li>To start a structure choose <b>Add a system</b>, <b>Create from S1000D default</b> or <b>Import SNS</b>. <b>Export as CSV</b> saves it as a spreadsheet.</li>
+<li>Select an entry and choose <b>New data module</b>: its code is filled in from the entry.</li>
+<li><b>Labels</b> group modules for filtering; a module may have several. A label never changes the module.</li>
+</ol>
+<figure><img src="images/s1000d/20-sns.png" width="560" alt="SNS Management"><figcaption>Figure 8: SNS Management</figcaption></figure>
+
+<h3>4.5 Rename a data module</h3>
+<p>The title of a module is its <b>Technical name</b> and <b>Information name</b>. To change it:</p>
+<ol>
+<li>Open the module. At the top of the page click <b>Identification and status</b> to open it.</li>
+<li>Click in <b>Technical name</b> or <b>Information name</b> and type the new words. Save.</li>
+<li>Or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> (<b>Data module properties</b>), change the fields and choose <b>Apply</b>.</li>
+</ol>
+<figure><img src="images/s1000d/31-ident-open.png" width="560" alt="Identification and status"><figcaption>Figure 9: Identification and status opened at the top of the module</figcaption></figure>
+<p>The same block holds the issue, dates, security classification, responsible company, originator, applicability, BREX reference and quality assurance. The <b>code</b> itself is the identity of the module: to give a module a different code, create a new module and copy the content across.</p>
+<p><b>Rename other things:</b> a chapter, with <b>Rename</b> beside it on the Publication page (section 14); the project, on <b>Settings &gt; General</b>; a picture title, with <b>+ Add title</b> on the Graphics page.</p>
+
+<h3>4.6 Delete a data module</h3>
+<p>Choose the bin beside it in the Explorer and confirm. Check first on <b>Explore</b> that no other module refers to it.</p>
+
+<h2>5. Headings (levelled paragraphs)</h2>
+<p>In a descriptive module each heading is a <b>levelled paragraph</b>: a title and the text under it. The PDF numbers them 1, 1.1, 1.1.1 by their nesting; you never type the numbers.</p>
+<h3>5.1 Add a heading</h3>
+<ol>
+<li>Put the cursor at the end of the text after which the new heading should come.</li>
+<li>In the block list choose <b>Levelled paragraph</b> (or ribbon <b>Insert</b> &gt; Levelled paragraph). A new heading at the same level appears with an empty title.</li>
+<li>Type the heading, press <kbd>Enter</kbd> and type the text under it.</li>
+</ol>
+<h3>5.2 Make a sub-heading, or change the level</h3>
+<ul>
+<li>To add a heading one level lower (1.1 under 1), choose <b>Sub-paragraph</b> in the block list.</li>
+<li>To move an existing heading one level down or up, put the cursor in its title and use <b>Demote</b> <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> or <b>Promote</b> <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd>. Its text, figures and tables move with it.</li>
+<li>To move a heading and everything under it before or after its neighbour, use <b>Move up</b> / <b>Move down</b> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>).</li>
+<li>To rename a heading, click in it and type. To delete it with its content, click in it and choose <b>Delete element</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>).</li>
+</ul>
+<div class="tip"><b>Tip:</b> the element path above the page (for example dmodule › content › description › levelledPara › title) tells you exactly where the cursor is. Click a name in the path to select that whole element.</div>
+
+<h3>5.3 Procedural steps</h3>
+<ol>
+<li>In a procedural module, put the cursor in a step and choose <b>Step</b> in the block list for the next step, or <b>Sub-step</b> for a step inside it.</li>
+<li>Demote / Promote changes a step into a sub-step and back.</li>
+<li>The <b>Preliminary requirements</b> and <b>Requirements after job completion</b> tables (conditions, persons, support equipment, supplies, spares, safety) have <b>Add</b> menus for their rows.</li>
+</ol>
+
+<h2>6. Text</h2>
+<ul>
+<li>Type on the page as in a word processor. <kbd>Enter</kbd> starts a new paragraph.</li>
+<li>Select words and use <b>B</b>, <b>I</b>, superscript or subscript. Underline is <kbd>Ctrl</kbd>+<kbd>U</kbd> where the schema allows it.</li>
+<li>Paste from Word keeps paragraphs, bold and italic; use <b>Paste as plain text</b> to drop all formatting.</li>
+<li><b>Find…</b> <kbd>Ctrl</kbd>+<kbd>F</kbd>, <b>Replace…</b> <kbd>Ctrl</kbd>+<kbd>H</kbd>, <b>Go to ID / target…</b> <kbd>Ctrl</kbd>+<kbd>G</kbd>.</li>
+<li>Ribbon <b>Insert</b> also offers <b>Acronym…</b>, <b>Footnote</b>, <b>Verbatim text</b> and <b>Definition list…</b>.</li>
+</ul>
+
+<h2>7. Lists</h2>
+<ol>
+<li>Put the cursor where the list belongs and choose the bulleted or numbered list button.</li>
+<li>Type an item and press <kbd>Enter</kbd> for the next. Press <kbd>Enter</kbd> on an empty item to end the list.</li>
+<li>Demote (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>) makes an item a sub-item of the one above.</li>
+</ol>
+
+<h2>8. Tables</h2>
+<h3>8.1 Insert a table</h3>
+<ol>
+<li>Put the cursor in the paragraph after which the table should come.</li>
+<li>Choose the table button (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>).</li>
+<li>Drag across the grid on the right to pick the size, or type <b>Rows (body)</b> and <b>Columns</b>.</li>
+<li>Type a <b>Title</b>: a table with a title is numbered (Table 1, Table 2 ...) and can be referred to.</li>
+<li>Choose the <b>Frame</b> (all borders, top and bottom, none ...) and keep <b>Header row</b> ticked for a bold heading row that repeats on every page. Choose <b>Insert</b>.</li>
+</ol>
+<figure><img src="images/s1000d/07-table-dialog.png" width="560" alt="Insert table"><figcaption>Figure 10: the Insert table dialog</figcaption></figure>
+<h3>8.2 Change rows, columns and cells</h3>
+<p>Click in a cell, then right-click &gt; <b>Table ›</b> (or ribbon <b>Insert</b> / table tools):</p>
+<table>
+<tr><th width="34%">Command</th><th>Effect</th></tr>
+<tr><td>Insert row above / below</td><td>A new empty row.</td></tr>
+<tr><td>Insert column left / right</td><td>A new empty column.</td></tr>
+<tr><td>Delete row / Delete column</td><td>Removes it with its text.</td></tr>
+<tr><td>Merge cells right / down</td><td>Joins the cell with its neighbour (spanning).</td></tr>
+<tr><td>Split cell</td><td>Undoes a merge.</td></tr>
+<tr><td>Align</td><td>Left, centre, right, justify; top, middle, bottom.</td></tr>
+<tr><td>Table properties…</td><td>Title, frame, column and row separators, page-wide or column-wide, and the width and alignment of each column.</td></tr>
+<tr><td>Delete table</td><td>Removes the whole table.</td></tr>
+</table>
+<figure><img src="images/s1000d/32-table-cell.png" width="560" alt="Table selected"><figcaption>Figure 11: a table, with the cursor in a cell</figcaption></figure>
+<h3>8.3 Resize table columns</h3>
+<ul>
+<li>Point at the border between two column headings until the cursor becomes a double arrow, then drag. The two columns share the change; the table keeps its total width. One drag is one Undo.</li>
+<li>For exact widths open <b>Table properties…</b> and type each width: <b>1*</b>, <b>2*</b> for shares (a 2* column is twice a 1* column), or a fixed width such as <b>30mm</b>.</li>
+<li>Change the table title by clicking in it and typing, or in Table properties.</li>
+</ul>
+
+<h2>9. Figures and pictures</h2>
+<h3>9.1 Insert a figure</h3>
+<ol>
+<li>Put the cursor where the figure belongs and choose the picture button (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>).</li>
+<li>Type the <b>Figure title</b>. Figures are numbered Fig 1, Fig 2 ... by the PDF.</li>
+<li>Either pick a picture already in the project under <b>From the project</b> (type to search), or under <b>Or upload from this computer</b> choose <b>Image file</b>.</li>
+<li>For an upload, keep <b>Generate the ICN automatically</b> (the ICN is made from the CAGE code shown in <b>Originator</b>) or choose <b>Write the ICN myself</b> and type it. <b>Notation</b> (PNG, JPEG, SVG, CGM ...) is set from the file.</li>
+<li>Choose <b>Insert</b>.</li>
+</ol>
+<figure><img src="images/s1000d/06-figure-dialog.png" width="560" alt="Insert figure"><figcaption>Figure 12: the Insert figure dialog</figcaption></figure>
+<h3>9.2 Resize a picture</h3>
+<ol>
+<li>Click the picture. A blue frame with eight square handles appears, and the right panel shows the <b>graphic</b> element.</li>
+<li>Drag a corner handle to make it larger or smaller; the height follows the width. Hold <kbd>Shift</kbd> while dragging to change the proportions. Side handles change one direction.</li>
+<li>The size is stored in millimetres in <b>reproductionWidth</b> and <b>reproductionHeight</b> (right panel). Type a value there for an exact size, for example 120mm.</li>
+<li>Or type a percentage in <b>reproductionScale</b> (for example 50 for half size). Setting a scale clears the width and height.</li>
+<li>To return to the natural size, empty those boxes.</li>
+</ol>
+<figure><img src="images/s1000d/34-figure-selected.png" width="560" alt="Selected figure"><figcaption>Figure 13: a selected picture with its resize handles and size attributes</figcaption></figure>
+<h3>9.3 Rename, replace or delete a figure</h3>
+<ul>
+<li><b>Rename:</b> click in the figure title above the picture and type.</li>
+<li><b>Replace the picture:</b> select the picture and change <b>infoEntityIdent</b> in the right panel to another ICN of the project.</li>
+<li><b>Delete:</b> select the picture and choose the <b>×</b> in its corner (deletes the graphic), or click in the figure title, click <b>figure</b> in the element path above the page to select the whole figure, and press <b>Delete element</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>).</li>
+<li><b>Several pictures in one figure:</b> with the figure selected, choose <b>graphic</b> in the right panel's <b>Insert inside</b> list; the PDF prints each as a sheet of the same figure.</li>
+</ul>
+<h3>9.4 Callouts and hotspots</h3>
+<p>Use the element list in the right panel (<b>Insert inside</b>) to add <b>hotspot</b> elements to a graphic, and refer to them from text with an internal reference.</p>
+<h3>9.5 The Graphics page</h3>
+<ol>
+<li>Open <b>Graphics</b> on the left bar. Choose <b>Add graphics…</b> or drop files on the page. <b>Add as</b> decides whether they become ICN artwork or symbols (or detect from the name).</li>
+<li><b>Create ICN</b> makes an ICN number for a picture you will draw later.</li>
+<li>Filter with <b>All / ICNs / Symbols</b>, <b>Used / Not used</b>, sort by name, size or use, and switch between <b>Tiles</b> and <b>List</b>.</li>
+<li><b>+ Add title</b> names a picture; the bin deletes it. Do not delete a picture that is used.</li>
+</ol>
+<figure><img src="images/s1000d/20-graphics.png" width="560" alt="Graphics page"><figcaption>Figure 14: the Graphics page</figcaption></figure>
+
+<h2>10. References</h2>
+<ul>
+<li><b>Internal reference</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>): to a figure, table, step or heading in the same module. Pick the target from the list; the PDF prints "Fig 1", "Table 2" and so on and keeps them right when numbers change.</li>
+<li><b>External DM</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>): to another data module. Pick it from the project list; the PDF prints its code and title and links to it.</li>
+<li><b>External publication</b>: to a document outside the project (code and title).</li>
+<li>A reference shows as a shaded box on the page. Validation reports a reference whose target is missing.</li>
+</ul>
+<figure><img src="images/s1000d/30-menu-ref.png" width="560" alt="Reference menu"><figcaption>Figure 15: the reference menu</figcaption></figure>
+
+<h2>11. Warnings, cautions, notes and symbols</h2>
+<h3>11.1 Warnings, cautions and notes</h3>
+<ol>
+<li>Put the cursor in the paragraph or step that the warning belongs to.</li>
+<li>Choose <b>Warning ▾</b> and then <b>Warning</b>, <b>Caution</b> or <b>Note</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd>). In a procedure a warning is placed before the step it protects.</li>
+<li>Type the text. The PDF draws the box and heading.</li>
+</ol>
+<figure><img src="images/s1000d/30-menu-warn.png" width="560" alt="Warning menu"><figcaption>Figure 16: the Warning, Caution and Note menu</figcaption></figure>
+<h3>11.2 Symbols and special characters</h3>
+<ul>
+<li><b>Ω ▾ &gt; Special character…</b>: degree, plus-minus, micro, arrows and the other characters. Pick one and it is typed at the cursor.</li>
+<li><b>Ω ▾ &gt; Picture symbol…</b>: a small picture in the line of text or in a table cell (for example a torque or earth symbol). Drag its corner to resize it, or set reproductionScale.</li>
+</ul>
+
+<h2>12. Any other element</h2>
+<p>The right panel's <b>Insert inside</b> list shows every element the schema allows at the cursor. Type in <b>Filter elements…</b> and click a name to insert it. <b>Insert element…</b> (<kbd>Ctrl</kbd>+<kbd>E</kbd>) does the same from the keyboard. Attributes of the selected element are set in the same panel.</p>
+<figure><img src="images/s1000d/05-insert-element.png" width="560" alt="Insert element"><figcaption>Figure 17: inserting an element by name</figcaption></figure>
+
+<h2>13. Validate</h2>
+<ol>
+<li>In the editor press <kbd>F7</kbd> or choose <b>Validate</b>. The Problems panel lists <b>Errors</b>, <b>Warnings</b> and <b>Info</b>, and the schema and number of BREX rules used.</li>
+<li>Click a finding to go to the place; correct it; validate again until there are 0 errors.</li>
+<li>For all modules at once open <b>Validation</b> on the left bar, check the <b>S1000D issue</b>, keep BREX included and choose <b>Run validation</b>.</li>
+</ol>
+<figure><img src="images/s1000d/20-validation.png" width="560" alt="Validation page"><figcaption>Figure 18: the Validation page</figcaption></figure>
+<p>A module with errors can be saved but the publication PDF is not built and the manual cannot be released while a module in it fails.</p>
+
+<h2>14. The publication: chapters and order</h2>
+<ol>
+<li>Open <b>Publication</b>. The <b>Arrange</b> tab lists the chapters on the left and the <b>Unassigned DMCs</b> on the right.</li>
+<li><b>Add chapter</b> (+) makes a chapter. Beside each chapter: <b>Collapse</b>, <b>Move up</b>, <b>Move down</b>, <b>Rename</b> and <b>Remove chapter</b> (its modules return to Unassigned).</li>
+<li>Drag modules from Unassigned into a chapter. Tick several and drag them together. Beside each module: <b>Open in editor</b>, <b>Move up</b>, <b>Move down</b> and <b>Remove from the publication</b>.</li>
+<li>The tick box beside a chapter or module decides whether it is printed.</li>
+<li>The ⋯ menu exports or imports the publication module. <b>Publications</b> (top left) manages more than one publication; review and release always use the main one.</li>
+<li>The bottom message should read that all data modules are in the publication.</li>
+</ol>
+<figure><img src="images/s1000d/20-publication.png" width="560" alt="Publication page"><figcaption>Figure 19: the Publication page, Arrange tab, with the Build panel on the right</figcaption></figure>
+
+<h2>15. Ancillary pages</h2>
+<p>Open <b>Ancillary pages</b>. Tick the front pages to print (table of contents, list of illustrations, list of abbreviations ...) and type their headings; choose whether the contents show chapter and page numbers; choose <b>Restart at 1 for each data module</b> or <b>Continue through the whole publication</b>; choose whether the ICN is printed under each figure and the footer style. The page saves itself; <b>Reload</b> discards unsaved changes.</p>
+<figure><img src="images/s1000d/20-ancillary.png" width="560" alt="Ancillary pages"><figcaption>Figure 20: S1000D ancillary pages</figcaption></figure>
+
+<h2>16. Generate the PDF</h2>
+<ol>
+<li>On <b>Publication</b>, right-hand <b>Build</b> panel: choose the <b>Output profile</b> and <b>Watermark</b> (Automatic prints NOT RELEASED until approval), check the <b>Publication title</b> and the options (logo in the header, margin text, draft note).</li>
+<li>Choose <b>Build publication</b>. When it is done the <b>PDF preview</b> tab shows the book; <b>Pop out</b> opens it in its own window; <b>Download PDF</b> saves it.</li>
+<li>Or, in the editor, choose <b>Generate</b>; <b>Quick preview</b> shows just the open module.</li>
+<li>If the build is refused, the list says which modules fail. Correct them (section 13). A Project Manager may record a <b>publish waiver</b> for a draft build only.</li>
+<li>Proof-read: cover, contents and page numbers, headings, every table and figure, references, warnings and security markings.</li>
+<li><b>History</b> lists earlier builds with their settings.</li>
+</ol>
+
+<h2>17. Review and release</h2>
+<ol>
+<li>Open <b>Release</b>. <b>Download PDF (NOT RELEASED)</b> gives a fresh copy for checking.</li>
+<li><b>Comment</b> about the whole manual or one module; <b>Open the PDF for review</b> to comment on the pages.</li>
+<li>Choose <b>Submit for review</b>. The Project Manager approves or returns it (SOP 1, sections 7.9 and 8.4).</li>
+</ol>
+<figure><img src="images/s1000d/20-release.png" width="560" alt="Release page"><figcaption>Figure 21: the Release page</figcaption></figure>
+
+<h2>18. Working with others</h2>
+<ul>
+<li>Several authors can type in the same module at once; you see their changes as they are made.</li>
+<li><b>Check out</b> stops others saving the module while you rework it; <b>Check in</b> when you finish.</li>
+<li><b>Comments</b> (top bar or right panel) records questions without changing the content.</li>
+</ul>
+
+<h2>19. Quick reference: keyboard</h2>
+<table>
+<tr><th width="40%">Keys</th><th>Action</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save</td></tr>
+<tr><td><kbd>F7</kbd></td><td>Validate</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Jump to a module, page or project</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td><td>Editor / Split / PDF</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>4</kbd></td><td>Design / Tags / XML</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> / <kbd>F</kbd></td><td>Insert table / figure</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> / <kbd>D</kbd></td><td>Internal reference / reference to a data module</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td><td>Warning / Caution / Note</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> / <kbd>Q</kbd></td><td>Bulleted / numbered list</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> / <kbd>←</kbd></td><td>Demote / promote</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></td><td>Move up / down</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Insert element</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td><td>Delete element</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>H</kbd> / <kbd>G</kbd></td><td>Find / Replace / Go to ID</td></tr>
+</table>
+<p>The keyboard button in the top bar lists every shortcut.</p>
+
+<h2>20. Troubleshooting</h2>
+<table>
+<tr><th width="38%">Problem</th><th>Action</th></tr>
+<tr><td>The block I want is not in the block list</td><td>The module type does not allow it there. Check the element path, or use the right panel's Insert inside list.</td></tr>
+<tr><td>A save is refused</td><td>The XML is broken (usually after an XML-view edit). Undo, or correct the XML.</td></tr>
+<tr><td>Generate is refused</td><td>A module in the publication has errors. Run Validation and correct them.</td></tr>
+<tr><td>A figure shows "missing"</td><td>The ICN named in the graphic is not in the project. Add the picture on the Graphics page or choose another ICN.</td></tr>
+<tr><td>A new module is not in the PDF</td><td>Place it in a chapter on the Publication page and tick it.</td></tr>
+<tr><td>The picture is too large in the PDF</td><td>Select it and drag a corner, or set reproductionWidth (section 9.2).</td></tr>
+</table>
+
+</body>
+</html>

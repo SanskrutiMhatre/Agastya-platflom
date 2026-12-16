@@ -1,9 +1,14 @@
-# Agastya Platform: users open http://<server-ip>/.
+# Agastya Platform: users open https://<server-ip>/ (http:// is redirected there).
+#
+# The container's entry point (frontend-entrypoint.sh) makes sure /etc/agastya/tls holds tls.crt and tls.key: the organisation's own
+# certificate if one was put in the deployment's certs/ folder, otherwise one it issues itself from a local certificate authority
+# (certs/agastya-local-ca.crt, to install once on the client computers). nginx's own entry point then fills in ${AGASTYA_HTTPS_PORT_SUFFIX}
+# (empty for 443, ":8443" for another port) and writes this file to /etc/nginx/conf.d/agastya.conf.
 #
 # The server (backend container) listens on 127.0.0.1:4040 in the network namespace this container shares with it. That is the
 # product's documented "Mode B behind a reverse proxy on the same computer" (AGASTYA_MODE=server, AGASTYA_HOST=127.0.0.1): the server
-# trusts X-Forwarded-For / X-Forwarded-Proto from loopback only, checks the Host header against AGASTYA_SERVER_NAMES and refuses
-# cross-origin writes, so the Host the browser sent is passed on unchanged.
+# trusts X-Forwarded-For / X-Forwarded-Proto from loopback only (so it sees these requests as HTTPS: Secure cookies, HSTS), checks the
+# Host header against AGASTYA_SERVER_NAMES and refuses cross-origin writes, so the Host the browser sent is passed on unchanged.
 
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -15,9 +20,35 @@ upstream agastya_server {
     keepalive 32;
 }
 
+# Plain HTTP: only the container's health check, and a redirect to HTTPS for everything else. Nothing is served unencrypted.
 server {
     listen 80 default_server;
     server_name _;
+
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 301 https://$host${AGASTYA_HTTPS_PORT_SUFFIX}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/agastya/tls/tls.crt;
+    ssl_certificate_key /etc/agastya/tls/tls.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:agastya_tls:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
 
     # uploads and imports: the server's own limit is AGASTYA_MAX_UPLOAD_BYTES (2 GiB); streamed through, not buffered here
     client_max_body_size 2100m;
@@ -63,11 +94,13 @@ server {
         proxy_pass http://agastya_server;
     }
 
-    # the client's hashed files never change under one name: served here, cached for a year
+    # the client's hashed files never change under one name: served here, cached for a year. nginx answers these itself, so the
+    # headers the server would add are repeated (an add_header here replaces every inherited one).
     location /assets/ {
         root /usr/share/nginx/html;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=15552000" always;
         try_files $uri @server;
     }
 

@@ -1,7 +1,7 @@
 # Agastya Platform v2 - Docker deployment on an offline Linux server
 
 For the administrator of the Linux server that will run Agastya Platform for a team. Users need only a browser: they open
-`http://<server-ip>/`. The server needs no internet access: the images travel in the deployment folder.
+`https://<server-ip>/` (`http://` redirects there). The server needs no internet access: the images travel in the deployment folder.
 
 The Windows installer (`docs/OPERATIONS.md`, `docs/DEPLOYMENT-KIT.md`) is unchanged and still the way to run Agastya on one Windows PC.
 This guide is the Linux server alternative; the program, its settings (`AGASTYA_*`), its database and its PDF output are the same.
@@ -13,13 +13,15 @@ This guide is the Linux server alternative; the program, its settings (`AGASTYA_
 | File | What it is |
 |---|---|
 | `docker-compose.yml` | the four services, volumes, healthchecks, limits, log rotation (the only compose file) |
-| `.env.example` | every setting with its default; copy to `.env` to change one |
+| `.env` | the settings of this site; shipped as a copy of `.env.example`, edit it to change a setting (it must exist) |
+| `.env.example` | every setting with its default, for reference |
 | `images/agastya-images-<version>.tar` | the two images (`docker save`): `agastya/backend`, `agastya/frontend` |
 | `load-images.sh` | checks the folder against `SHA256SUMS`, then `docker load` |
-| `projects/ciws-test.zip` | the CIWS-TEST project, exported with the application's own *Project > Export* |
+| `projects/` | exported projects given to the bundle with `--project` (empty in a bundle built without one) |
 | `import-project.sh` | imports a project archive from the command line (the browser's *Import* does the same) |
 | `secrets/admin_password.txt` | empty; optional temporary password of the first administrator (section 5) |
 | `backups/` | receives a verified copy of every platform backup (section 8) |
+| `certs/` | the HTTPS certificate: put the organisation's `tls.crt` + `tls.key` here, or let the server issue one (section 4) |
 | `DOCKER-DEPLOYMENT.md` | this guide |
 | `VERSION.txt`, `SHA256SUMS` | version, commit and image ids; checksums of every file |
 
@@ -27,8 +29,8 @@ This guide is the Linux server alternative; the program, its settings (`AGASTYA_
 
 | Service | Image | Does |
 |---|---|---|
-| `network` | `agastya/frontend` (runs `sleep`) | owns the network namespace and publishes port 80 |
-| `frontend` | `agastya/frontend` | nginx: serves the client's static files; reverse proxy for the API and the live co-editing WebSocket |
+| `network` | `agastya/frontend` (runs `sleep`) | owns the network namespace and publishes ports 443 and 80 |
+| `frontend` | `agastya/frontend` | nginx: HTTPS (port 80 only redirects); serves the client's static files; reverse proxy for the API and the live co-editing WebSocket |
 | `backend` | `agastya/backend` | the platform server: API, sign-in and roles, audit log, uploads, validation, publishing (XSLT + Apache FOP in its job workers), Yjs live co-editing, the SQLite database |
 | `backup` | `agastya/backend` | restore-tests the newest backup, makes one when the schedule stalled, runs backup and restore commands |
 
@@ -63,10 +65,10 @@ Volumes have fixed names, so they survive `docker compose down` and a change of 
 
 ## 2. Server requirements
 
-* 64-bit Linux (x86-64) with Docker Engine 24 or later and the Compose plugin v2.24 or later (`docker compose version`).
+* 64-bit Linux (x86-64) with Docker Engine 24 or later and the Compose plugin v2 (`docker compose version`; tested with 5.6.1; it does not need 2.24 or later).
 * 4 CPU cores and 8 GB of memory for the backend by default (`BACKEND_CPUS`, `BACKEND_MEMORY`); 12 GB of RAM in total is comfortable for a team.
 * Disk: about 2 GB for the images, plus the data, plus about twice the data again for backups.
-* Port 80 free on the server (or another one: `HTTP_PORT`), and open in its firewall to the users' network.
+* Ports 443 and 80 free on the server (or others: `HTTPS_PORT`, `HTTP_PORT`), and open in its firewall to the users' network.
 * Tested on Docker Engine 29.9, Compose 5.6, Linux 7.2 (section 12).
 
 ## 3. Installation on the offline server
@@ -84,8 +86,10 @@ Volumes have fixed names, so they survive `docker compose down` and a change of 
    ./load-images.sh
    ```
 
-3. Optional: `cp .env.example .env` and set what you need. At least set `AGASTYA_SERVER_NAMES` to the address users type, for example
-   `AGASTYA_SERVER_NAMES=10.20.30.40,agastya.plant.local`, to keep the server's DNS-rebinding protection. The default `*` accepts any name.
+3. Edit `.env` (a hidden file, `ls -la` shows it; if it is missing, `cp .env.example .env`) and set at least `AGASTYA_SERVER_NAMES` to the addresses users type, for example
+   `AGASTYA_SERVER_NAMES=10.20.30.40,agastya.plant.local`. It is what the HTTPS certificate is issued for, and it keeps the server's
+   DNS-rebinding protection. The default `*` accepts any name, and the certificate then covers only `localhost`. To use the
+   organisation's own certificate, put it in `certs/` now (section 4, *HTTPS*).
 4. Start:
 
    ```
@@ -93,7 +97,9 @@ Volumes have fixed names, so they survive `docker compose down` and a change of 
    docker compose ps          # after about a minute: backend and frontend "healthy", backup "healthy", network "running"
    ```
 
-5. Open `http://<server-ip>/` in a browser. The first visit shows the setup screen, where you create the first administrator (section 5).
+5. Open `https://<server-ip>/` in a browser. With the server's own certificate the browser warns until `certs/agastya-local-ca.crt` is
+   installed on that computer (section 4, *HTTPS*). The first visit shows the setup screen, where you create the first administrator
+   (section 5).
 
 Nothing is downloaded at any point: `pull_policy: never` makes a missing image an immediate, clear error instead of an attempt to reach
 Docker Hub.
@@ -105,8 +111,9 @@ containers. The main settings:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `HTTP_PORT` / `HTTP_BIND` | `80` / `0.0.0.0` | where users connect |
-| `AGASTYA_SERVER_NAMES` | `*` | names and addresses users type (comma-separated) |
+| `HTTPS_PORT` / `HTTP_PORT` / `HTTP_BIND` | `443` / `80` / `0.0.0.0` | where users connect (HTTP only redirects to HTTPS) |
+| `AGASTYA_SERVER_NAMES` | `*` | names and addresses users type (comma-separated); also the names of the issued certificate |
+| `CERTS_DIR` | `./certs` | the HTTPS certificate folder |
 | `INITIAL_ADMIN_USERNAME` | empty | unattended first administrator (section 5) |
 | `AGASTYA_BACKUP_INTERVAL_HOURS` / `AGASTYA_BACKUP_KEEP` | `24` / `7/4/12` | scheduled backups and how many are kept |
 | `BACKUP_COPY_DIR` | `./backups` | host folder for backup copies (use a second disk) |
@@ -142,18 +149,31 @@ Credentials never go into `.env` or `docker-compose.yml`. They are Docker secret
 
 Protect the folder: `chmod 600 secrets/*.txt`, owned by root.
 
-### Plain HTTP
+### HTTPS
 
-Users reach the server over plain HTTP, as specified for this deployment. Passwords and documents therefore cross the local network
-unencrypted. Use it only on a trusted network. HTTPS can be added later: terminate TLS in nginx (a certificate in a mounted folder and a
-`listen 443 ssl` server block), set `AGASTYA_SECURE_COOKIES=1` and publish port 443. That variant is not part of this package and has not
-been tested here.
+Users reach the server over HTTPS only (TLS 1.2 and 1.3, modern ciphers). Port 80 answers nothing but a redirect to HTTPS. Session
+cookies are `Secure`, and answers carry HSTS (180 days). The certificate is in `certs/` (`CERTS_DIR`):
+
+* **The organisation's certificate (recommended).** Put the certificate, with its intermediate certificates, in `certs/tls.crt` and its
+  private key in `certs/tls.key` (PEM), with the server's names and addresses in its Subject Alternative Names, then
+  `docker compose up -d`. It is used as it is and never changed. To renew it, replace both files and run
+  `docker compose restart frontend`.
+* **The server's own certificate (default).** With no certificate in `certs/`, the frontend creates a local certificate authority at its
+  first start (`certs/agastya-local-ca.crt` and `.key`, valid 10 years) and issues `certs/tls.crt` for `AGASTYA_SERVER_NAMES` plus
+  `localhost` and `127.0.0.1`. Browsers warn until the authority is trusted: install `certs/agastya-local-ca.crt` once on every client
+  computer (Windows: double-click it, *Install Certificate* > *Local Machine* > *Trusted Root Certification Authorities*, or deploy it
+  by group policy). Keep `agastya-local-ca.key` secret (it is readable by root only); whoever holds it can issue certificates the
+  clients trust. When `AGASTYA_SERVER_NAMES` changes, the next start issues a new `tls.crt` from the same authority; the clients need
+  nothing new. A certificate close to its end (825 days) is renewed at the next start.
+
+`docker compose logs frontend` says which certificate is in use. Check from a client with
+`curl --cacert agastya-local-ca.crt https://<server-ip>/api/ready`.
 
 ## 5. Administrator setup
 
 Choose one of these:
 
-* **In the browser (default).** Open `http://<server-ip>/`. With no administrator yet, the sign-in page offers the setup screen: choose
+* **In the browser (default).** Open `https://<server-ip>/`. With no administrator yet, the sign-in page offers the setup screen: choose
   a user name and password.
 * **Unattended.** Before the first start, set `INITIAL_ADMIN_USERNAME=siteadmin` in `.env` and put a temporary password on one line in
   `secrets/admin_password.txt`. The password needs at least 6 characters with a letter, a number and a symbol. At start the backend runs the
@@ -172,22 +192,19 @@ docker compose exec -it backend node scripts/reset-admin.js <username>
 
 This forces a new password at the next sign-in and is written to the audit log.
 
-## 6. The CIWS-TEST project
+## 6. Projects
 
-`projects/ciws-test.zip` is the CIWS-TEST project (S1000D: 2,821 CSDB files, its publication module and settings), exported with
-*Project > Export*. Import it once. Administrators oversee the platform and do not own projects, so the import is done by a **Project
-manager** (or an Author), who then owns the project and gives others access to it (*Project > Team*):
+A new deployment starts empty. Administrators oversee the platform and do not own projects, so a project is created or imported by a
+**Project manager** (or an Author), who then owns it and gives others access (*Project > Settings > Team*):
 
 1. As the administrator, create the project manager's account (*Administration > Users*); they sign in once and choose their password.
-2. As that project manager, either:
-   * **in the browser:** *Projects > Import*, choose `ciws-test.zip`, keep *Detect* as source and *S1000D* as target, then *Import*; or
-   * **from the server's shell:** `./import-project.sh projects/ciws-test.zip` (asks for the project manager's user name and password).
+2. As that project manager, either create a project (*Projects > New project*) or import an exported one:
+   * **in the browser:** *Projects > Import*, choose the `.zip`, keep *Detect* as source, then *Import*; or
+   * **from the server's shell:** `./import-project.sh <file>.zip` (asks for the project manager's user name and password). A bundle
+     built with `--project` carries such files in `projects/`.
 
-The import reports two repairs to one module's picture references (`DMC-GNT-A-00-00-00-00A-001A-D`: a file name broken across lines, and
-a `../Media/` path); both are changed to the plain file name that sits beside the module.
-
-The project opens with its data modules, pictures and publication, all editable, and publishes to PDF and HTML like any other. The
-deployment contains no other project.
+An imported project opens with its data modules, pictures and publication, all editable, and publishes to PDF and HTML like any other.
+The import reports any repair it made to the files (for example a picture reference written as `../Media/<file>`).
 
 ## 7. Upgrades
 
@@ -268,8 +285,8 @@ Sign in with the passwords that were valid when the backup was made.
 | stop / start everything | `docker compose stop` / `docker compose start` (`down` also removes the containers; data stays) |
 | restart one service | `docker compose restart backend` |
 | apply a change to `.env`, after an upgrade or a repair | `docker compose up -d`, always without service names (see below) |
-| version | `curl -s http://127.0.0.1/api/version` |
-| readiness | `curl -s http://127.0.0.1/api/ready` |
+| version | `curl -sk https://127.0.0.1/api/version` |
+| readiness | `curl -sk https://127.0.0.1/api/ready` |
 
 **Automatic recovery.**
 
@@ -298,10 +315,11 @@ down. Repair: `docker compose up -d`.
 | browser shows "Agastya Platform is starting" for minutes | `docker compose logs backend`: a configuration error names the variable; a database error says what to do |
 | `421 Misdirected Request` / "This address does not belong to this server" | the address typed is not in `AGASTYA_SERVER_NAMES`; add it and `docker compose up -d` |
 | `403 Cross-origin request refused` | the page was opened through another name or port than the one the browser now sends; use one address |
-| port 80 in use | set `HTTP_PORT=8080` (users open `http://<server-ip>:8080/`) |
+| port 443 or 80 in use | set `HTTPS_PORT=8443` (users open `https://<server-ip>:8443/`) and/or `HTTP_PORT=8080` |
+| the browser says the connection is not private | the server's own certificate: install `certs/agastya-local-ca.crt` on that computer, or use the organisation's certificate; a name missing from `AGASTYA_SERVER_NAMES` gives the same warning (section 4, *HTTPS*) |
 | a PDF build fails or runs out of memory | `docker compose logs backend`; raise `BACKEND_MEMORY`, or lower `AGASTYA_JOB_WORKERS` / `AGASTYA_FOP_HEAP_MB` |
 | `backup` is unhealthy | `docker compose logs backup` says which backup or restore test failed; `docker compose run --rm --no-deps backup check` |
-| upload refused as too large | `AGASTYA_MAX_UPLOAD_BYTES` (and nginx's limit of 2100 MB in `nginx/agastya.conf` of the image) |
+| upload refused as too large | `AGASTYA_MAX_UPLOAD_BYTES` (and nginx's limit of 2100 MB in `nginx/agastya.conf.template` of the image) |
 | backend does not start: "data folder already in use" | another server holds the volume: only one backend may use `agastya-data` |
 | `backend` (or `frontend`) is `Exited` and `docker inspect` says "joining network namespace of container: No such container" | a partial `up` recreated the `network` service: run `docker compose up -d` (section 10) |
 | editors open but do not show each other's typing ("Unsaved changes") | the WebSocket `/ws` is refused: `docker compose logs frontend` shows `GET /ws ... 403` when the address typed differs from the one in the browser's tab, or `502` when the backend is down |
@@ -332,6 +350,7 @@ server's LAN address. Full record: `docs/audit/IMPLEMENTATION-LOG.md`, section "
 | unattended first administrator | created from the secret with a forced password change; the password is not in the server's environment |
 | PR gate (`npm run gate`) | 151 of 154 steps green; the 3 failures are known Linux-only failures recorded before this work |
 | Windows packaging | unchanged and not affected (it copies only its own folders); release tests 7 of 7; a full installer build needs Windows and was not run |
+| HTTPS and VAPT (2026-12-16) | HTTPS only, TLS 1.0/1.1 and CBC suites refused, certificate chain verified against the issued CA, `wss://` co-editing, PDF build; 94 of 95 attack tests pass (the one left is the accepted temporary-password risk); image scan 0 HIGH/CRITICAL in the frontend, none fixable in the backend: `docs/audit/VAPT-2026-12.md` |
 
 ## 13. Building the images and the bundle (build machine, with internet)
 
@@ -341,10 +360,12 @@ deploy/docker/build-bundle.sh --images-only                                # ima
 deploy/docker/build-bundle.sh --no-arial ...                               # without the proprietary Arial fonts
 ```
 
-* **Sources.** The images are built from the working tree, so commit first. `VERSION.txt` and `/api/version` show the commit, and whether
-  the tree had uncommitted changes.
+* **Sources.** The images are built from the working tree, so commit first. `VERSION.txt`, and `/api/version` for a signed-in caller,
+  show the commit and whether the tree had uncommitted changes.
 * **Base images.** `node:24-trixie-slim` gives Node 24 and Debian 13, with OpenJDK 21 and xsltproc from Debian. The frontend uses
-  `nginx:1.28-alpine`.
+  `nginx:1.30-alpine` (the current stable branch). The build pulls the newest base images and applies every published security update
+  (`apt-get upgrade`, `apk upgrade`); npm is removed from the runtime image. Scan the images before shipping
+  (`docs/audit/VAPT-2026-12.md`, *How to repeat*).
 * **What goes in.** `.dockerignore` keeps out `workspace/`, `SAMPLE PROJECTS/`, releases, tests, secrets and the Windows-only JRE and
   xsltproc.
 * **Arial.** As in the Windows package, the proprietary Arial files are included when present. Whoever distributes the images must hold

@@ -51,5 +51,5 @@ here, or if the client starts calling it again without the feature being restore
 | `GET /api/jss/types`, `GET /api/jss/types/:type`, `GET /api/jss/schema`, `GET /api/jsg/types`, `GET /api/jsg/schema`, `GET /api/projects/:id/jss/import-report` | engine description for tools and tests |
 | `GET /api/health`, `GET /api/version` | monitoring, the installer's checks (`scripts/verify-installer.mjs`) and the Mode B version handshake |
 
-`GET /api/version` returns `{ product, version, apiVersion, minClientVersion, schema: { level, latest, applied, compatible }, build: { commit, builtAt, packaged } }`
+`GET /api/version` returns `{ product, version, apiVersion, minClientVersion, schema: { level, latest, applied, compatible }, build: { commit, builtAt, packaged } }`; `build.commit` and `build.builtAt` only for a signed-in caller (VAPT 2026-12-16: an anonymous caller is not told which source revision the server runs)
 (`backend/src/services/version.ts`). Raise `API_VERSION` when a route on this page is removed or changes shape.

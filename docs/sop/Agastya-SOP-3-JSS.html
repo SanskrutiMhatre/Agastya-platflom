@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agastya Platform - SOP 3: JSS Authoring</title>
+<style>
+@font-face { font-family: "SopArial"; src: url("../../backend/vendor/tools/fonts/arial.ttf"); }
+@font-face { font-family: "SopArial"; font-weight: bold; src: url("../../backend/vendor/tools/fonts/arialbd.ttf"); }
+@font-face { font-family: "SopArial"; font-style: italic; src: url("../../backend/vendor/tools/fonts/ariali.ttf"); }
+body { font-family: SopArial, Arial, "Liberation Sans", sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; }
+h1 { font-size: 20pt; margin: 0 0 4pt; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1pt solid #444; padding-bottom: 2pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ol, ul { margin: 0 0 6pt; padding-left: 20pt; }
+li { margin-bottom: 2pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 0.5pt solid #666; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #e8e8e8; }
+tr { break-inside: avoid; }
+.note { border: 0.5pt solid #666; border-left: 4pt solid #444; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+figure { margin: 8pt 0 10pt; text-align: center; break-inside: avoid; }
+figure img { width: 92%; height: auto; border: 0.5pt solid #999; }
+figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
+.sub { font-size: 12pt; margin-bottom: 10pt; }
+.new-page { break-before: page; }
+kbd { font-family: SopArial, Arial, sans-serif; font-size: 9pt; border: 0.5pt solid #888; border-radius: 2pt; padding: 0 3pt; background: #f2f2f2; }
+.tip { border: 0.5pt solid #666; border-left: 4pt solid #888; padding: 5pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>Standard Operating Procedure 3: JSS Authoring</h1>
+<p class="sub">Agastya Platform: writing Joint Services Specification (JSS) books, Land and Naval, and building the PDF</p>
+
+<table>
+<tr><th width="30%">Document number</th><td>[to be assigned]</td></tr>
+<tr><th>Revision and date</th><td>Draft 2.0, 16 December 2026</td></tr>
+<tr><th>Applies to</th><td>Agastya Platform version 2.0.1 (offline, on-premises), JSS projects</td></tr>
+<tr><th>Audience</th><td>Authors and Project Managers who write JSS manuals</td></tr>
+<tr><th>Prepared By</th><td>Sanskruti Mhatre</td></tr>
+<tr><th>Read first</th><td>SOP 1: General (signing in, roles, review and release)</td></tr>
+</table>
+
+<h2>1. Purpose and the path to a PDF</h2>
+<p>This SOP tells an author where every screen, tab and button of a JSS project is, and how to write the book and print it. A JSS book follows a <b>stencil</b>: the stencil of the chosen manual type (for example the Land User Handbook) fixes the chapters, their headings, the numbering (1.1, 1.1.1, Table 1-1, Figure 1-1), the fonts and the page layout. You write the content; the stencil makes the pages.</p>
+<ol>
+<li>Create or open the project (section 2).</li>
+<li>Write each chapter in the <b>Editor</b>: sections and headings, text, lists, tables, figures and notices (sections 3 to 10).</li>
+<li>Choose <b>Check</b> and clear the problems (section 11).</li>
+<li>Fill the front pages on <b>Ancillary pages</b> (section 12).</li>
+<li>Check the order on <b>Publication</b> and choose <b>Build publication</b> (sections 13 and 14).</li>
+<li>Proof-read and submit on <b>Release</b> (section 15).</li>
+</ol>
+
+<h2>2. The project screens</h2>
+<p>Create the project on <b>Projects &gt; New project</b> with the type <b>JSS</b>, the domain (Land or Naval) and the type of manual (SOP 1, section 7.1). Open it. The bar on the far left has:</p>
+<table>
+<tr><th width="22%">Left bar</th><th>What it is for</th></tr>
+<tr><td>Home</td><td>The state of the book (document, check, review, last build), the team and the timeline. <b>Open editor</b> starts writing.</td></tr>
+<tr><td>Editor</td><td>Writes the book (section 3).</td></tr>
+<tr><td>Explore</td><td>The chapters and sections as a tree.</td></tr>
+<tr><td>Publication</td><td>The order of the sections and the PDF build (sections 13 and 14).</td></tr>
+<tr><td>Graphics</td><td>The pictures of the project (section 8.5).</td></tr>
+<tr><td>Ancillary pages</td><td>The 15 front pages (section 12).</td></tr>
+<tr><td>Release</td><td>Review, comments, watermark and approval (section 15).</td></tr>
+<tr><td>Settings (gear)</td><td>Name, team, access, publishing defaults, export and delete.</td></tr>
+</table>
+<figure><img src="images/jss/01-home.png" width="560" alt="JSS project home"><figcaption>Figure 1: the Home page of a JSS project</figcaption></figure>
+
+<h2>3. The Editor screen</h2>
+<figure><img src="images/jss/02-editor.png" width="560" alt="JSS editor"><figcaption>Figure 2: the JSS editor: Explorer (left), toolbar and page (centre), Element panel (right)</figcaption></figure>
+<table>
+<tr><th width="22%">Area</th><th>What is there</th></tr>
+<tr><td>Top bar</td><td><b>Check out</b> (lock the book for yourself while you rework it), <b>Comments</b> (next <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>, previous <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>), the command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), <b>Check</b>, <b>Quick preview</b> with <b>Refresh on save</b>, <b>Generate PDF</b>, and buttons to hide the Explorer (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>), the Problems panel (<kbd>Ctrl</kbd>+<kbd>J</kbd>) and the Properties panel, keyboard shortcuts (<kbd>F1</kbd>), focus mode (<kbd>Ctrl</kbd>+<kbd>.</kbd>), theme and account.</td></tr>
+<tr><td>Explorer (left)</td><td>The outline: chapters (Ch 1, Ch 2 ...) and their numbered sections. Click one to go to it. <b>Filter the outline…</b> finds a heading by its words.</td></tr>
+<tr><td>Document bar</td><td>The document tab and five buttons: <b>Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>, records a version), <b>Import project</b> (replaces this document with a finished project .zip), <b>Export JSS package</b> (.zip for another JSS tool), <b>Convert</b> (makes a new project in another format; this one is not changed) and <b>Export project</b> (.jsspub.zip). Then <b>Editor / Split / PDF</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd>).</td></tr>
+<tr><td>Toolbar</td><td><b>Undo</b>, <b>Redo</b> and four tabs: <b>Write</b>, <b>Insert</b>, <b>Arrange</b>, <b>Document</b> (section 3.1).</td></tr>
+<tr><td>Page</td><td>The book as the stencil prints it. Type straight on it.</td></tr>
+<tr><td>Right panel</td><td><b>Element</b>: the block at the cursor (section, paragraph, table, figure) and its details. <b>Document</b> and <b>Comments</b>.</td></tr>
+<tr><td>Problems and status bar</td><td>The findings of the last Check; saved state, errors, warnings and schema.</td></tr>
+</table>
+<p>Every change is saved as you type. <b>Save</b> writes the file at once and records a version in the history.</p>
+
+<h3>3.1 The toolbar tabs</h3>
+<table>
+<tr><th width="16%">Tab</th><th width="28%">Group</th><th>Buttons</th></tr>
+<tr><td rowspan="5">Write</td><td>Text style</td><td><b>Bold</b> <kbd>Ctrl</kbd>+<kbd>B</kbd>, <b>Italic</b> <kbd>Ctrl</kbd>+<kbd>I</kbd>, <b>Underline</b> <kbd>Ctrl</kbd>+<kbd>U</kbd>, <b>Superscript</b>, <b>Subscript</b></td></tr>
+<tr><td>Paragraph</td><td><b>Align ▾</b> (left, centre, right, justify), <b>No indent</b> (start flush with the margin), <b>Line break</b> (<kbd>Shift</kbd>+<kbd>Enter</kbd>)</td></tr>
+<tr><td>Symbols</td><td><b>Symbol…</b>: a character or a picture symbol at the cursor, in text or a table cell</td></tr>
+<tr><td>List</td><td><b>Nest ▸</b> (<kbd>Tab</kbd>) makes a list item a sub-item; <b>◂ Un-nest</b> (<kbd>Shift</kbd>+<kbd>Tab</kbd>) moves it back</td></tr>
+<tr><td>Links</td><td><b>Cross-reference…</b> to a table, figure or section; <b>Link…</b> to an address</td></tr>
+<tr><td rowspan="3">Insert</td><td>Text</td><td><b>Paragraph</b>, <b>Section ▾</b>, <b>List ▾</b></td></tr>
+<tr><td>Objects</td><td><b>Table…</b>, <b>Figure…</b>, <b>Notice ▾</b> (note, warning, caution)</td></tr>
+<tr><td>Page</td><td><b>Page break</b></td></tr>
+<tr><td rowspan="3">Arrange</td><td>Move the current block</td><td><b>Move up</b>, <b>Move down</b></td></tr>
+<tr><td>Heading level</td><td><b>Demote ▸</b> (a sub-heading of the heading above), <b>◂ Promote</b></td></tr>
+<tr><td>Remove</td><td><b>Delete block</b></td></tr>
+<tr><td>Document</td><td>Document, View</td><td><b>Document details…</b> (code, title, issue and the other details of the book), <b>Check</b>, <b>Outline</b>, <b>XML</b></td></tr>
+</table>
+<figure><img src="images/jss/04-tab-insert.png" width="560" alt="Insert tab"><figcaption>Figure 3: the Insert tab</figcaption></figure>
+
+<h2>4. Chapters, sections and headings</h2>
+<p>Chapters come from the stencil: their number and title are fixed ("fixed by the stencil" is shown beside the chapter heading). Inside each chapter, sections are numbered headings: 1.1 is level 2, 1.1.1 is level 3, and so on to the deepest level the stencil allows. You never type the numbers.</p>
+<h3>4.1 Add a heading (section)</h3>
+<ol>
+<li>Click in the chapter or section where the new heading belongs.</li>
+<li><b>Insert &gt; Section ▾</b> and choose:
+ <ul>
+ <li><b>Add a section to this chapter (heading level 2)</b>, when the cursor is in a chapter heading;</li>
+ <li><b>Add a heading after this one (level n)</b>, a heading at the same level after the current one;</li>
+ <li><b>Add a sub-heading inside this one (level n+1)</b>, a heading one level lower;</li>
+ <li><b>Add a chapter</b>, only for manual types whose stencil allows free chapters.</li>
+ </ul></li>
+<li>The new heading reads "New section" and is selected: type its title. Press <kbd>Enter</kbd> or click below it to write its text.</li>
+</ol>
+<p>Some stencils fix the sections too: then Section ▾ shows "the stencil fixes the sections" and you only write the text.</p>
+
+<h3>4.2 The section bar</h3>
+<p>Point at a section heading to see its bar:</p>
+<figure><img src="images/jss/05-section-open.png" width="560" alt="Section"><figcaption>Figure 4: a section with its text and picture</figcaption></figure>
+<table>
+<tr><th width="22%">Control</th><th>What it does</th></tr>
+<tr><td>↑ ↓</td><td>Move the section (with everything in it) before or after its neighbour.</td></tr>
+<tr><td>→</td><td>Make this a sub-section of the section above (one level lower).</td></tr>
+<tr><td>←</td><td>Move this section up one level.</td></tr>
+<tr><td>Page orientation</td><td><b>Portrait</b>, <b>Landscape</b> or <b>A3 landscape</b>: the pages of this section print that way (for wide tables or drawings).</td></tr>
+<tr><td>✕</td><td>Delete the section and everything in it (asks first; Undo brings it back).</td></tr>
+</table>
+<p><b>Arrange &gt; Demote ▸ / ◂ Promote</b> do the same as → and ← for the heading at the cursor.</p>
+<h3>4.3 Rename a heading</h3>
+<p>Click in the heading text and type the new title. The contents page, the Explorer and cross-references follow it. Chapter titles fixed by the stencil cannot be changed. The project name (shown on the title page) is changed on <b>Settings</b>; the book's details on <b>Document &gt; Document details…</b>.</p>
+
+<h2>5. Text</h2>
+<ul>
+<li>Click under a heading where it says "Click to add text here, or use Insert" and type. <kbd>Enter</kbd> starts a new paragraph; <kbd>Shift</kbd>+<kbd>Enter</kbd> a new line in the same paragraph.</li>
+<li><b>Insert &gt; Paragraph</b> adds a paragraph after the current block (for example after a table).</li>
+<li>Select words and use the <b>Write</b> tab for bold, italic, underline, superscript and subscript; <b>Align ▾</b> and <b>No indent</b> for the paragraph.</li>
+<li>Paste from Word keeps paragraphs and bold, italic and underline.</li>
+</ul>
+
+<h2>6. Lists</h2>
+<ol>
+<li><b>Insert &gt; List ▾</b> and choose the style: <b>(a) (b) (c) lettered</b>, <b>(i) (ii) (iii) roman</b>, <b>1. 2. 3. numbered</b>, <b>• bullets</b> or <b>– dashes</b>. With the cursor in a list, the same menu changes its style.</li>
+<li>Type an item, <kbd>Enter</kbd> for the next; <kbd>Enter</kbd> on an empty item ends the list.</li>
+<li><kbd>Tab</kbd> (<b>Nest ▸</b>) makes the item a sub-item; <kbd>Shift</kbd>+<kbd>Tab</kbd> (<b>◂ Un-nest</b>) moves it back.</li>
+</ol>
+
+<h2>7. Tables</h2>
+<h3>7.1 Insert a table</h3>
+<ol>
+<li>Click in the paragraph after which the table belongs. <b>Insert &gt; Table…</b></li>
+<li><b>Table</b>: choose <b>A table of my own</b>, or one of the stencil's tables (for example "Technical Specifications"), which comes with its columns and header already set; you only fill the rows.</li>
+<li><b>Caption</b>: the table's name. The stencil numbers it (Table 1-1: ...).</li>
+<li>For your own table: <b>Rows (below the header)</b>, <b>Columns</b> (up to 12) and <b>First row is a header row</b>. Choose <b>Insert table</b>.</li>
+</ol>
+<h3>7.2 Table controls</h3>
+<p>Click in any cell: a bar of table controls appears above the table.</p>
+<figure><img src="images/jss/11-table-cell.png" width="560" alt="Table controls"><figcaption>Figure 5: a table with its controls; the Element panel shows its widths, rows and columns</figcaption></figure>
+<table>
+<tr><th width="30%">Control</th><th>What it does</th></tr>
+<tr><td>+ Row above, + Row below, − Row</td><td>Add or delete a row.</td></tr>
+<tr><td>+ Column left, + Column right, − Column</td><td>Add or delete a column.</td></tr>
+<tr><td>Header row</td><td>Switches the first row between a header (bold, repeated on every page) and an ordinary row.</td></tr>
+<tr><td>Merge right, Merge down</td><td>Join the cell with the one beside or below it.</td></tr>
+<tr><td>Split cell</td><td>Undo a merge.</td></tr>
+<tr><td>Align ▾</td><td>Alignment of the cell text.</td></tr>
+<tr><td>Symbol…</td><td>A character or picture symbol in the cell.</td></tr>
+<tr><td>Equal columns</td><td>Every column the same width.</td></tr>
+<tr><td>Widths…</td><td>Set each column's width (section 7.3).</td></tr>
+<tr><td>Delete table</td><td>Removes the table.</td></tr>
+</table>
+<h3>7.3 Resize table columns</h3>
+<p>A JSS table always fills the full text width; the widths only divide it. Choose <b>Widths…</b> and type one width per column, separated by spaces: <b>20mm</b> for a fixed width and <b>1*</b>, <b>2*</b> for shares of what is left. Example for four columns: <b>15mm 3* 1* 1*</b>. Leave it empty for equal columns.</p>
+<h3>7.4 Rename a table</h3>
+<p>Click in the caption above the table and type.</p>
+
+<h2>8. Figures (pictures)</h2>
+<h3>8.1 Insert a figure</h3>
+<ol>
+<li>Click where the picture belongs. <b>Insert &gt; Figure…</b></li>
+<li>Click a picture already in the project, or under <b>Or upload a new picture</b> choose a PNG, JPEG, GIF or SVG file from your computer (it is stored in the project's Media folder).</li>
+<li>Choose <b>Use this picture</b>. The figure appears with an empty caption.</li>
+<li>Click under the picture where it says "Figure caption" and type the figure's name. The stencil numbers it (Figure 1-1: ...).</li>
+</ol>
+<h3>8.2 Resize a picture</h3>
+<p>Click the picture. Its controls appear above it.</p>
+<figure><img src="images/jss/13-picture.png" width="560" alt="Picture controls"><figcaption>Figure 6: a selected picture: Change picture…, width box, Smaller, Bigger, Add key item, Delete figure, and the corner handle</figcaption></figure>
+<ul>
+<li><b>Drag the corner handle</b> (bottom right) to make it wider or narrower; the height follows.</li>
+<li><b>◂ Smaller / Bigger ▸</b> change the width by 5 mm. With the picture clicked, the arrow keys do the same; hold <kbd>Shift</kbd> for 1 mm steps.</li>
+<li>Type an exact width in the box, for example <b>90mm</b>, <b>8cm</b> or <b>3in</b>. Empty the box to print the picture at its own size.</li>
+<li>The width cannot exceed the page: 167 mm portrait, 254 mm landscape, 377 mm A3 landscape. For a wider drawing set the section to landscape (section 4.2).</li>
+<li>The same Smaller / Bigger buttons are on the <b>Write</b> tab.</li>
+</ul>
+<h3>8.3 Rename, replace or delete a figure</h3>
+<ul>
+<li><b>Rename:</b> click in the caption and type.</li>
+<li><b>Replace the picture:</b> <b>Change picture…</b>; the size is kept.</li>
+<li><b>Key (legend):</b> <b>Add key item</b> adds a numbered line under the figure (1, 2, 3 ...) to name the parts shown; the × beside a key item removes it.</li>
+<li><b>Delete:</b> <b>Delete figure</b>.</li>
+</ul>
+<h3>8.4 Move a table or figure</h3>
+<p>Click in it, then <b>Arrange &gt; Move up</b> or <b>Move down</b>. <b>Arrange &gt; Delete block</b> removes the block at the cursor.</p>
+<h3>8.5 The Graphics page</h3>
+<p>Add many pictures at once on <b>Graphics</b> (drop them on the page). Pictures are then offered in the Figure dialog. Do not delete a picture that is used in the book.</p>
+
+<h2>9. Notes, warnings, cautions and page breaks</h2>
+<ul>
+<li><b>Insert &gt; Notice ▾</b> and choose <b>Note</b>, <b>Warning</b> or <b>Caution</b>. Type its text. The stencil draws it (a warning prints in a red band).</li>
+<li><b>Insert &gt; Page break</b> starts a new page at the cursor.</li>
+<li><b>Write &gt; Symbol…</b> puts a special character (°, ±, µ ...) or a small picture symbol at the cursor.</li>
+</ul>
+
+<h2>10. Cross-references</h2>
+<ol>
+<li>Put the cursor where the reference should be printed ("see Table 1-1").</li>
+<li><b>Write &gt; Cross-reference…</b> and choose the table, figure or section.</li>
+<li>The reference prints the current number and follows it when tables, figures or sections are added or moved.</li>
+</ol>
+
+<h2>11. Check</h2>
+<ol>
+<li>Choose <b>Check</b> (top bar or Document tab). The Problems panel lists what is wrong: an empty heading, a table without a caption, a missing picture, structure the stencil does not allow.</li>
+<li>Click a problem to go to it, correct it, and check again until "No problems found".</li>
+<li><b>Document &gt; Outline</b> shows the structure; <b>XML</b> shows the source (for experienced authors).</li>
+</ol>
+
+<h2>12. Ancillary pages</h2>
+<p>Open <b>Ancillary pages</b>. The left list shows the 15 pages in print order: 1 Title page (always printed), 2 Proprietary notice, 3 Foreword, 4 Record of changes, 5 Associated handbooks, 6 Safety warning, 7 First aid, 8 Demolition, 9 Change notice, 10 List of abbreviations, 11 to 14 List of contents, figures, tables and System illustration (made automatically), 15 Description of symbols.</p>
+<ol>
+<li>Tick the pages to print; untick the ones not wanted.</li>
+<li>Click a page to edit it. Three modes: <b>Page</b> (type on the page as in a word processor, with its own toolbar: bold, italic, underline, alignment, <b>+ New</b> line, move up or down, delete block, <b>Ω Symbol…</b>, zoom), <b>Text fields</b> (fill in labelled boxes) and <b>XML</b>.</li>
+<li>Replace all sample wording with the wording approved for your manual.</li>
+<li>Choose <b>Save page</b>. <b>Undo my changes</b> goes back to the last saved state.</li>
+</ol>
+<figure><img src="images/jss/21-ancillary.png" width="560" alt="JSS ancillary pages"><figcaption>Figure 7: JSS ancillary pages, Title page in Page mode</figcaption></figure>
+
+<h2>13. Publication: order of sections</h2>
+<p>Open <b>Publication</b>. The <b>Structure</b> list shows every chapter and section with a tick box: untick a section to leave it out of the PDF. Each section has <b>Open in editor</b> and, where the stencil allows it, <b>Move</b>, <b>Rename</b> and <b>Delete</b>, and each chapter an add-section button. Where the stencil fixes the chapters, a note says so and they cannot be moved or renamed here.</p>
+<figure><img src="images/jss/22-publication.png" width="560" alt="JSS publication"><figcaption>Figure 8: the Publication page of a JSS book</figcaption></figure>
+
+<h2>14. Generate the PDF</h2>
+<ol>
+<li>On <b>Publication</b>, right-hand <b>Build</b> panel: check the <b>Output profile</b> (the stencil), the <b>Watermark</b> (Automatic prints NOT RELEASED until approval), the <b>Publication code</b>, and whether to show codes in the editor.</li>
+<li>Choose <b>Build publication</b>. The PDF appears in the centre: page through it, zoom, <b>Fit width</b>, search. <b>Pop out</b> opens it in its own window; <b>Download PDF</b> saves it.</li>
+<li>In the editor, <b>Generate PDF</b> builds the whole book, and <b>Quick preview</b> only the section you are in (fast, for checking a table or picture). <b>Split</b> shows the page and the PDF side by side.</li>
+<li>Proof-read: title page and front pages, contents and page numbers, every heading number, table and figure, landscape pages and warnings.</li>
+<li><b>History</b> lists earlier builds.</li>
+</ol>
+
+<h2>15. Review and release</h2>
+<p>Open <b>Release</b>, download the NOT RELEASED PDF, add comments, then <b>Submit for review</b>. See SOP 1, sections 7.9 and 8.4.</p>
+<figure><img src="images/jss/20-release.png" width="560" alt="Release page"><figcaption>Figure 9: the Release page</figcaption></figure>
+
+<h2>16. Import, export and convert</h2>
+<ul>
+<li><b>Import project</b> (document bar) replaces this book with a finished project .zip. Export first if you may need the current content.</li>
+<li><b>Export JSS package</b> gives a .zip for another JSS publishing tool.</li>
+<li><b>Convert</b> makes a new project in another format (for example JSG) from this book; this book is not changed.</li>
+<li><b>Export project</b> downloads everything (files, house style, logos, review comments) as one .jsspub.zip that Import brings back as a new project.</li>
+</ul>
+
+<h2>17. Quick reference: keyboard</h2>
+<table>
+<tr><th width="40%">Keys</th><th>Action</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save and record a version</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Undo / Redo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>Bold / Italic / Underline</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>Line break</td></tr>
+<tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Nest / un-nest a list item</td></tr>
+<tr><td>Arrow keys on a clicked picture</td><td>Resize by 5 mm (with <kbd>Shift</kbd>: 1 mm)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td><td>Editor / Split / PDF</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Command palette</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>Show or hide Problems</td></tr>
+<tr><td><kbd>F1</kbd></td><td>All keyboard shortcuts</td></tr>
+</table>
+
+<h2>18. Troubleshooting</h2>
+<table>
+<tr><th width="38%">Problem</th><th>Action</th></tr>
+<tr><td>Cannot rename or move a chapter</td><td>The stencil fixes the chapters for this manual type.</td></tr>
+<tr><td>Demote is refused</td><td>The heading is already at the deepest level the stencil allows, or there is no heading above it to go under.</td></tr>
+<tr><td>A picture is cut off or too small in the PDF</td><td>Click it and set the width (section 8.2); use a landscape section for wide drawings.</td></tr>
+<tr><td>"The picture ... is not in the project"</td><td>Use <b>Change picture…</b> and choose or upload it again.</td></tr>
+<tr><td>A table's widths are refused</td><td>Give one width per column, in mm or as 1*, 2* shares.</td></tr>
+<tr><td>Front-page text is still the sample wording</td><td>Edit it on Ancillary pages and choose Save page.</td></tr>
+</table>
+
+</body>
+</html>

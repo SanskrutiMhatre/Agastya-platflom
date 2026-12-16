@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Agastya Platform - Standard Operating Procedure</title>
+<title>Agastya Platform - SOP 1: General</title>
 <style>
 @font-face { font-family: "SopArial"; src: url("../../backend/vendor/tools/fonts/arial.ttf"); }
 @font-face { font-family: "SopArial"; font-weight: bold; src: url("../../backend/vendor/tools/fonts/arialbd.ttf"); }
@@ -28,16 +28,26 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 </head>
 <body>
 
-<h1>Standard Operating Procedure</h1>
+<h1>Standard Operating Procedure 1: General</h1>
 <p class="sub">Agastya Platform: authoring, review and release of S1000D, JSS and JSG technical manuals</p>
 
 <table>
 <tr><th width="30%">Document number</th><td>[to be assigned]</td></tr>
-<tr><th>Revision and date</th><td>Draft 1.2, 8 December 2026</td></tr>
+<tr><th>Revision and date</th><td>Draft 2.0, 16 December 2026</td></tr>
 <tr><th>Applies to</th><td>Agastya Platform version 2.0.1 (offline, on-premises)</td></tr>
 <tr><th>Audience</th><td>Authors, Project Managers, Software Administrators and Auditors</td></tr>
 <tr><th>Prepared By</th><td>Sanskruti Mhatre</td></tr>
 </table>
+
+<h3>The four SOPs</h3>
+<table>
+<tr><th width="30%">SOP</th><th>What it covers</th></tr>
+<tr><td>1 General (this document)</td><td>Access, roles, the screens common to every project, review and release, administration, backup, issues and troubleshooting.</td></tr>
+<tr><td>2 S1000D authoring</td><td>Every part of the S1000D Studio: data modules, the editor and its views, headings, text, lists, tables, figures, references, warnings, the publication and the PDF.</td></tr>
+<tr><td>3 JSS authoring</td><td>The JSS sheet: chapters and sections, the Write, Insert, Arrange and Document tabs, tables, figures, ancillary pages and the PDF.</td></tr>
+<tr><td>4 JSG authoring</td><td>The JSG User Handbook editor and the Illustrated Spare Parts List editor: chapters, sections, headings, tables, figures, plates, parts, ancillary pages and the PDF.</td></tr>
+</table>
+<p>All four are in the application under <b>SOP</b> in the main menu. Authors read this SOP and then the SOP of the format they write.</p>
 
 <h3>Which sections to read</h3>
 <table>
@@ -95,6 +105,8 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <ol>
 <li>On a single computer, start <b>Agastya Platform</b> from the Start menu or run <b>AgastyaPlatform.exe</b> in its folder. On a shared installation, open the address given by the administrator in Microsoft Edge or Chrome.</li>
 <li>On the computer that runs the platform, the address is normally <b>http://localhost:4040</b>.</li>
+<li>On a server installation (Docker), the address is <b>https://</b> followed by the server's name or IP address, for example <b>https://agastya-server</b>. An address that starts with http:// is sent to https:// by itself.</li>
+<li>The first time, the browser may warn that the connection is not private. This means your computer does not yet trust the server's certificate. Do not continue past the warning: ask the administrator to install the platform's certificate authority on your computer (section 9.9). After that the padlock shows and the warning does not come back.</li>
 <li>If the platform runs from the icon beside the clock on your computer, save your work before choosing <b>Exit</b> there. On a shared server, only the administrator stops the service.</li>
 </ol>
 
@@ -138,7 +150,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <tr><td>SOP</td><td>Read and download this procedure.</td></tr>
 <tr><td>About</td><td>The application version and its development team.</td></tr>
 </table>
-<p>Inside a project the left bar offers <b>Home, Editor, Explore, Publication, Graphics, Ancillary pages, Validation</b> (S1000D only), <b>Release</b> and <b>Settings</b>. Press <b>Ctrl + K</b> to search for a page, project or module. The bell shows notifications; the button beside it switches between the light and dark themes.</p>
+<p>Inside a project the left bar offers <b>Home, Editor, Explore, SNS Management</b> (S1000D only), <b>Publication, Graphics, Ancillary pages, Validation</b> (S1000D only), <b>Release</b> and <b>Settings</b>. Press <b>Ctrl + K</b> to search for a page, project or module. The bell shows notifications; the button beside it switches between the light and dark themes.</p>
 <figure><img src="images/project-home.png" width="560" alt="Project home page"><figcaption>Figure 2: the Home page of a project shows its state and the next step</figcaption></figure>
 <p>If someone invites you to a project, choose <b>Accept</b> or <b>Decline</b> under <b>Needs your attention</b> on the Overview. Accept only invitations you expect.</p>
 <figure><img src="images/invitation.png" width="560" alt="Project invitations on the Overview"><figcaption>Figure 3: accepting an invitation</figcaption></figure>
@@ -171,6 +183,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <li>Choose <b>Save</b>. A draft with schema errors can be saved; broken (malformed) XML cannot.</li>
 <li>Press <b>F7</b> (Validate) and correct the findings in the Problems panel.</li>
 </ol>
+<p>Every screen, button and step of S1000D writing (headings, images, tables, renaming, resizing, PDF) is described in <b>SOP 2: S1000D authoring</b>.</p>
 <figure><img src="images/editor.png" width="560" alt="S1000D editor"><figcaption>Figure 5: the S1000D editor with Explorer, page, properties and problems</figcaption></figure>
 
 <h3>7.3.1 S1000D structure: SNS, labels, ICNs and publications</h3>
@@ -196,6 +209,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <li>To size a JSG table, drag a column or row border, or select the border and use <b>Alt + Shift + arrow keys</b>. Double-click a row border to reset its height.</li>
 <li>Choose <b>Save</b>, then <b>Check</b>, and correct the findings.</li>
 </ol>
+<p>The full step-by-step guides are <b>SOP 3: JSS authoring</b> and <b>SOP 4: JSG authoring</b>.</p>
 <div class="note"><b>Caution:</b> <b>Import Word…</b> in a JSG handbook <u>replaces the handbook</u> with the Word file. Export the project first if you may need the current content.</div>
 
 <h3>7.5 Work with other people</h3>
@@ -286,6 +300,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <li>Install it, or extract it to a writable folder, following the instructions supplied with the package.</li>
 <li>Start the application. If it asks you to create the administrator, do so. If the installation was supplied with initial accounts, sign in to each account that will be used, set its password at once and disable the others. Initial passwords must not be left in use.</li>
 <li>On a shared installation, give users the address to open and confirm that they can reach it.</li>
+<li>For a server installation with Docker, follow <b>DOCKER-DEPLOYMENT.md</b> supplied with the bundle: load the images, set <b>AGASTYA_SERVER_NAMES</b> in the .env file to the names and addresses users will type, then start it. The administrator account is created on the first visit to the address.</li>
 </ol>
 
 <h3>9.2 Manage users</h3>
@@ -303,7 +318,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <li>Open <b>Settings &gt; Approvals</b>.</li>
 <li>Before approving a password reset, confirm in person or by another trusted means that the person asked for it.</li>
 <li>Use <b>Settings &gt; Sessions</b> to end a session that should not be active.</li>
-<li>If the administrator's own password is lost, run <b>AgastyaCtl.exe --reset-admin &lt;username&gt;</b> from an elevated command prompt on the computer that runs the platform.</li>
+<li>If the administrator's own password is lost, run <b>AgastyaCtl.exe --reset-admin &lt;username&gt;</b> from an elevated command prompt on the computer that runs the platform. On a Docker server, run <b>docker compose exec -it backend node scripts/reset-admin.js &lt;username&gt;</b> in the bundle folder.</li>
 </ol>
 
 <h3>9.4 Security and reference data</h3>
@@ -343,8 +358,18 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <tr><td>Installed for all users</td><td>C:\ProgramData\Agastya Platform\workspace</td></tr>
 <tr><td>Installed for one user</td><td>Under %LOCALAPPDATA%\Agastya Platform</td></tr>
 <tr><td>Extracted folder (portable)</td><td>data\workspace inside that folder</td></tr>
+<tr><td>Docker server</td><td>The Docker volume <b>agastya-data</b>; backups in <b>agastya-backups</b>, logs in <b>agastya-logs</b>. Never delete these volumes.</td></tr>
 </table>
 <p>Never edit or copy files in the data folder while the application is running.</p>
+
+<h3>9.9 HTTPS certificate (Docker server)</h3>
+<ol>
+<li>On its first start the server makes its own certificate authority and a certificate for the names in <b>AGASTYA_SERVER_NAMES</b>. Both are in the <b>certs</b> folder of the bundle.</li>
+<li>Copy <b>certs/agastya-local-ca.crt</b> (never the .key file) to each user computer and install it as a trusted root certificate authority. On Windows: double-click it, <b>Install Certificate</b>, <b>Local Machine</b>, <b>Trusted Root Certification Authorities</b>.</li>
+<li>If users reach the server by a new name or address, add it to AGASTYA_SERVER_NAMES and restart: the certificate is issued again with the same authority, so users install nothing new.</li>
+<li>To use a certificate from your organisation instead, put it in the certs folder as <b>tls.crt</b> and <b>tls.key</b> and restart.</li>
+<li>Keep <b>agastya-local-ca.key</b> secret: whoever has it can make certificates that user computers trust.</li>
+</ol>
 
 <h2>10. Auditor procedures</h2>
 <ol>
@@ -408,6 +433,7 @@ figcaption { font-size: 9pt; font-style: italic; margin-top: 2pt; }
 <tr><th width="38%">Problem</th><th>Action</th></tr>
 <tr><td>The application does not open</td><td>Check the address. If it runs on your computer, start it again and run <b>Collect-Report.bat</b>. Give the report to your administrator.</td></tr>
 <tr><td>The port is used by another program</td><td>Exit the other copy. The administrator can change the port in agastya.ini.</td></tr>
+<tr><td>The browser says the connection is not private</td><td>Do not continue. Install the platform's certificate authority (9.9), and open the server by a name listed in AGASTYA_SERVER_NAMES.</td></tr>
 <tr><td>"Too many attempts" at sign-in</td><td>Wait, then try again, or request a password reset.</td></tr>
 <tr><td>Signed out unexpectedly</td><td>The session timed out or the account signed in elsewhere. If it was not you, tell the administrator.</td></tr>
 <tr><td>Cannot save a document</td><td>Check whether another person has it checked out and whether your access allows editing. Fix malformed XML.</td></tr>
