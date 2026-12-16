@@ -119,6 +119,13 @@
 .pub-pool-text { display: flex; flex-direction: column; flex: 1; }
 .pub-pool-code { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-tertiary); }
 .pub .v2-pool-item:hover > .v2-mod-actions, .pub .v2-pool-item:focus-within > .v2-mod-actions { opacity: 1; }
+/* the multi-selection of unassigned modules (2026-12-15): a bar with the count and the actions, the ticked rows marked, and the label the
+   pointer carries when several are dragged */
+.pub-split .pub-pool-bulk { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-xs); flex: none; }
+.pub-split .pub-pool-bulk .check { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; }
+.pub-split .pub-pool-bulk .grow { flex: 1; }
+.pub-split .v2-pool-item.picked { background: var(--surface-selected); }
+.pub-drag-count { position: fixed; top: -1000px; left: -1000px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); background: var(--accent); color: var(--text-on-accent); font-size: var(--fs-sm); font-weight: var(--fw-semibold); white-space: nowrap; }
 @media (max-width: 1280px) { .pub { --pub-left: 232px; grid-template-columns: var(--pub-left) minmax(0, 1fr) 268px; } }
 @media (max-width: 1280px) { .pub.pub-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 268px; } }
 @media (max-width: 1100px) {

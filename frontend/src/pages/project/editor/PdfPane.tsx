@@ -11,7 +11,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom';
 import { contentApi } from '../../../api';
 import { markNote } from '../../../lib/watermark';
-import { onlyRuleBreaks } from '../../../lib/ruleBreaks';
 import { ApiError } from '../../../api/client';
 import { Icon } from '../../../components/Icon';
 import { LazyPdfViewer } from '../../../components/pdf/LazyPdfViewer';
@@ -31,7 +30,7 @@ import { useLiveJump } from '../../../lib/pdfJump';
  * `refusal` is set when the server's publish gate refused (HTTP 422) for any other reason: its findings are listed, and a missing BREX can be waived for drafts.
  * `mode` is what to repeat afterwards.
  */
-interface Problem { message: string; hint?: string; file?: string; line?: number; onlyRules?: boolean; refusal?: Refusal; mode?: Mode }
+interface Problem { message: string; hint?: string; file?: string; line?: number; refusal?: Refusal; mode?: Mode }
 
 /**
  * WP-21: Quick preview and Generate are drawn into `slot`, a place in the editor's top bar (UI redesign, second pass: in every view, not only
@@ -85,9 +84,9 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
   const fail = (mine: number, e: unknown, mode: Mode) => {
     if (mine !== run.current) return;
     const b = e instanceof ApiError ? (e.body as { hint?: string; file?: string; line?: number } | undefined) : undefined;
-    const onlyRules = onlyRuleBreaks(e);
-    // a refusal that is only broken business rules keeps the "Generate anyway" choice; every other refusal gets the findings list (and the waiver for a missing BREX)
-    setProblem({ message: errText(e), hint: b?.hint, file: b?.file, line: b?.line, onlyRules, refusal: onlyRules ? undefined : refusalOf(e) ?? undefined, mode });
+    // every refusal of the publish gate shows its findings (in their own scroll area); "Generate anyway" sits in it when every finding is one a
+    // draft may be built past (2026-12-15: a rules-only refusal showed the button without the list, any other refusal the list without it)
+    setProblem({ message: errText(e), hint: b?.hint, file: b?.file, line: b?.line, refusal: refusalOf(e) ?? undefined, mode });
     for (const mode of ['quick', 'build'] as Mode[]) if (poppedRef.current[mode]) send({ t: 'problem', mode, message: errText(e), hint: b?.hint });
   };
 
@@ -171,13 +170,13 @@ export function PdfPane({ ctx, savedTick, onOpenAt, onPopped, slot = null, onRev
         {viewSwitch}
       </div>
       {problem?.refusal ? (
-        <div style={{ margin: 8 }}><PublishRefusal refusal={problem.refusal} projectId={id} can={can} mode="draft" onDismiss={() => setProblem(null)}
-          onRecorded={() => { const again = problem.mode ?? 'build'; setProblem(null); handlers.current[again](); }} /></div>
+        <div style={{ margin: 8, flex: 'none', maxHeight: '60%', overflow: 'auto' }} data-testid="pdf-refusal"><PublishRefusal refusal={problem.refusal} projectId={id} can={can} mode="draft" onDismiss={() => setProblem(null)}
+          busy={busy !== null} onAnyway={(problem.mode ?? 'build') === 'build' ? () => void generate(true) : undefined}
+          onRecorded={(anyway) => { const again = problem.mode ?? 'build'; setProblem(null); if (again === 'build') void generate(anyway); else handlers.current.quick(); }} /></div>
       ) : problem ? (
         <div className="v2-alert bad" style={{ margin: 8 }}>
           <strong>{problem.message}</strong>
           {problem.hint ? <div style={{ marginTop: 4 }}>{problem.hint}</div> : null}
-          {problem.onlyRules ? <div style={{ marginTop: 6 }}>Only business rules (BREX), schema or applicability checks are failing. You can still generate a draft PDF of the data exactly as it is. It stays stamped NOT RELEASED, and it cannot be approved for release until they are met.<div style={{ marginTop: 6 }}><button className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void generate(true)} data-testid="generate-anyway">Generate anyway</button></div></div> : null}
           {problem.file && /\.xml$/i.test(problem.file) ? <div style={{ marginTop: 6 }}><button className="btn btn-sm" onClick={() => onOpenAt(problem.file!.split('/').pop()!, problem.line)}>Open {problem.file.split('/').pop()}{problem.line ? ` at line ${problem.line}` : ''}</button></div> : null}
         </div>
       ) : null}

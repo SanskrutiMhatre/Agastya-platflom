@@ -1,14 +1,7 @@
-import { ApiError } from '../api/client';
-
 /**
- * True when a refused build failed ONLY because modules break business rules (BREX), do not match their schema or have unresolved
- * applicability references: the refusals the author may choose to build past in a draft (never a release).
- * The server lists at most 50 findings but names every kind of finding in `kinds`; an older server without `kinds` is judged by the findings it listed.
+ * The kinds of publish-gate finding a DRAFT may be built past ("Generate anyway"): modules that break business rules (BREX), do not match
+ * their schema or have unresolved applicability references. Everything else (malformed XML, a missing or unusable BREX, a module the schema
+ * check could not judge, a bad revision reference) still stops it; a missing BREX has its own recorded waiver instead. Never a release.
+ * Whether a refusal qualifies is lib/waivers.ts draftChoices (2026-12-15: it replaced onlyRuleBreaks, which decided the same from the error).
  */
-const PASSABLE = new Set(['brex', 'schema', 'applic']);
-export function onlyRuleBreaks(e: unknown): boolean {
-  if (!(e instanceof ApiError) || e.code !== 'VALIDATION_FAILED') return false;
-  const b = e.body as { findings?: Array<{ kind: string }>; totalFindings?: number; kinds?: string[] } | undefined;
-  if (b?.kinds?.length) return b.kinds.every((k) => PASSABLE.has(k));
-  return !!b?.findings?.length && b.totalFindings === b.findings.length && b.findings.every((f) => PASSABLE.has(f.kind));
-}
+export const PASSABLE: ReadonlySet<string> = new Set(['brex', 'schema', 'applic']);

@@ -6,13 +6,16 @@
 // tree on one side (a ticked row is in the publication; untick it to take it out) and the unassigned DMCs on the other (drag one into a
 // chapter, or tick it to add it to the selected chapter; drag a module back to unassign it), with up/down buttons for keyboard users; the
 // PDF preview view shows the built PDF on a themed canvas. The build settings with the list of builds stay on the right in both.
+// 2026-12-15 (owner): the unassigned DMCs are a multi-selection. A tick selects a module (Shift+click: the range from the last one ticked;
+// "Select all shown" ticks what the search and label show), "Add to <chapter>" places every selected module there in list order, and dragging a
+// selected module carries every selected module. Before, the tick added that one module at once (at the top level when no chapter was selected)
+// and a drag carried one module only.
 
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import '../../styles/pages/structure.css';   // WP-35: this page's styles load with its chunk
 import { useNavigate } from 'react-router-dom';
 import { contentApi, workspaceApi, type DmSummary } from '../../api';
-import { onlyRuleBreaks } from '../../lib/ruleBreaks';
 import { confirmDialog } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
 import { LazyPdfViewer } from '../../components/pdf/LazyPdfViewer';
@@ -57,7 +60,17 @@ function describe(e: PmEntry, byFile: Map<string, DmSummary>, byCode: Map<string
   return referenceName(e as unknown as Record<string, unknown>, refs);
 }
 
-interface DragState { from: string | null; pool: DmSummary | null; over: string | null; where: DropWhere | null }
+/** `pool`: the unassigned modules being dragged (every selected one when the dragged row is selected, else that row alone) */
+interface DragState { from: string | null; pool: DmSummary[] | null; over: string | null; where: DropWhere | null }
+
+/** What the pointer carries while several modules are dragged ("3 data modules"), instead of the picture of one row. */
+function dragLabel(ev: DragEvent, text: string): void {
+  const g = document.createElement('div');
+  g.className = 'pub-drag-count'; g.textContent = text;
+  document.body.appendChild(g);
+  ev.dataTransfer.setDragImage(g, 12, 12);
+  window.setTimeout(() => g.remove(), 0);
+}
 
 const LAYOUTS: Record<string, string> = { 'xignal-s1000d': 'Xignal S1000D', default: 'Plain style (older projects)' };
 
@@ -80,6 +93,8 @@ export function PublicationPage() {
   const [undo, setUndo] = useState<PmEntry[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());   // the ticked unassigned modules (file names)
+  const anchor = useRef<string | null>(null);                                    // the last one ticked: Shift+click ticks the range from it
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<'save' | 'build' | null>(null);
   const [rename, setRename] = useState<{ key: string; title: string } | null>(null);
@@ -118,6 +133,10 @@ export function PublicationPage() {
   }, [entries, byFile, byCode]);
   const pool = useMemo(() => dms.filter((d) => !placed.has(d.file)).filter((d) => (!label || labelsOf.get(d.file)?.includes(label)) && (!q || `${d.techName} ${d.infoName} ${d.dmc} ${d.file}`.toLowerCase().includes(q.toLowerCase()))), [dms, placed, q, label, labelsOf]);
   const poolDrawn = useProgressive(pool.length, `${q}|${label}`);       // WP-18 (FE-030): a large pool draws its first rows, more on scroll
+  // the selection keeps modules a search or label hides (ticked across searches); a module that is placed, or no longer exists, leaves it
+  const pickedList = useMemo(() => dms.filter((d) => picked.has(d.file) && !placed.has(d.file)), [dms, picked, placed]);
+  useEffect(() => { setPicked((s) => (pickedList.length === s.size ? s : new Set(pickedList.map((d) => d.file)))); }, [pickedList]);
+  const shownPicked = pool.filter((d) => picked.has(d.file)).length;
   const counts = useMemo(() => countOf(entries), [entries]);
   const missing = useMemo(() => { let n = 0; (function walk(list: PmEntry[]) { for (const e of list) { if (e.type === 'folder') walk(e.children ?? []); else if (e.type !== 'pmRef' && !describe(e, byFile, byCode).found) n++; } })(entries); return n; }, [entries, byFile, byCode]);
   // where the publication's references lead, and what it may refer to
@@ -134,6 +153,18 @@ export function PublicationPage() {
     return pagesFromOutline(outline, nodes(entries, []));
   }, [outline, entries, byFile, byCode, refs]);
 
+  /** Tick or untick a module; with Shift, every module shown between the last one ticked and this one takes this one's new state. */
+  const pick = (d: DmSummary, range: boolean) => {
+    const on = !picked.has(d.file);
+    const from = range && anchor.current ? pool.findIndex((x) => x.file === anchor.current) : -1;
+    const to = pool.findIndex((x) => x.file === d.file);
+    const list = from >= 0 && to >= 0 ? pool.slice(Math.min(from, to), Math.max(from, to) + 1) : [d];
+    setPicked((s) => { const n = new Set(s); for (const x of list) { if (on) n.add(x.file); else n.delete(x.file); } return n; });
+    anchor.current = d.file;
+  };
+  const pickShown = (on: boolean) => setPicked((s) => { const n = new Set(s); for (const x of pool) { if (on) n.add(x.file); else n.delete(x.file); } return n; });
+  const addPicked = () => { if (!pickedList.length) return; addModules(pickedList); if (entries.length) { setPicked(new Set()); anchor.current = null; } };
+
   const apply = useCallback((next: PmEntry[]) => { setUndo(entries); setEntries(next); setDirty(true); setError(''); }, [entries]);
 
   // ── editing ──────────────────────────────────────────────────────────────
@@ -149,7 +180,8 @@ export function PublicationPage() {
     const { parentPath, index } = target();
     apply(list.reduce((next, d, i) => insertAt(next, parentPath, index + i, entryOf(d)), entries));
   };
-  const addModule = (d: DmSummary) => addModules([d]);
+  const addModule = (d: DmSummary) => { addModules([d]); unpick([d]); };
+  const unpick = (list: DmSummary[]) => setPicked((s) => { if (!list.some((d) => s.has(d.file))) return s; const n = new Set(s); for (const d of list) n.delete(d.file); return n; });
   const remove = (k: string) => { apply(removeAt(entries, pathOf(k)).entries); if (selected === k) setSelected(null); };
   const shift = (k: string, delta: -1 | 1) => { const next = shiftBy(entries, pathOf(k), delta); if (next !== entries) apply(next); };
   const toggleOpen = (k: string) => setClosed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -157,7 +189,7 @@ export function PublicationPage() {
     if (!drag) return;
     const to = pathOf(key);
     const { parentPath, index } = dropTarget(entries, to, where);
-    if (drag.pool) apply(insertAt(entries, parentPath, index, entryOf(drag.pool)));
+    if (drag.pool) { const list = drag.pool; apply(list.reduce((next, d, i) => insertAt(next, parentPath, index + i, entryOf(d)), entries)); unpick(list); }
     else if (drag.from) { const next = moveTo(entries, pathOf(drag.from), parentPath, index); if (next !== entries) apply(next); }
     setDrag(null);
   };
@@ -181,17 +213,16 @@ export function PublicationPage() {
       return true;
     } catch (e) { setError(errText(e)); return false; } finally { setBusy(null); }
   };
-  const [rulesOnly, setRulesOnly] = useState(false);
   const [watermark, setWatermark] = useState<PdfMark | undefined>(undefined);   // this build's; undefined: the project's setting
   const build = async (allowRuleBreaks = false) => {
     if (dirty && !(await save())) return;
-    setBusy('build'); progress.clear(); setError(''); setRulesOnly(false); setRefusal(null);
+    setBusy('build'); progress.clear(); setError(''); setRefusal(null);
     try { const r = await contentApi.build(id, undefined, allowRuleBreaks, watermark); setView('pdf'); toast(`Publication built in ${((r.totalMs ?? 0) / 1000).toFixed(1)} s${r.watermark === undefined ? '' : `, ${markNote(r.watermark)}`}${r.ruleBreaks?.length ? `, with ${r.ruleBreaks.length} business rule break${r.ruleBreaks.length === 1 ? '' : 's'} not fixed` : ''}`, 'success'); reload(); }
     catch (e) {
-      // only broken business rules: the author may generate anyway. Any other gate refusal: list the findings, and offer the waiver for a missing BREX.
-      const only = onlyRuleBreaks(e);
-      const r = only ? null : refusalOf(e);
-      if (r) setRefusal(r); else { setError(errText(e)); setRulesOnly(only); }
+      // a refusal of the publish gate: its findings, in their own scroll area, with "Generate anyway" when every finding is one a draft may be
+      // built past and the waiver for a missing BREX (2026-12-15: a rules-only refusal showed the button without the list, any other the list without it)
+      const r = refusalOf(e);
+      if (r) setRefusal(r); else setError(errText(e));
     } finally { setBusy(null); }
   };
   const importPm = async (file: File | undefined) => {
@@ -370,13 +401,34 @@ export function PublicationPage() {
         {notPlaced > 6 || q ? <div className="pub-pool-search"><input className="input search" placeholder="Search data modules…" aria-label="Search unassigned data modules" value={q} onChange={(e) => setQ(e.target.value)} /></div> : null}
         {marks.data?.labels.length && notPlaced ? <div className="pub-pool-search"><select className="select" aria-label="Show unassigned data modules with a label" data-testid="pool-label" value={label} onChange={(e) => setLabel(e.target.value)}><option value="">All labels</option>{marks.data.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div> : null}
         {writable && selTitle && pool.length > 1 && (q || label) ? <div className="pub-pool-search"><button type="button" className="btn sm" data-testid="pool-add-shown" onClick={() => addModules(pool)}><Icon name="plus" size={14} />Add the {pool.length} shown to “{selTitle}”</button></div> : null}
+        {writable && pool.length ? (
+          <div className="pub-pool-bulk" data-testid="pool-bulk">
+            <label className="check" title="Select or clear every module the list shows">
+              <input type="checkbox" className="chk" data-testid="pool-select-all" checked={shownPicked > 0 && shownPicked === pool.length}
+                ref={(el) => { if (el) el.indeterminate = shownPicked > 0 && shownPicked < pool.length; }} onChange={(e) => pickShown(e.target.checked)} />
+              {picked.size ? <span data-testid="pool-picked-count">{picked.size} selected</span> : <span className="pub-sub">Select all shown</span>}
+            </label>
+            <span className="grow" />
+            {picked.size ? <>
+              <button type="button" className="btn sm" onClick={() => { setPicked(new Set()); anchor.current = null; }} data-testid="pool-clear">Clear</button>
+              <button type="button" className="btn sm primary" onClick={addPicked} data-testid="pool-add-picked" title={selTitle ? `Add the selected modules to “${selTitle}”, in list order` : 'Select a chapter on the left to add them to it; otherwise they go at the end of the publication'}>
+                <Icon name="plus" size={14} />{selTitle ? `Add to “${selTitle}”` : 'Add to the publication'}</button>
+            </> : <span className="pub-sub">Tick modules, then add or drag them together</span>}
+          </div>
+        ) : null}
         <div className="scroll">
           <div className="tree focused">
             {notPlaced === 0 && !q ? <div className="pub-pool-none">{dms.length ? 'Every data module is in a chapter.' : 'This project has no data modules yet.'}</div>
               : pool.length === 0 ? <div className="pub-pool-none">No data module matches.</div> : pool.slice(0, poolDrawn.limit).map((d) => (
-                <div key={d.file} className="node v2-pool-item" draggable={writable} data-testid="pool-item" title={[d.techName, d.infoName, d.dmc].filter(Boolean).join('\n')}
-                  onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'copy'; setDrag({ from: null, pool: d, over: null, where: null }); }} onDragEnd={endDrag}>
-                  <input type="checkbox" className="chk" checked={false} disabled={!writable} aria-label={`Include ${d.techName || d.file}`} onChange={() => addModule(d)} />
+                <div key={d.file} className={`node v2-pool-item${picked.has(d.file) ? ' picked' : ''}`} draggable={writable} data-testid="pool-item" aria-selected={picked.has(d.file)} title={[d.techName, d.infoName, d.dmc].filter(Boolean).join('\n')}
+                  onDragStart={(ev) => {
+                    ev.dataTransfer.effectAllowed = 'copy';
+                    const list = picked.has(d.file) ? pickedList : [d];          // a selected row carries the whole selection
+                    if (list.length > 1) dragLabel(ev, `${list.length} data modules`);
+                    setDrag({ from: null, pool: list, over: null, where: null });
+                  }} onDragEnd={endDrag}>
+                  <input type="checkbox" className="chk" checked={picked.has(d.file)} disabled={!writable} aria-label={`Select ${d.techName || d.file}`} data-testid="pool-pick"
+                    title="Select (Shift+click selects the range from the last one ticked)" onChange={() => undefined} onClick={(ev) => pick(d, ev.shiftKey)} />
                   <span className="label pub-pool-text">
                     <span className="trunc"><span className="v2-mod-title">{d.techName || d.file}</span>{d.infoName ? <span className="pub-sub"> · {d.infoName}</span> : null}</span>
                     <span className="trunc pub-pool-code">{d.dmc}</span>
@@ -404,8 +456,8 @@ export function PublicationPage() {
         <div className="scroll">
           {side === 'build' ? <>
             <div className="opt">
-              {error ? <div><Alert tone="bad">{error}</Alert>{rulesOnly ? <p className="v2-hint" style={{ margin: '6px 0 0' }}>Only business rules (BREX), schema or applicability checks are failing. You can still generate a draft PDF of the data exactly as it is; it stays stamped NOT RELEASED and cannot be approved until they are met. <button className="btn sm primary" disabled={busy !== null} onClick={() => void build(true)} data-testid="generate-anyway">Generate anyway</button></p> : null}</div> : null}
-              {refusal ? <PublishRefusal refusal={refusal} projectId={id} can={can} mode="draft" onDismiss={() => setRefusal(null)} onRecorded={() => { setWaiverTick((t) => t + 1); void build(); }} /> : null}
+              {error ? <Alert tone="bad">{error}</Alert> : null}
+              {refusal ? <PublishRefusal refusal={refusal} projectId={id} can={can} mode="draft" busy={busy !== null} onDismiss={() => setRefusal(null)} onAnyway={() => void build(true)} onRecorded={(anyway) => { setWaiverTick((t) => t + 1); void build(anyway); }} /> : null}
               <div className="field"><label htmlFor="pub-layout">Output profile</label>
                 <select className="select" id="pub-layout" value={p.templateRef} disabled={!ownerSettings} onChange={(e) => void setOption({ templateRef: e.target.value }, 'Output profile changed')}>
                   {layouts.map((r) => <option key={r} value={r}>{LAYOUTS[r] ?? r}{paper ? ` - ${paper}` : ''}</option>)}

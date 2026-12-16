@@ -34,6 +34,10 @@ export interface GateFinding { file: string; kind: 'malformed' | 'schema' | 'unc
 export type { GateScope, GatePass, GateOptions } from './publishChecks';
 
 
+/** The order findings are sent in (lower first): a BREX that cannot be used, then findings no draft is built past, then the passable ones. */
+const SEND_RANK: Partial<Record<GateFinding['kind'], number>> = { 'brex-source': 0, malformed: 1, unchecked: 1, revision: 1 };
+export const sendRank = (k: GateFinding['kind']): number => SEND_RANK[k] ?? 2;
+
 /** The data modules (project-relative paths) a scope covers. */
 export function gateTargets(projectId: string, scope: GateScope): string[] {
   const csdb = csdbRel(readProjectJson(projectId)).replace(/\/+$/, '');
@@ -182,9 +186,13 @@ async function assertS1000dPublishable(projectId: string, scope: GateScope, opts
     if (source.length) parts.push(`${source.length === 1 ? 'a BREX' : source.length + ' BREX problems'} cannot be used: ${source[0].title}${source.some((f) => /is not available/.test(f.title)) ? '. The data modules name a business rules (BREX) file this project does not have: use "Create the BREX" in the yellow bar at the top of the project, or import the original file' : ''}`);
     const modules = [...new Set(findings.map((f) => f.file))];
     const first = findings[0];
+    // 2026-12-16: at most 50 findings are sent, and the ones that decide what the author can do next go first: a BREX that cannot be used (the
+    // screen offers its waiver from these), then what "Generate anyway" cannot pass. Before, a large book's schema findings filled the 50 and the
+    // missing BREX was cut off, so the screen offered neither the waiver nor "Generate anyway". Within a rank the order is unchanged.
+    const sent = [...findings].sort((a, b) => sendRank(a.kind) - sendRank(b.kind)).slice(0, 50);
     throw new HttpError(422,
       `Not published: ${parts.join('; ')} (first: ${first.file} - ${first.title}). Fix ${modules.length === 1 && !source.length ? 'it' : 'them'} and try again. Drafts that are not in the publication are not affected.`,
-      'VALIDATION_FAILED', { findings: findings.slice(0, 50), totalFindings: findings.length, kinds: [...new Set(findings.map((f) => f.kind))], modules, validatedAt: run.ranAt });
+      'VALIDATION_FAILED', { findings: sent, totalFindings: findings.length, kinds: [...new Set(findings.map((f) => f.kind))], modules, validatedAt: run.ranAt });
   }
 
   // referenced publications: what cannot be followed is named, so the book is never quietly shorter than its table of contents says, and the

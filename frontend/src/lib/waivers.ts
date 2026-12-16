@@ -5,9 +5,10 @@
 // to build DRAFTS without that BREX. It never covers a release request or approval. Schema errors, breaches of a business rule and an invalid BREX are never waivable.
 
 import { ApiError } from '../api/client';
+import { PASSABLE } from './ruleBreaks';
 
 export interface GateFinding { file: string; kind: 'malformed' | 'schema' | 'unchecked' | 'brex' | 'brex-source' | string; title: string; detail: string; line: number }
-export interface Refusal { message: string; findings: GateFinding[]; total: number; modules: string[] }
+export interface Refusal { message: string; findings: GateFinding[]; total: number; modules: string[]; /** every kind of finding, also those not listed (the server lists at most 50) */ kinds: string[] }
 
 export const REASON_MIN = 10;
 export const REASON_MAX = 500;
@@ -15,12 +16,13 @@ export const REASON_MAX = 500;
 /** The refusal in an error, or null when the error is anything else (a network failure, a 500, a different 4xx). */
 export function refusalOf(e: unknown): Refusal | null {
   if (!(e instanceof ApiError) || e.status !== 422 || e.code !== 'VALIDATION_FAILED') return null;
-  const body = (e.body ?? {}) as { findings?: unknown; totalFindings?: unknown; modules?: unknown };
+  const body = (e.body ?? {}) as { findings?: unknown; totalFindings?: unknown; modules?: unknown; kinds?: unknown };
   const findings = Array.isArray(body.findings) ? (body.findings as GateFinding[]).filter((f) => f && typeof f.title === 'string') : [];
   return {
     message: e.message, findings,
     total: typeof body.totalFindings === 'number' ? body.totalFindings : findings.length,
     modules: Array.isArray(body.modules) ? body.modules.map(String) : [],
+    kinds: Array.isArray(body.kinds) ? body.kinds.map(String) : [...new Set(findings.map((f) => f.kind))],
   };
 }
 
@@ -78,4 +80,20 @@ export function summariseFindings(findings: GateFinding[]): string {
   if (rules) parts.push(`${rules} business rule breach${rules === 1 ? '' : 'es'}`);
   if (schema) parts.push(`${schema} schema problem${schema === 1 ? '' : 's'}`);
   return parts.join(', ');
+}
+
+/**
+ * What a DRAFT build may still do after this refusal (2026-12-15, owner: "Generate anyway" must be offered wherever it applies).
+ *   anyway:       every finding is one a draft may be built past (business rules, schema, applicability): offer "Generate anyway".
+ *   afterWaiver:  the only other finding is a missing BREX: once its waiver is recorded the draft is built past the rest in the same step,
+ *                 instead of being refused a second time for findings "Generate anyway" would have let through.
+ * The server lists at most 50 findings but names every kind: a BREX finding that is not listed may be one no waiver covers (an invalid BREX).
+ * The server judges again either way, so that build is simply refused once more, with its list; nothing is built that should not be.
+ */
+export function draftChoices(r: Refusal): { anyway: boolean; afterWaiver: boolean } {
+  const kinds = r.kinds.length ? r.kinds : [...new Set(r.findings.map((f) => f.kind))];
+  const anyway = kinds.length > 0 && kinds.every((k) => PASSABLE.has(k));
+  const sourceAllMissing = r.findings.filter((f) => f.kind === 'brex-source').every((f) => missingBrexSubject(f) !== null);
+  const afterWaiver = kinds.includes('brex-source') && sourceAllMissing && kinds.every((k) => k === 'brex-source' || PASSABLE.has(k));
+  return { anyway, afterWaiver };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client';
-import { REASON_MAX, REASON_MIN, missingBrexSubject, reasonProblem, refusalOf, summariseFindings, waiverOffer, type GateFinding } from './waivers';
+import { REASON_MAX, REASON_MIN, draftChoices, missingBrexSubject, reasonProblem, refusalOf, summariseFindings, waiverOffer, type GateFinding } from './waivers';
 
 const f = (kind: string, title: string, file = 'DMC-A.xml'): GateFinding => ({ file, kind, title, detail: 'd', line: 1 });
 const missing = (code: string, file?: string): GateFinding => f('brex-source', `BREX ${code} is not available`, file);
@@ -82,5 +82,32 @@ describe('summary line', () => {
   it('says what the findings are about', () => {
     expect(summariseFindings([missing('B-1'), missing('B-2'), f('schema', 's'), f('brex', 'r'), f('brex-source', 'BREX B-3 has an invalid rule')])).toBe('2 BREX not available, 1 BREX that cannot be used, 1 business rule breach, 1 schema problem');
     expect(summariseFindings([])).toBe('');
+  });
+});
+
+// 2026-12-15: "Generate anyway" is offered in the refusal itself, and a waiver for a missing BREX builds the draft past the other passable findings in the same step
+describe('what a draft build may still do after a refusal', () => {
+  const choices = (findings: GateFinding[], extra: Record<string, unknown> = {}) => draftChoices(refusalOf(refused(findings, extra))!);
+  it('Generate anyway when every finding is a business rule, schema or applicability finding', () => {
+    expect(choices([f('brex', 'Breaks business rule R1'), f('schema', 'Does not match'), f('applic', 'Applicability X')])).toEqual({ anyway: true, afterWaiver: false });
+  });
+  it('judges by every kind the server names, also those not listed', () => {
+    expect(choices([f('schema', 'Does not match')], { totalFindings: 80, kinds: ['schema', 'malformed'] }).anyway).toBe(false);
+    expect(choices([f('schema', 'Does not match')], { totalFindings: 80, kinds: ['schema', 'brex'] }).anyway).toBe(true);
+  });
+  it('never for malformed XML, a module the schema check could not judge, a bad revision or an unusable BREX', () => {
+    for (const k of ['malformed', 'unchecked', 'revision']) expect(choices([f('schema', 'S'), f(k, 'K')])).toEqual({ anyway: false, afterWaiver: false });
+    expect(choices([f('brex-source', 'BREX X has an invalid rule')])).toEqual({ anyway: false, afterWaiver: false });
+  });
+  it('a missing BREX: not Generate anyway (it has its waiver), but the waiver then builds past the passable rest', () => {
+    expect(choices([missing('A-1-22')])).toEqual({ anyway: false, afterWaiver: true });
+    expect(choices([missing('A-1-22'), f('schema', 'S'), f('brex', 'R')])).toEqual({ anyway: false, afterWaiver: true });
+    expect(choices([missing('A-1-22'), f('malformed', 'M')]).afterWaiver).toBe(false);
+    expect(choices([missing('A-1-22'), f('brex-source', 'BREX B cannot be used')]).afterWaiver).toBe(false);
+  });
+  it('an older server without kinds is judged by the findings it listed', () => {
+    const r = refusalOf(new ApiError(422, 'x', 'VALIDATION_FAILED', { findings: [f('brex', 'R')], totalFindings: 1 }))!;
+    expect(r.kinds).toEqual(['brex']);
+    expect(draftChoices(r).anyway).toBe(true);
   });
 });
