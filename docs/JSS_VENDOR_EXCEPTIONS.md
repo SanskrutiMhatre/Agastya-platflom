@@ -559,3 +559,79 @@ to be framed like a warning, in green and black, in the PDF.
 `classic`).
 
 **To undo.** Restore `warnings.xsl` and the parameter default from git, and delete the two tiles.
+
+## Exception: "a row height set by the author" (2026-12-17, owner's request)
+
+**Reason.** The owner asked to adjust table row sizes. The CALS table model S1000D uses has no row-height attribute, so the editor keeps it in the row as `<?agastya-row-height 12mm?>`.
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/tables.xsl`: the `row` template puts that height (mm, at most 200) on the `fo:table-row`, where it is a minimum.
+
+**Isolation.** Only S1000D CALS rows that carry the instruction; every other table prints as before. The JSS and JSG engines are not changed.
+
+**Regression test.** `backend/test/table-row-height.test.js`, `frontend/src/studio/__tests__/rowHeight.test.ts`.
+
+**To undo.** Remove the added block from the `row` template.
+
+## Exception: "a picture in a list item starts its own line" (2026-12-17, owner's report)
+
+**Reason.** A 40 mm symbol after a list item's text shared that line: the text dropped to the picture's foot, away from the item's number.
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/figures.xsl`: a `symbol` in `listItem/para` with a height over 10 mm is wrapped in its own `fo:block`.
+
+**Isolation.** S1000D direct engine only; icons of 10 mm or less, symbols outside list items and symbols sized by scale or width print as before.
+
+**Regression test.** `backend/test/list-symbol-line.test.js`.
+
+**To undo.** Remove the added template.
+
+## Exception: "warnings and cautions inside list items" (2026-12-17, owner's request)
+
+**Reason.** The owner wants warnings and cautions inside list items. The S1000D schema allows only `para` and `note` there, so the editor stores one as a `note` marked `<?agastya-notice warning?>` or `caution`.
+
+**Consequence.** The data module stays schema-valid, but any other S1000D tool, and any check that counts `warning`/`caution` elements, sees a note.
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/warnings.xsl`: the `note` template prints a marked note as a WARNING or CAUTION notice, and does not count it in "Note N".
+
+**Isolation.** S1000D direct engine only, and only notes that carry the mark.
+
+**Regression test.** `backend/test/list-notice.test.js`, `frontend/src/studio/__tests__/listAndNotices.test.ts`.
+
+**To undo.** Remove the two `xsl:when` branches and the predicate on the count.
+
+## Exception: "portrait, landscape or A3 per section, table and figure in S1000D" (2026-12-17, owner's request)
+
+**Reason.** The owner wants the page choice JSS and JSG have. S1000D has `orient` on tables only and no A3, so the editor keeps the choice as `<?agastya-page landscape?>` or `a3`.
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/`: `descript.xsl` and `proced.xsl` treat an element with that instruction as they treat `orient="land"`, and send `a3` to the A3 landscape sheet; `tables.xsl` does not shrink columns on a turned page; `figures.xsl` takes the matching size cap.
+
+**Isolation.** Descriptive and procedural data modules that carry the instruction. Other S1000D tools ignore it and print portrait.
+
+**Regression test.** `backend/test/page-orientation.test.js`, `frontend/src/studio/__tests__/pageOrientation.test.ts`.
+
+**To undo.** Remove the added conditions.
+
+## Exception: "footer date beside the page number; plain black note box" (2026-12-17, owner's request with photographs of a reference)
+
+**Reason.** The owner wants the S1000D footer as on the reference ("date  Page n" at the right of odd pages, "Page n  date" at the left of even pages) and a note as a plain black box with
+NOTE centred and the text under it. This replaces both 2026-12-16 choices (date under the applicability; green and black note frame).
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/`: `headers_footers.xsl` and `xignal-furniture.xsl` (footer row with the folio); `warnings.xsl` (the note). The tiles
+`hazard-note-stripes.svg` and `hazard-band-note.svg` are removed.
+
+**Isolation.** S1000D direct engine only. Warnings and cautions are unchanged, as are notes under the `jss` notice style and the numbered "Note n" (`note.style` label).
+
+**To undo.** Restore those three stylesheets and the two tiles from git.
+
+## Exception: "notice text stays in its box; paragraph alignment" (2026-12-17, owner's request)
+
+**Reason.** A note's text was printed outside its box (`notePara` carried a fixed 27 mm indent), and a long run of characters without spaces ran out of a notice. The owner also asked for
+text alignment; S1000D paragraphs have no attribute for it, so the editor keeps it as `<?agastya-align center?>` (table cells use the schema's `align`).
+
+**Affected files.** `backend/vendor/pipeline/s1000dtofo/`: `common.xsl` (`author-align`; the 27 mm indent only under the `jss` notice style), `lists.xsl` and `warnings.xsl` (the alignment;
+break points in runs over 40 characters inside notices).
+
+**Isolation.** S1000D direct engine. Paragraphs without the instruction and ordinary text print as before; notes under the `jss` style keep their indent.
+
+**Regression test.** `backend/test/notice-box-align.test.js`, `frontend/src/studio/__tests__/align.test.ts`.
+
+**To undo.** Restore the three stylesheets from git.

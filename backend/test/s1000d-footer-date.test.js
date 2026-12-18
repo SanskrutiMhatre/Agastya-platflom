@@ -1,7 +1,6 @@
 'use strict';
-// The S1000D page footer (s1000dtofo, default layout): the issue date sits directly under the applicability line, on odd and even
-// pages, and the page number keeps the outer edge (owner's request 2026-12-16; docs/JSS_VENDOR_EXCEPTIONS.md). Read from the
-// stylesheet's own footer tables: row 1 holds the applicability, row 2 the date in the cell on the same side.
+// The S1000D page footer (s1000dtofo): the issue date sits beside the page number at the outer edge ("date  Page n" on odd pages,
+// "Page n  date" on even ones; owner's request 2026-12-17, docs/JSS_VENDOR_EXCEPTIONS.md). Read from the stylesheet's footer tables.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,29 +34,20 @@ function sides(template) {
   };
 }
 
-test('odd pages: applicability left, the issue date under it, the page number at the right edge', () => {
-  assert.deepEqual(sides('footer-content-odd-default'), { applic: 'left', date: 'left', folio: 'right', dateAndFolioTogether: false });
+test('odd pages: applicability left; date then page number together at the right edge', () => {
+  assert.deepEqual(sides('footer-content-odd-default'), { applic: 'left', date: 'right', folio: 'right', dateAndFolioTogether: true });
 });
 
-test('even pages: applicability right, the issue date under it, the page number at the left edge', () => {
-  assert.deepEqual(sides('footer-content-even-default'), { applic: 'right', date: 'right', folio: 'left', dateAndFolioTogether: false });
+test('even pages: applicability right; page number then date together at the left edge', () => {
+  assert.deepEqual(sides('footer-content-even-default'), { applic: 'right', date: 'left', folio: 'left', dateAndFolioTogether: true });
 });
 
-test('Xignal footer: the issue date is on its own line under the applicability, and no longer beside the page number', () => {
+test('Xignal footer: the date is beside the page number, not under the applicability', () => {
   const x = new DOMParser().parseFromString(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'pipeline', 's1000dtofo', 'xignal-furniture.xsl'), 'utf8'), 'text/xml');
   const core = select("//xsl:template[@name='xs-footer-core']", x)[0];
   assert.ok(core, 'xs-footer-core');
-  // every cell that prints the applicability prints the date right under it (recto and verso)
-  const applicCells = select(".//fo:table-cell[xsl:call-template[@name='xs-applic']]", core);
-  assert.equal(applicCells.length, 2, 'recto and verso');
-  for (const c of applicCells) {
-    const calls = select('xsl:call-template/@name', c).map((a) => a.value);
-    assert.deepEqual(calls, ['xs-applic', 'xs-date-under-applic']);
-  }
-  const under = select("//xsl:template[@name='xs-date-under-applic']//xsl:call-template[@name='xs-issue-date']", x);
-  assert.equal(under.length, 1, 'the date line prints the issue date');
-  // the page-number cells carry no date any more
-  for (const c of select('.//fo:table-cell[.//fo:page-number]', core)) {
-    assert.equal(select(".//xsl:call-template[@name='xs-issue-date']", c).length, 0, 'no date beside the page number');
-  }
+  const folio = select('.//fo:table-cell[.//fo:page-number]', core);
+  assert.equal(folio.length, 2, 'recto and verso');
+  for (const cell of folio) assert.equal(select(".//xsl:call-template[@name='xs-issue-date']", cell).length, 1);
+  for (const cell of select(".//fo:table-cell[xsl:call-template[@name='xs-applic']]", core)) assert.equal(select(".//xsl:call-template[@name='xs-issue-date']", cell).length, 0);
 });

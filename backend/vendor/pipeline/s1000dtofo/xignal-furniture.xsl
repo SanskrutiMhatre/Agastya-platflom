@@ -217,13 +217,11 @@
                   </fo:table-cell>
                   <fo:table-cell text-align="end" padding-top="{$xs.foot.pad.top}">
                     <xsl:call-template name="xs-applic"/>
-                    <xsl:call-template name="xs-date-under-applic"/>
                   </fo:table-cell>
                 </xsl:when>
                 <xsl:otherwise>
                   <fo:table-cell text-align="start" padding-top="{$xs.foot.pad.top}">
                     <xsl:call-template name="xs-applic"/>
-                    <xsl:call-template name="xs-date-under-applic"/>
                   </fo:table-cell>
                   <fo:table-cell text-align="end" padding-top="{$xs.foot.pad.top}">
                     <fo:block><xsl:call-template name="xs-dmc"/></fo:block>
@@ -254,7 +252,7 @@
               <xsl:choose>
                 <xsl:when test="$verso = '1'">
                   <fo:table-cell text-align="start" padding-top="{$xs.foot.pad.top}">
-                    <fo:block><xsl:text>Page </xsl:text><fo:page-number/></fo:block>
+                    <fo:block><xsl:text>Page </xsl:text><fo:page-number/><xsl:text>&#160;&#160;</xsl:text><xsl:call-template name="xs-issue-date"/></fo:block>
                   </fo:table-cell>
                   <fo:table-cell text-align="center" padding-top="{$xs.foot.pad.top}">
                     <fo:block><xsl:call-template name="xs-classification"/></fo:block>
@@ -267,7 +265,7 @@
                     <fo:block><xsl:call-template name="xs-classification"/></fo:block>
                   </fo:table-cell>
                   <fo:table-cell text-align="end" padding-top="{$xs.foot.pad.top}">
-                    <fo:block><xsl:text>Page </xsl:text><fo:page-number/></fo:block>
+                    <fo:block><xsl:call-template name="xs-issue-date"/><xsl:text>&#160;&#160;Page </xsl:text><fo:page-number/></fo:block>
                   </fo:table-cell>
                 </xsl:otherwise>
               </xsl:choose>
@@ -280,12 +278,6 @@
 
   <!-- The issue date on its own line directly under the applicability (owner's request 2026-12-16; until then it stood beside the
        page number in row C, at the opposite edge on a recto page). -->
-  <xsl:template name="xs-date-under-applic">
-    <fo:block font-size="{$header-footer-size}" font-weight="bold">
-      <xsl:call-template name="xs-issue-date"/>
-    </fo:block>
-  </xsl:template>
-
   <xsl:template name="xs-applic">
     <fo:block font-size="{$xs.applic.size}" font-weight="normal">
       <xsl:value-of select="$applic.prefix"/>

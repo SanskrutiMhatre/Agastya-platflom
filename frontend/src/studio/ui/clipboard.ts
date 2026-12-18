@@ -25,7 +25,8 @@ export function xmlToFragment(xml: string, doc: Document): DocumentFragment | nu
   // comments and processing instructions are not content: pasted, they would only get in the way of the text around them
   const walker = parsed.createTreeWalker(parsed.documentElement, 128 /* SHOW_COMMENT */ | 64 /* SHOW_PROCESSING_INSTRUCTION */);
   const drop: Node[] = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) drop.push(n);
+  // the editor's own instructions are kept: without it a list's warning would paste as a plain note
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (!(n.nodeType === 7 && n.nodeName.startsWith('agastya-'))) drop.push(n);
   for (const n of drop) n.parentNode?.removeChild(n);
   const frag = doc.createDocumentFragment();
   for (const c of Array.from(parsed.documentElement.childNodes)) frag.appendChild(doc.importNode(c, true));

@@ -1362,3 +1362,63 @@ export function toggleInline(sel: ModelSelection, name: string, attrs: Record<st
 
 export { childNames, elementChildren, elementIndex };
 export { closest, closestName } from './xml';
+
+/**
+ * A warning or caution inside a list item. S1000D allows only paragraphs and notes there, so it is stored as a note marked
+ * `<?agastya-notice warning?>` (or caution): schema-valid, shown and printed here as what it is. Other S1000D tools see a note.
+ */
+export const NOTICE_PI = 'agastya-notice';
+export function noticeKind(note: Element): 'warning' | 'caution' | null {
+  const pi = Array.from(note.childNodes).find((n) => n.nodeType === 7 && n.nodeName === NOTICE_PI) as ProcessingInstruction | undefined;
+  const kind = pi?.data.trim();
+  return kind === 'warning' || kind === 'caution' ? kind : null;
+}
+
+/**
+ * Page orientation of a section, table or figure. A table's landscape is the schema's own orient="land"; S1000D has no such
+ * attribute elsewhere and no A3, so those are kept as `<?agastya-page landscape?>` / `<?agastya-page a3?>`.
+ */
+export const PAGE_PI = 'agastya-page';
+export const PAGE_HOLDERS = ['levelledPara', 'proceduralStep', 'table', 'figure'];
+export type PageChoice = 'portrait' | 'landscape' | 'a3-landscape';
+
+export function pageOf(el: Element): PageChoice {
+  const pi = Array.from(el.childNodes).find((n) => n.nodeType === 7 && n.nodeName === PAGE_PI) as ProcessingInstruction | undefined;
+  if (pi?.data.trim() === 'a3') return 'a3-landscape';
+  return pi?.data.trim() === 'landscape' || el.getAttribute('orient') === 'land' ? 'landscape' : 'portrait';
+}
+
+export function setPage(el: Element, page: PageChoice): void {
+  if (pageOf(el) === page) return;
+  for (const n of Array.from(el.childNodes)) if (n.nodeType === 7 && n.nodeName === PAGE_PI) el.removeChild(n);
+  const table = el.nodeName === 'table';
+  if (table && page === 'landscape') el.setAttribute('orient', 'land');
+  else if (table) el.removeAttribute('orient');
+  const data = page === 'a3-landscape' ? 'a3' : page === 'landscape' && !table ? 'landscape' : null;
+  if (data) el.insertBefore(el.ownerDocument.createProcessingInstruction(PAGE_PI, data), el.firstChild);
+}
+
+/**
+ * Text alignment. A table entry has the schema's own `align`; paragraphs have no such attribute, so theirs is kept as
+ * `<?agastya-align center?>`. null = the default of the page.
+ */
+export const ALIGN_PI = 'agastya-align';
+export const ALIGNABLE = ['para', 'notePara', 'warningAndCautionPara'];
+export type Align = 'left' | 'center' | 'right' | 'justify';
+
+export function alignOf(el: Element): Align | null {
+  const pi = Array.from(el.childNodes).find((n) => n.nodeType === 7 && n.nodeName === ALIGN_PI) as ProcessingInstruction | undefined;
+  const v = el.nodeName === 'entry' ? el.getAttribute('align') : pi?.data.trim();
+  return v === 'left' || v === 'center' || v === 'right' || v === 'justify' ? v : null;
+}
+
+export function setAlign(el: Element, align: Align | null): void {
+  if (alignOf(el) === align) return;
+  if (el.nodeName === 'entry') {
+    if (align) el.setAttribute('align', align);
+    else el.removeAttribute('align');
+    return;
+  }
+  for (const n of Array.from(el.childNodes)) if (n.nodeType === 7 && n.nodeName === ALIGN_PI) el.removeChild(n);
+  if (align) el.insertBefore(el.ownerDocument.createProcessingInstruction(ALIGN_PI, align), el.firstChild);
+}

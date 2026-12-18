@@ -12,6 +12,7 @@ import * as ops from '../core/ops';
 import { buildLabels } from '../view/labels';
 import { elementChildren, textOf, createEl, NS, readXmlFile } from '../core/xml';
 import { parseColWidth } from '../core/units';
+import { rowHeightMm, setRowHeight, MAX_ROW_HEIGHT_MM } from '../core/table';
 import { ImageStore, StoredBrex } from './storage';
 import { graphicChooser } from './graphicChooser';
 
@@ -761,9 +762,12 @@ export class Dialogs {
     const widthInputs = specs.map((s) => input(s.getAttribute('colwidth') ?? '', { placeholder: 'e.g. 1*, 30mm' }));
     const alignInputs = specs.map((s) => select([['', '—'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justify'], ['char', 'Character']], s.getAttribute('align') ?? ''));
     const widthErr = h('div', { class: 'form-errors', role: 'alert' });
+    const row = ops.closestName(entry, 'row');
+    const height = input(row ? String(rowHeightMm(row) ?? '') : '', { placeholder: 'automatic' });
     const colTable = h('table', { class: 'mini-table' }, h('tr', null, h('th', null, 'Column'), h('th', null, 'Width'), h('th', null, 'Align')),
       ...specs.map((s, i) => h('tr', null, h('td', null, s.getAttribute('colname') ?? String(i + 1)), h('td', null, widthInputs[i]), h('td', null, alignInputs[i]))));
-    const body = h('div', null, h('div', { class: 'form-grid' }, field('Title', title), field('Frame', frame), field('Column separators', colsep), field('Row separators', rowsep), field('Width', pgwide)), h('div', { class: 'form-section' }, 'Columns'), colTable, widthErr);
+    const body = h('div', null, h('div', { class: 'form-grid' }, field('Title', title), field('Frame', frame), field('Column separators', colsep), field('Row separators', rowsep), field('Width', pgwide)), h('div', { class: 'form-section' }, 'Columns'), colTable,
+      row ? h('div', { class: 'form-grid' }, field('Current row height (mm)', height)) : null, widthErr);
     modal('Table properties', body, [
       { label: 'Cancel' },
       {
@@ -775,7 +779,14 @@ export class Dialogs {
             widthInputs[bad].focus();
             return false;
           }
+          const mm = height.value.trim() === '' ? null : Number(height.value.trim());
+          if (mm != null && !(mm >= 1 && mm <= MAX_ROW_HEIGHT_MM)) {
+            widthErr.textContent = `Row height: enter a number of millimetres from 1 to ${MAX_ROW_HEIGHT_MM}, or leave it empty`;
+            height.focus();
+            return false;
+          }
           return ed.exec('Table properties', (s) => {
+          if (row) setRowHeight(row, mm);
           const setOrRemove = (el: Element, n: string, v: string) => (v ? el.setAttribute(n, v) : el.removeAttribute(n));
           setOrRemove(table, 'frame', frame.value);
           setOrRemove(table, 'colsep', colsep.value);

@@ -1,0 +1,55 @@
+'use strict';
+// A large picture in a list item starts its own line in the PDF; an icon stays in the line of text (xsltproc only).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { spawnSync } = require('node:child_process');
+const paths = require('../vendor/engine/paths');
+
+const XSL = path.join(__dirname, '..', 'vendor', 'pipeline', 's1000dtofo', 's1000dtofo.xsl');
+const SKIP = fs.existsSync(paths.XSLTPROC) ? false : `xsltproc is not installed at ${paths.XSLTPROC}`;
+
+const sym = (h) => `<symbol infoEntityIdent="ICN-X" reproductionHeight="${h}"/>`;
+const BODY = `<description><levelledPara><title>Pictures</title><para><randomList>
+  <listItem><para>Big${sym('40mm')}</para></listItem><listItem><para>Icon${sym('5mm')}</para></listItem>
+  </randomList></para></levelledPara></description>`;
+
+const PM = `<?xml version="1.0" encoding="UTF-8"?>
+<pm xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><identAndStatusSection><pmAddress><pmIdent>
+ <pmCode modelIdentCode="TST" pmIssuer="1234Y" pmNumber="00001" pmVolume="00"/><language languageIsoCode="en" countryIsoCode="IN"/><issueInfo issueNumber="001" inWork="01"/></pmIdent>
+ <pmAddressItems><issueDate year="2026" month="08" day="17"/><pmTitle>Pub</pmTitle></pmAddressItems></pmAddress>
+ <pmStatus><security securityClassification="01"/><responsiblePartnerCompany enterpriseCode="1234Y"><enterpriseName>Acme</enterpriseName></responsiblePartnerCompany></pmStatus></identAndStatusSection>
+ <content><pmEntry><pmEntryTitle>Chapter 1</pmEntryTitle>
+ <dmodule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <identAndStatusSection><dmAddress>
+    <dmIdent><dmCode modelIdentCode="TST" systemDiffCode="A" systemCode="A00" subSystemCode="0" subSubSystemCode="0" assyCode="00" disassyCode="10" disassyCodeVariant="A" infoCode="040" infoCodeVariant="A" itemLocationCode="D"/>
+      <language languageIsoCode="en" countryIsoCode="IN"/><issueInfo issueNumber="001" inWork="00"/></dmIdent>
+    <dmAddressItems><issueDate year="2026" month="04" day="17"/><dmTitle><techName>Safety</techName><infoName>Description</infoName></dmTitle></dmAddressItems>
+  </dmAddress>
+  <dmStatus issueType="new"><security securityClassification="01"/>
+    <responsiblePartnerCompany enterpriseCode="1234Y"><enterpriseName>Acme</enterpriseName></responsiblePartnerCompany>
+    <originator enterpriseCode="1234Y"><enterpriseName>Acme</enterpriseName></originator>
+    <applic><displayText/></applic><qualityAssurance><firstVerification verificationType="tabtop"/></qualityAssurance></dmStatus>
+  </identAndStatusSection>
+  <content>${BODY}</content></dmodule></pmEntry></content></pm>`;
+
+function render(params) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agastya-notice-'));
+  fs.writeFileSync(path.join(dir, 'pm.xml'), PM);
+  fs.writeFileSync(path.join(dir, '_image-dims.xml'), '<imageDims/>');
+  const args = [];
+  for (const [k, v] of Object.entries(params)) args.push('--stringparam', k, v);
+  const r = spawnSync(paths.XSLTPROC, [...args, pathToFileURL(XSL).href, path.join(dir, 'pm.xml')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: dir });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, `xsltproc failed: ${(r.stderr || '').slice(0, 600)}`);
+  return r.stdout;
+}
+
+test('only the large picture gets a block of its own', { skip: SKIP }, () => {
+  const out = render({});
+  assert.match(out, /Big<fo:block><fo:external-graphic [^>]*content-height="40mm"[^>]*\/><\/fo:block>/);
+  assert.match(out, /Icon<fo:external-graphic [^>]*content-height="5mm"/);
+});

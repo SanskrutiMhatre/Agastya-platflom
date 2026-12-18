@@ -17,7 +17,7 @@
       <xsl:when test="$xs.divider.on and content/description and normalize-space(content/description) = '' and not(content/description//*[not(self::para or self::levelledPara or self::title)])">
         <xsl:call-template name="xs-divider-page"/>
       </xsl:when>
-      <xsl:when test="content/description/*[descendant-or-self::*[@orient='land'] or descendant-or-self::foldout]">
+      <xsl:when test="content/description/*[descendant-or-self::*[@orient='land' or processing-instruction('agastya-page')] or descendant-or-self::foldout]">
         <xsl:call-template name="emit-descript-landscape"/>
       </xsl:when>
       <xsl:otherwise>
@@ -49,7 +49,7 @@
       <xsl:when test="$xs.divider.on and content/description and normalize-space(content/description) = '' and not(content/description//*[not(self::para or self::levelledPara or self::title)])">
         <xsl:call-template name="xs-divider-page"/>
       </xsl:when>
-      <xsl:when test="content/description/*[descendant-or-self::*[@orient='land'] or descendant-or-self::foldout]">
+      <xsl:when test="content/description/*[descendant-or-self::*[@orient='land' or processing-instruction('agastya-page')] or descendant-or-self::foldout]">
         <xsl:call-template name="emit-descript-landscape"/>
       </xsl:when>
       <xsl:otherwise>
@@ -163,7 +163,7 @@
       element instead of an attribute. See the foldout template below for
       what actually renders inside the rotated page.
     -->
-    <xsl:variable name="land" select="$nodes[descendant-or-self::*[@orient='land'] or descendant-or-self::foldout][1]"/>
+    <xsl:variable name="land" select="$nodes[descendant-or-self::*[@orient='land' or processing-instruction('agastya-page')] or descendant-or-self::foldout][1]"/>
     <xsl:choose>
       <xsl:when test="$land">
         <xsl:variable name="before"
@@ -254,7 +254,7 @@
             is what an author has in front of them when they decide it has to
             turn.
           -->
-          <xsl:when test="$land[@orient='land' or title/@orient='land' or self::foldout]">
+          <xsl:when test="$land[@orient='land' or title/@orient='land' or processing-instruction('agastya-page') or self::foldout]">
             <!--
               A foldout on the A3 sheet is ONE sheet by definition, and a figure
               that fills it leaves no room under it: the zero-height block that
@@ -288,7 +288,7 @@
             <xsl:choose>
               <!-- A foldout goes to the A3 sheet when Settings say so (the Xignal
                    reference does); an orient="land" block stays on A4 landscape. -->
-              <xsl:when test="$land[self::foldout] and $foldout.sheet = 'a3'">
+              <xsl:when test="($land[self::foldout] and $foldout.sheet = 'a3') or $land/processing-instruction('agastya-page') = 'a3'">
                 <xsl:call-template name="page-sequence-a3-landscape">
                   <xsl:with-param name="last" select="1"/>
                   <xsl:with-param name="content" select="$landRun"/>

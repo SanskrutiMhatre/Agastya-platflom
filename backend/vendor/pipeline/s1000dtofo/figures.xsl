@@ -222,6 +222,9 @@
         <xsl:variable name="orient">
             <xsl:choose>
                 <xsl:when test="ancestor::pmEntry[@id='a3-landscape']">a3landscape</xsl:when>
+                <!-- the author's own page choice on the figure or its section (<?agastya-page a3?> / landscape) -->
+                <xsl:when test="ancestor::*[processing-instruction('agastya-page') = 'a3']">a3landscape</xsl:when>
+                <xsl:when test="ancestor::*[processing-instruction('agastya-page')]">landscape</xsl:when>
                 <!-- A foldout on the A3 sheet (Settings: foldout sheet) takes the A3 cap. -->
                 <xsl:when test="ancestor::foldout and $foldout.sheet = 'a3'">a3landscape</xsl:when>
                 <!--
@@ -355,7 +358,12 @@
     <!-- ==================================================================== -->
     <!--                    SYMBOL TEMPLATE                                    -->
     <!-- ==================================================================== -->
-    <xsl:template match="symbol">
+    <!-- A picture in a list item (taller than an icon, 10 mm) starts its own line under the item's text. Inline, it shared the text's
+         line and pushed the text down to its foot, away from the item's number. -->
+    <xsl:template match="listItem/para/symbol[contains(@reproductionHeight, 'mm') and number(substring-before(@reproductionHeight, 'mm')) &gt; 10]" priority="1">
+        <fo:block><xsl:call-template name="symbol-graphic"/></fo:block>
+    </xsl:template>
+    <xsl:template match="symbol" name="symbol-graphic">
         <!--
           An outright height override for a caller with a fixed amount of room
           — the page header, whose region cannot grow. Empty everywhere else,

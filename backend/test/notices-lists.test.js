@@ -76,8 +76,9 @@ test('band notices: striped band, inset white box, bold sentence-case text, ragg
   // FOP hangs border and padding outside the indent, so the band is indented by what hangs outside it: 0.7 + 14.17, and the box by 1 + 11.34 more
   assert.match(fo, /start-indent="56\.7pt \+ 14\.87pt" end-indent="14\.87pt"/);
   assert.match(fo, /start-indent="inherited-property-value\(start-indent\) \+ 12\.34pt" end-indent="27\.21pt"/);
-  // a note is framed the same way, in green and black (owner's request 2026-12-16), its text not bold
-  assert.equal(fo.split('hazard-band-note.svg').length - 1, 1, 'the note band uses the green/black tile');
+  // a note is a plain black box, NOTE and its text centred, with no stripes (owner's request 2026-12-17)
+  assert.doesNotMatch(fo, /hazard-band-note/);
+  assert.match(fo, /border="1pt solid black" padding="4mm"><fo:block text-align="center" font-weight="bold" font-size="12pt"[^>]*>NOTE<\/fo:block><fo:block text-align="center">/);
   assert.match(flat(fo), /NOTE In case the system needs to be relocated/);
   // the text: bold, as written (not folded to capitals), ragged right, last line centred
   assert.doesNotMatch(fo, /text-transform="uppercase"/);
@@ -109,13 +110,13 @@ test('a note written inside a list item is printed, at the list item text edge',
     assert.match(flat(fo), /In case the system needs to be relocated, retract the outrigger\./, 'the note text is in the book');
     assert.match(flat(fo), /Switch OFF the cooling fan\./, 'and the item after it is still there');
   }
-  // note.style 'label' (a numbered "Note 1") applies outside the striped notice styles; under them a note is framed (owner's request 2026-12-16)
+  // note.style 'label' (a numbered "Note 1") applies outside the striped notice styles; under them a note is boxed
   const labelled = render({ ...XIGNAL, 'notice.style': 'classic' });
   assert.match(flat(labelled), /Note 1 In case the system/, 'the label note is numbered');
   assert.match(labelled, /start-indent="inherited-property-value\(start-indent\) \+ 22\.6pt"/, 'its text is indented from the list item, not from the page');
   const framed = render(XIGNAL);
   assert.doesNotMatch(flat(framed), /Note 1 In case/);
-  assert.match(framed, /start-indent="inherited-property-value\(start-indent\) \+ 14\.87pt"/, 'the framed note stands at the list item text edge, not the page margin');
+  assert.match(framed, /start-indent="inherited-property-value\(start-indent\) \+ 1pt \+ 4mm"/, 'the framed note stands at the list item text edge, not the page margin');
 });
 
 test('the 20mm reserved under a data module belongs to the engine profiles only; the Xignal profile has none', { skip: SKIP }, () => {

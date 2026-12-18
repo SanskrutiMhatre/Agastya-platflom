@@ -184,6 +184,7 @@
   <!-- ==================================================================== -->
   <xsl:template match="para">
     <fo:block space-before.optimum="{$para.space.before}" space-before.minimum="{$para.space.min}" space-before.maximum="{$para.space.max}">
+      <xsl:call-template name="author-align"/>
       <xsl:if test="@id">
         <xsl:call-template name="copy.id"/>
       </xsl:if>
@@ -205,6 +206,7 @@
     </xsl:variable>
     <fo:block space-before.optimum="{$para.space.before}" space-before.minimum="{$para.space.min}" space-before.maximum="{$para.space.max}" 
         start-indent="{$indent}">
+      <xsl:call-template name="author-align"/>
       <xsl:if test="@id">
         <xsl:call-template name="copy.id"/>
       </xsl:if>
@@ -216,8 +218,25 @@
       <xsl:apply-templates/>
     </fo:block>
   </xsl:template>
+  <!-- A paragraph the author aligned (<?agastya-align center?>; S1000D paragraphs have no alignment attribute). -->
+  <xsl:template name="author-align">
+    <xsl:variable name="a" select="normalize-space(processing-instruction('agastya-align'))"/>
+    <xsl:if test="$a = 'left' or $a = 'center' or $a = 'right' or $a = 'justify'">
+      <xsl:variable name="fo">
+        <xsl:choose><xsl:when test="$a = 'left'">start</xsl:when><xsl:when test="$a = 'right'">end</xsl:when><xsl:otherwise><xsl:value-of select="$a"/></xsl:otherwise></xsl:choose>
+      </xsl:variable>
+      <xsl:attribute name="text-align"><xsl:value-of select="$fo"/></xsl:attribute>
+      <xsl:attribute name="text-align-last"><xsl:choose><xsl:when test="$fo = 'justify'">start</xsl:when><xsl:otherwise><xsl:value-of select="$fo"/></xsl:otherwise></xsl:choose></xsl:attribute>
+    </xsl:if>
+  </xsl:template>
   <xsl:template match="notePara">
-    <fo:block start-indent="27mm">
+    <fo:block>
+      <!-- The notice frames place their text themselves: an indent of its own pushed a note's text out of its box. Only the JSS
+           notice keeps the indent it always had. -->
+      <xsl:if test="$notice.style = 'jss'">
+        <xsl:attribute name="start-indent">27mm</xsl:attribute>
+      </xsl:if>
+      <xsl:call-template name="author-align"/>
       <xsl:if test="preceding-sibling::*">
         <xsl:attribute name="padding-top">
           <xsl:value-of select="$standard-leading"/>

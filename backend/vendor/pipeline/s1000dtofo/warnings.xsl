@@ -12,6 +12,7 @@
     <!-- ==================================================================== -->
     <xsl:template match="warningAndCautionPara">
         <fo:block id="{generate-id()}" padding-top="{$standard-leading}">
+            <xsl:call-template name="author-align"/>
             <xsl:apply-templates/>
         </fo:block>
     </xsl:template>
@@ -42,7 +43,24 @@
       reading rather than by include order.
     -->
     <xsl:template match="note">
+        <xsl:variable name="marked" select="normalize-space(processing-instruction('agastya-notice'))"/>
         <xsl:choose>
+            <!-- A warning or caution inside a list item: S1000D allows only a note there, so the editor marks one
+                 <?agastya-notice warning?> (or caution) and it prints as that notice. -->
+            <xsl:when test="$marked = 'warning'">
+                <xsl:call-template name="notice">
+                    <xsl:with-param name="label">WARNING</xsl:with-param>
+                    <xsl:with-param name="color" select="$notice.warning.color"/>
+                    <xsl:with-param name="content" select="notePara"/>
+                </xsl:call-template>
+            </xsl:when>
+            <xsl:when test="$marked = 'caution'">
+                <xsl:call-template name="notice">
+                    <xsl:with-param name="label">CAUTION</xsl:with-param>
+                    <xsl:with-param name="color" select="$notice.caution.color"/>
+                    <xsl:with-param name="content" select="notePara"/>
+                </xsl:call-template>
+            </xsl:when>
             <!--
               'label': a note is not a framed hazard notice but a bold "Note N"
               line, numbered through the data module, with its text set under
@@ -70,7 +88,7 @@
                     <xsl:call-template name="unique-id-attr"/>
                     <fo:block font-weight="bold" keep-with-next.within-column="always">
                         <xsl:text>Note </xsl:text>
-                        <xsl:number count="note" level="any" from="dmodule"/>
+                        <xsl:number count="note[not(processing-instruction('agastya-notice'))]" level="any" from="dmodule"/>
                     </fo:block>
                     <xsl:for-each select="notePara">
                         <fo:block>
@@ -88,13 +106,33 @@
                     </xsl:for-each>
                 </fo:block>
             </xsl:when>
-            <xsl:otherwise>
+            <xsl:when test="$notice.style = 'jss'">
                 <xsl:call-template name="notice">
                     <xsl:with-param name="label">NOTE</xsl:with-param>
                     <xsl:with-param name="color" select="$notice.note.color"/>
                     <xsl:with-param name="content" select="notePara"/>
                     <xsl:with-param name="quiet">1</xsl:with-param>
                 </xsl:call-template>
+            </xsl:when>
+            <!-- A plain black box, NOTE centred with the text centred under it (owner's request 2026-12-17). -->
+            <xsl:otherwise>
+                <xsl:variable name="base">
+                    <xsl:choose>
+                        <xsl:when test="parent::listItem">inherited-property-value(start-indent)</xsl:when>
+                        <xsl:otherwise><xsl:value-of select="$inner-type-limit"/></xsl:otherwise>
+                    </xsl:choose>
+                </xsl:variable>
+                <fo:block keep-together.within-page="always"
+                          margin-top="{$standard-leading}" margin-bottom="{$standard-leading}"
+                          start-indent="{$base} + 1pt + 4mm" end-indent="1pt + 4mm">
+                    <xsl:call-template name="unique-id-attr"/>
+                    <fo:block border="1pt solid black" padding="4mm">
+                        <fo:block text-align="center" font-weight="bold" font-size="12pt" space-after="2mm" keep-with-next.within-page="always">NOTE</fo:block>
+                        <fo:block text-align="center">
+                            <xsl:apply-templates select="notePara"/>
+                        </fo:block>
+                    </fo:block>
+                </fo:block>
             </xsl:otherwise>
         </xsl:choose>
     </xsl:template>
@@ -199,10 +237,6 @@
                     <xsl:choose>
                         <xsl:when test="$label = 'CAUTION'"><xsl:value-of select="$notice.hazard.caution.image"/></xsl:when>
                         <xsl:when test="$label = 'WARNING'"><xsl:value-of select="$notice.hazard.warning.image"/></xsl:when>
-                        <!-- NOTE: green/black, the file beside the warning's (owner's request 2026-12-16) -->
-                        <xsl:when test="contains($notice.hazard.warning.image, 'hazard-warning-stripes.svg')">
-                            <xsl:value-of select="concat(substring-before($notice.hazard.warning.image, 'hazard-warning-stripes.svg'), 'hazard-note-stripes.svg')"/>
-                        </xsl:when>
                         <xsl:otherwise/>
                     </xsl:choose>
                 </xsl:variable>
@@ -256,10 +290,6 @@
                     <xsl:choose>
                         <xsl:when test="$label = 'CAUTION'"><xsl:value-of select="$notice.band.caution.image"/></xsl:when>
                         <xsl:when test="$label = 'WARNING'"><xsl:value-of select="$notice.band.warning.image"/></xsl:when>
-                        <!-- NOTE: green/black, the file beside the warning's (owner's request 2026-12-16) -->
-                        <xsl:when test="contains($notice.band.warning.image, 'hazard-band-warning.svg')">
-                            <xsl:value-of select="concat(substring-before($notice.band.warning.image, 'hazard-band-warning.svg'), 'hazard-band-note.svg')"/>
-                        </xsl:when>
                         <xsl:otherwise/>
                     </xsl:choose>
                 </xsl:variable>
@@ -294,6 +324,7 @@
                                 </xsl:if>
                                 <xsl:for-each select="$content">
                                     <fo:block>
+                                        <xsl:call-template name="author-align"/>
                                         <xsl:if test="position() &gt; 1">
                                             <xsl:attribute name="space-before"><xsl:value-of select="$para.space.before"/></xsl:attribute>
                                         </xsl:if>
@@ -453,4 +484,32 @@
       one won made no visible difference: either way, a note or warning
       containing one of these lists made FOP reject the entire document.
     -->
+    <!-- A run of more than 40 characters without a space has nowhere to wrap and ran out of the notice box: offer invisible break
+         points (tables.xsl, soft-wrap-chars). Ordinary text is not touched. -->
+    <xsl:template match="text()[string-length(.) &gt; 40][ancestor::notePara or ancestor::warningAndCautionPara]" priority="1">
+        <xsl:call-template name="notice-wrap">
+            <xsl:with-param name="text" select="translate(., '&#10;&#13;&#9;', '   ')"/>
+        </xsl:call-template>
+    </xsl:template>
+    <xsl:template name="notice-wrap">
+        <xsl:param name="text"/>
+        <xsl:variable name="token" select="substring-before(concat($text, ' '), ' ')"/>
+        <xsl:choose>
+            <xsl:when test="string-length($token) &gt; 40">
+                <xsl:call-template name="soft-wrap-chars">
+                    <xsl:with-param name="token" select="$token"/>
+                    <xsl:with-param name="pos" select="1"/>
+                    <xsl:with-param name="len" select="string-length($token)"/>
+                    <xsl:with-param name="brk" select="'&#x200B;'"/>
+                </xsl:call-template>
+            </xsl:when>
+            <xsl:otherwise><xsl:value-of select="$token"/></xsl:otherwise>
+        </xsl:choose>
+        <xsl:if test="contains($text, ' ')">
+            <xsl:text> </xsl:text>
+            <xsl:call-template name="notice-wrap">
+                <xsl:with-param name="text" select="substring-after($text, ' ')"/>
+            </xsl:call-template>
+        </xsl:if>
+    </xsl:template>
 </xsl:stylesheet>

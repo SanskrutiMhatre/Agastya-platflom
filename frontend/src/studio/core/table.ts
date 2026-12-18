@@ -680,6 +680,33 @@ export function resizeColumnPair(tg: Element, i: number, newA: number, newB: num
   return true;
 }
 
+/**
+ * A row's minimum height. The CALS model has no attribute for it, so it is kept as a processing instruction inside the row
+ * (`<?agastya-row-height 12mm?>`): schema-valid S1000D, ignored by other tools, read by this editor and by the PDF stylesheet.
+ * A row still grows when its text needs more room.
+ */
+export const ROW_HEIGHT_PI = 'agastya-row-height';
+export const MAX_ROW_HEIGHT_MM = 200;
+
+function rowHeightPis(row: Element): ProcessingInstruction[] {
+  return Array.from(row.childNodes).filter((n): n is ProcessingInstruction => n.nodeType === 7 && n.nodeName === ROW_HEIGHT_PI);
+}
+
+/** The row's set height in mm, or null when the row is sized by its content. */
+export function rowHeightMm(row: Element): number | null {
+  const m = rowHeightPis(row)[0]?.data.trim().match(/^(\d+(?:\.\d+)?)mm$/);
+  const mm = m ? Number(m[1]) : 0;
+  return mm > 0 && mm <= MAX_ROW_HEIGHT_MM ? mm : null;
+}
+
+/** Sets (or with null removes) the row's height. The instruction is replaced, not edited, so the row itself is seen to change. */
+export function setRowHeight(row: Element, mm: number | null): void {
+  const next = mm == null ? null : Math.round(Math.min(MAX_ROW_HEIGHT_MM, Math.max(1, mm)) * 10) / 10;
+  if (next === rowHeightMm(row)) return;
+  for (const pi of rowHeightPis(row)) row.removeChild(pi);
+  if (next != null) row.insertBefore(row.ownerDocument.createProcessingInstruction(ROW_HEIGHT_PI, `${next}mm`), row.firstChild);
+}
+
 export function deleteTable(entry: Node): Element {
   const t = tableOf(entry);
   if (!t) throw new OpError('Not inside a table');

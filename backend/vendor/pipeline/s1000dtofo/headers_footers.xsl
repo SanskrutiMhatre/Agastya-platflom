@@ -270,15 +270,9 @@
               </fo:block>
             </fo:table-cell>
           </fo:table-row>
-          <!-- Row 2: issue date under the applicability, classification centred, folio at the end -->
+          <!-- Row 2: classification centred, issue date then folio at the outer edge -->
           <fo:table-row>
-            <fo:table-cell text-align="left">
-              <fo:block font-weight="bold">
-                <fo:retrieve-marker retrieve-class-name="chapter.issue.date"
-                    retrieve-position="first-including-carryover"
-                    retrieve-boundary="page-sequence"/>
-              </fo:block>
-            </fo:table-cell>
+            <fo:table-cell><fo:block/></fo:table-cell>
             <fo:table-cell text-align="{$classification.align}">
               <fo:block>
                 <xsl:call-template name="classification-style"/>
@@ -289,7 +283,10 @@
             </fo:table-cell>
             <fo:table-cell text-align="right">
               <fo:block font-weight="bold">
-                <xsl:text>Page </xsl:text>
+                <fo:retrieve-marker retrieve-class-name="chapter.issue.date"
+                    retrieve-position="first-including-carryover"
+                    retrieve-boundary="page-sequence"/>
+                <xsl:text>&#160;&#160;Page </xsl:text>
                 <fo:page-number/>
               </fo:block>
             </fo:table-cell>
@@ -358,12 +355,16 @@
               </fo:block>
             </fo:table-cell>
           </fo:table-row>
-          <!-- Row 2: folio at the outer edge, classification centred, issue date under the applicability -->
+          <!-- Row 2: folio then issue date at the outer edge, classification centred -->
           <fo:table-row>
             <fo:table-cell text-align="left">
               <fo:block font-weight="bold">
                 <xsl:text>Page </xsl:text>
                 <fo:page-number/>
+                <xsl:text>&#160;&#160;</xsl:text>
+                <fo:retrieve-marker retrieve-class-name="chapter.issue.date"
+                    retrieve-position="first-including-carryover"
+                    retrieve-boundary="page-sequence"/>
               </fo:block>
             </fo:table-cell>
             <fo:table-cell text-align="{$classification.align}">
@@ -374,13 +375,7 @@
                     retrieve-boundary="page-sequence"/>
               </fo:block>
             </fo:table-cell>
-            <fo:table-cell text-align="right">
-              <fo:block font-weight="bold">
-                <fo:retrieve-marker retrieve-class-name="chapter.issue.date" 
-                    retrieve-position="first-including-carryover" 
-                    retrieve-boundary="page-sequence"/>
-              </fo:block>
-            </fo:table-cell>
+            <fo:table-cell><fo:block/></fo:table-cell>
           </fo:table-row>
           <!-- Row 3: the end-of-module line, below the classification. See
                the matching note in the odd footer, above. -->

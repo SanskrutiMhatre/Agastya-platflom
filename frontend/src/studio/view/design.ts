@@ -516,6 +516,11 @@ export class DesignView {
       this.startColumnResize(e, t as HTMLElement);
       return;
     }
+    if (t.classList.contains('x-row-resize') && e.button === 0) {
+      e.preventDefault();
+      this.startRowResize(e, t as HTMLElement);
+      return;
+    }
     if ((t as HTMLElement).dataset?.deleteNotice && e.button === 0) {
       e.preventDefault();
       const notice = t.parentElement ? (this.renderer.xmlOf.get(t.parentElement) as Element | undefined) : undefined;
@@ -603,6 +608,41 @@ export class DesignView {
         return;
       }
       this.host.resizeTableColumns(tg, colIndex, startA + d, startB - d);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  }
+
+  /**
+   * Drags the bottom edge of a row: the row's height follows live and is committed as one undo step on release. A row never
+   * gets lower than its content. A double-click on the edge goes back to automatic height.
+   */
+  private startRowResize(e: MouseEvent, handle: HTMLElement) {
+    const table = handle.closest('table.x-tgroup') as HTMLTableElement | null;
+    const tg = table ? (this.renderer.xmlOf.get(table) as Element | undefined) : undefined;
+    if (!table || !tg) return;
+    const row = buildGrid(tg).rows[parseInt(handle.dataset.rowResize!, 10)];
+    const tr = Array.from(table.rows).find((r) => this.renderer.xmlOf.get(r) === row);
+    if (!row || !tr) return;
+    if (e.detail === 2) {
+      this.host.resizeTableRow(row, null);
+      return;
+    }
+    const startY = e.clientY;
+    const startH = tr.getBoundingClientRect().height;
+    const original = tr.style.height;
+    handle.classList.add('x-resizing');
+    const heightFor = (ev: MouseEvent) => Math.max(8, startH + ev.clientY - startY);
+    const move = (ev: MouseEvent) => { tr.style.height = `${heightFor(ev)}px`; };
+    const up = (ev: MouseEvent) => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      handle.classList.remove('x-resizing');
+      if (Math.abs(ev.clientY - startY) < 2) {
+        tr.style.height = original;
+        return;
+      }
+      this.host.resizeTableRow(row, heightFor(ev));
     };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Same construction as hazard-band-warning.svg (read its comment), green/black for NOTE (owner's request 2026-12-16: a note is framed
-     like a warning or caution, in green and black). -->
-<svg xmlns="http://www.w3.org/2000/svg" width="70.7107pt" height="70.7107pt" viewBox="0 0 70.7107 70.7107">
-  <rect x="0" y="0" width="70.7107" height="70.7107" fill="#00A651"/>
-  <polygon points="35.3553,0 70.7107,0 0,70.7107 0,35.3553" fill="#000000"/>
-  <polygon points="70.7107,35.3553 70.7107,70.7107 35.3553,70.7107" fill="#000000"/>
-</svg>

@@ -329,7 +329,7 @@
     <xsl:variable name="ind"><xsl:call-template name="mm-of-number"><xsl:with-param name="v" select="$table.indent"/></xsl:call-template></xsl:variable>
     <xsl:variable name="avail" select="number($page) - number($m1) - number($m2) - number($ind)"/>
     <xsl:choose>
-      <xsl:when test="count($specs) = 0 or string(number($total)) = 'NaN' or string($avail) = 'NaN' or number($total) &lt;= 0 or ancestor::*[@orient = 'land']">1</xsl:when>
+      <xsl:when test="count($specs) = 0 or string(number($total)) = 'NaN' or string($avail) = 'NaN' or number($total) &lt;= 0 or ancestor::*[@orient = 'land' or processing-instruction('agastya-page')]">1</xsl:when>
       <xsl:when test="number($total) &gt; $avail + 0.5"><xsl:value-of select="$avail div number($total)"/></xsl:when>
       <xsl:otherwise>1</xsl:otherwise>
     </xsl:choose>
@@ -590,6 +590,13 @@ would otherwise overflow, so wide columns are unaffected.
         <xsl:if test="(preceding-sibling::row | self::row)/entry[@morerows][count(../preceding-sibling::row) + 1 + number(@morerows) &gt; $p]">
           <xsl:attribute name="keep-with-next.within-column">always</xsl:attribute>
         </xsl:if>
+      </xsl:if>
+      <!-- A height the author set on this row (the editor's <?agastya-row-height 12mm?>; CALS has no attribute for it). A row
+           height in FO is a minimum: the row still grows with its text. -->
+      <xsl:variable name="set.height" select="normalize-space(processing-instruction('agastya-row-height'))"/>
+      <xsl:variable name="set.mm" select="number(substring-before($set.height, 'mm'))"/>
+      <xsl:if test="$set.mm &gt; 0 and $set.mm &lt;= 200 and substring-after($set.height, 'mm') = ''">
+        <xsl:attribute name="height"><xsl:value-of select="$set.height"/></xsl:attribute>
       </xsl:if>
       <xsl:apply-templates select="entry"/>
     </fo:table-row>

@@ -32,6 +32,7 @@ const SPLITTABLE = new Set([
 /** True when the element itself asks for a landscape page. */
 export function marksLandscape(el: Element): boolean {
   if (el.nodeName === 'foldout') return true;
+  if (Array.from(el.childNodes).some((n) => n.nodeType === 7 && n.nodeName === 'agastya-page')) return true;
   if (el.getAttribute('orient') === 'land' && el.nodeName !== 'graphic' && el.nodeName !== 'title') return true;
   for (let c = el.firstElementChild; c; c = c.nextElementSibling) {
     if ((c.nodeName === 'title' || c.nodeName === 'graphic') && c.getAttribute('orient') === 'land') return true;

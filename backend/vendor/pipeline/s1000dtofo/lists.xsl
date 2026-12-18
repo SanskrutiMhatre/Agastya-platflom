@@ -167,6 +167,7 @@
   </xsl:template>
   <xsl:template match="listItem/para">
     <fo:block space-before.optimum="{$list.para.space.before}" space-before.minimum="{$list.para.space.min}" space-before.maximum="{$list.para.space.max}">
+      <xsl:call-template name="author-align"/>
       <xsl:if test="@id">
         <xsl:call-template name="copy.id"/>
       </xsl:if>

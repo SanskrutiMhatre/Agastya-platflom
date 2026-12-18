@@ -638,6 +638,48 @@ export class DocumentEditor {
     });
   }
 
+  /** A warning or caution in the list item the caret is in (a marked note: see ops.NOTICE_PI). One undo step. */
+  insertListNotice(kind: 'warning' | 'caution') {
+    const g = this.grammar;
+    this.exec(`Insert ${kind}`, (s) => {
+      const note = this.buildNew('note');
+      note.insertBefore(this.doc.xml.createProcessingInstruction(ops.NOTICE_PI, kind), note.firstChild);
+      ops.insertElement(this.elementSelection ? ops.after(this.elementSelection) : s.focus, note, g);
+      const text = ops.firstTextBlock(note, g);
+      return text ? ops.caret(ops.startOf(text, g)) : ops.caret(ops.after(note));
+    });
+  }
+
+  /** What an alignment applies to where the caret is: the table entry, else the paragraph. */
+  alignTarget(): Element | null {
+    const at = this.elementSelection ?? this.currentElement();
+    return ops.closest(at, (e) => e.nodeName === 'entry') ?? ops.closest(at, (e) => ops.ALIGNABLE.includes(e.nodeName));
+  }
+
+  /** Aligns a paragraph or table entry (null = the page's default). One undo step. */
+  setAlignment(el: Element, align: ops.Align | null) {
+    this.exec('Align text', (s) => {
+      ops.setAlign(el, align);
+      return s;
+    });
+  }
+
+  /** The table or figure, and the section or step, the caret is in: what a page orientation can be set on. */
+  pageTargets(): Element[] {
+    const at = this.elementSelection ?? this.currentElement();
+    return [['table', 'figure'], ['levelledPara', 'proceduralStep']]
+      .map((names) => ops.closest(at, (e) => names.includes(e.nodeName)))
+      .filter((e): e is Element => !!e);
+  }
+
+  /** Prints `el` on portrait, A4 landscape or A3 landscape pages. One undo step. */
+  setPageOrientation(el: Element, page: ops.PageChoice) {
+    this.exec('Page orientation', (s) => {
+      ops.setPage(el, page);
+      return s;
+    });
+  }
+
   /** Inserts a structural block after the nearest ancestor of a given type (Word-like "new section"). */
   insertSibling(name: string, contextNames: string[], child = false) {
     const g = this.grammar;
@@ -1280,6 +1322,14 @@ export class DocumentEditor {
       this.design.render(); // drop the live drag widths
       this.app.toast('These columns have a mixed width (for example 1*+10pt): change it in Table properties.', 'info');
     }
+  }
+
+  /** Commits a row-height drag (CSS pixels; null = automatic) as a single undo step. */
+  resizeTableRow(row: Element, px: number | null) {
+    this.exec(px == null ? 'Automatic row height' : 'Resize table row', (s) => {
+      T.setRowHeight(row, px == null ? null : (px * 25.4) / 96);
+      return s;
+    });
   }
 
   /** Commits a live image-resize drag (`reproductionWidth`/`reproductionHeight`, in mm) as a single undo step. */

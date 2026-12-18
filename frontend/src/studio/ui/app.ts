@@ -2,6 +2,7 @@
  * Application shell: layout, ribbon, document tabs, panels, status bar,
  * keyboard shortcuts, files, drafts and validation orchestration.
  */
+import { alignOf, pageOf } from '../core/ops';
 import type { IcnParts, ProjectGraphic } from './graphicChooser';
 import { EditorDocument, ChangeEvent } from '../core/document';
 import { XmlParseError, internalEntityRefs, readXmlFile } from '../core/xml';
@@ -293,6 +294,41 @@ export class App {
    * enabled / pressed states as the ribbon's); "Insert a block" lists the block commands; the safety button opens Warning / Caution / Note; the
    * view switch is Design | Tags | XML (Split view stays on Alt+3 and in the ribbon); the last button shows the whole ribbon (WP-21: folded).
    */
+  private openAlignMenu(at: HTMLElement) {
+    if (this.ctxMenu) { this.closeContextMenu(); return; }
+    const ed = this.active;
+    if (!ed) return;
+    const el = ed.readOnlyReason() ? null : ed.alignTarget();
+    const choices = [[null, 'Default'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['justify', 'Justify']] as const;
+    const items = el ? choices.map(([value, label]) => h('button', { class: 'ctx-item', role: 'menuitemradio', 'aria-checked': String(alignOf(el) === value),
+      on: { click: () => { this.closeContextMenu(); ed.setAlignment(el, value); ed.focus(); } } }, h('span', null, label), h('span', { class: 'ctx-key' }, alignOf(el) === value ? '✓' : '')))
+      : [h('button', { class: 'ctx-item', role: 'menuitem', disabled: true }, 'Click in a paragraph or table cell first')];
+    const menu = h('div', { class: 'ctx-menu', role: 'menu', 'aria-label': 'Text alignment' }, ...items);
+    const r = at.getBoundingClientRect();
+    menu.style.left = `${Math.round(r.left)}px`; menu.style.top = `${Math.round(r.bottom + 4)}px`;
+    document.body.appendChild(menu); this.ctxMenu = menu;
+    menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>('.ctx-item:not(:disabled)')));
+    menu.querySelector<HTMLElement>('.ctx-item:not(:disabled)')?.focus();
+  }
+
+  private openPageMenu(at: HTMLElement) {
+    if (this.ctxMenu) { this.closeContextMenu(); return; }
+    const ed = this.active;
+    if (!ed) return;
+    const name: Record<string, string> = { table: 'This table', figure: 'This figure', levelledPara: 'This section', proceduralStep: 'This step' };
+    const choices = [['portrait', 'Portrait'], ['landscape', 'Landscape'], ['a3-landscape', 'A3 landscape']] as const;
+    const targets = !ed.readOnlyReason() ? ed.pageTargets() : [];
+    const items = targets.flatMap((el) => choices.map(([value, label]) => h('button', { class: 'ctx-item', role: 'menuitemradio', 'aria-checked': String(pageOf(el) === value),
+      on: { click: () => { this.closeContextMenu(); ed.setPageOrientation(el, value); ed.focus(); } } }, h('span', null, `${name[el.nodeName]}: ${label}`), h('span', { class: 'ctx-key' }, pageOf(el) === value ? '✓' : ''))));
+    const menu = h('div', { class: 'ctx-menu', role: 'menu', 'aria-label': 'Page orientation' }, ...(items.length ? items : [h('button', { class: 'ctx-item', role: 'menuitem', disabled: true }, 'Click inside a section, table or figure first')]));
+    const r = at.getBoundingClientRect();
+    menu.style.left = `${Math.round(r.left)}px`; menu.style.top = `${Math.round(r.bottom + 4)}px`;
+    document.body.appendChild(menu); this.ctxMenu = menu;
+    menuKeys(menu, () => Array.from(menu.querySelectorAll<HTMLElement>('.ctx-item:not(:disabled)')));
+    menu.querySelector<HTMLElement>('.ctx-item:not(:disabled)')?.focus();
+  }
+
+  /** The formatting toolbar. */
   private buildToolbar(): HTMLElement {
     const btn = (id: string) => this.quickBtn(id);
     const vsep = () => h('span', { class: 'vsep', 'aria-hidden': 'true' });
@@ -329,6 +365,11 @@ export class App {
     const REFS = ['insert.internalRef', 'insert.dmRef', 'insert.externalPubRef'];
     const references = h('button', { class: 'btn sm subtle', type: 'button', 'data-testid': 'toolbar-reference', title: 'Insert a reference: internal, to another data module, or to an outside publication', 'aria-label': 'Reference', 'aria-haspopup': 'menu',
       on: { mousedown: (e: Event) => e.preventDefault(), click: (e: Event) => { e.stopPropagation(); this.openCommandMenu(e.currentTarget as HTMLElement, 'Reference', REFS); } } }, icon('link', 14), icon('chevronDown', 14));
+    // portrait, landscape or A3 for the table / figure and for the section the caret is in
+    const page = h('button', { class: 'btn sm subtle', type: 'button', 'data-testid': 'toolbar-page', title: 'Print this section, table or figure on portrait, landscape or A3 pages', 'aria-haspopup': 'menu',
+      on: { mousedown: (e: Event) => e.preventDefault(), click: (e: Event) => { e.stopPropagation(); this.openPageMenu(e.currentTarget as HTMLElement); } } }, 'Page', icon('chevronDown', 14));
+    const align = h('button', { class: 'btn sm subtle', type: 'button', 'data-testid': 'toolbar-align', title: 'Align the paragraph or table cell the cursor is in', 'aria-haspopup': 'menu',
+      on: { mousedown: (e: Event) => e.preventDefault(), click: (e: Event) => { e.stopPropagation(); this.openAlignMenu(e.currentTarget as HTMLElement); } } }, 'Align', icon('chevronDown', 14));
     const views = h('div', { class: 'seg', role: 'group', 'aria-label': 'View mode' }, ...['view.design', 'view.tags', 'view.xml'].map((id) => {
       const cmd = this.byId.get(id)!;
       const b = h('button', { type: 'button', class: 'vs-btn', title: tooltip(cmd), 'aria-label': cmd.label, on: { click: () => this.run(id) } }, cmd.label.replace(' view', ''));
@@ -339,7 +380,7 @@ export class App {
     return h('div', { class: 'toolbar studio-toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
       btn('file.save'), btn('edit.undo'), btn('edit.redo'), vsep(),
       sel, btn('format.bold'), btn('format.italic'), btn('format.superscript'), vsep(),
-      btn('insert.randomList'), btn('insert.sequentialList'), btn('insert.table'), references, btn('insert.figure'), symbols, safety,
+      btn('insert.randomList'), btn('insert.sequentialList'), btn('insert.table'), references, btn('insert.figure'), symbols, safety, align, page,
       h('span', { class: 'grow' }), views, this.ribbonToggle);
   }
 

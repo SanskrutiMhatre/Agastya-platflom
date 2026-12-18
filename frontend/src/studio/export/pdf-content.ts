@@ -13,8 +13,8 @@
  */
 import type { Grammar } from '../core/grammar';
 import { BLOCK, HIDDEN } from '../core/display';
-import { allowsText } from '../core/ops';
-import { buildGrid, type Cell, type Grid } from '../core/table';
+import { allowsText, noticeKind } from '../core/ops';
+import { buildGrid, rowHeightMm, type Cell, type Grid } from '../core/table';
 import { lengthToPt, parseColWidth } from '../core/units';
 import { elementChildren, textOf } from '../core/xml';
 import { figureText, groupsOf, indentureMarks, INDENTURE_LEVELS, PART_WIDTHS as PW, partValues } from '../core/ipdModel';
@@ -716,7 +716,7 @@ function renderCatalog(el: Element, cx: Cx, st: St): PNode[] {
  * `widths` are the columns' outer widths (padding and rules included); pdfmake's are content widths, with the padding
  * and the vertical rules added on top, so they are reduced here and the table spans exactly `sum(widths)`.
  */
-export function tableNode(body: PNode[][], widths: number[], headerRows: number, indent: number, look: TableLook, borderless = false): PNode {
+export function tableNode(body: PNode[][], widths: number[], headerRows: number, indent: number, look: TableLook, borderless = false, heights?: (number | 'auto')[]): PNode {
   // pdfmake throws on a table without rows or columns (an empty CALS tgroup, say): print nothing instead
   if (!body.length || !widths.length || !body[0].length) return { text: '', fontSize: 0.1, lineHeight: 1 };
   const n = widths.length;
@@ -724,7 +724,7 @@ export function tableNode(body: PNode[][], widths: number[], headerRows: number,
   const rule = (i: number) => vRuleWidth(look, borderless, n, i);
   const inner = widths.map((w, i) => Math.max(6, w - 2 * pad - rule(i) - (i === n - 1 ? rule(n) : 0)));
   return {
-    table: { headerRows: headerRows || undefined, widths: inner, body, dontBreakRows: true },
+    table: { headerRows: headerRows || undefined, widths: inner, body, dontBreakRows: true, ...(heights ? { heights } : {}) },
     layout: layoutName(look, borderless),
     fontSize: FS.table,
     lineHeight: LH,
@@ -787,7 +787,10 @@ function renderTgroup(tg: Element, cx: Cx, st: St, tableEl: Element | null): PNo
     }
     return out;
   });
-  return tableNode(body, widths, headRows, st.cell ? 0 : st.tableIndent, look);
+  // a set row height (mm) is a minimum; pdfmake counts it without the cell padding
+  const set = grid.rows.map(rowHeightMm);
+  const heights = set.some((mm) => mm != null) ? set.map((mm) => (mm == null ? 'auto' as const : Math.max(0, (mm * 72) / 25.4 - 2 * TABLE.padY))) : undefined;
+  return tableNode(body, widths, headRows, st.cell ? 0 : st.tableIndent, look, false, heights);
 }
 
 export function captionNode(no: number, title: string, st: St, extra: PNode = {}): PNode {
@@ -1018,7 +1021,7 @@ function renderElementBody(el: Element, cx: Cx, st: St): PNode[] {
     case 'caution':
       return renderAdmonition(el, cx, st, name);
     case 'note':
-      return renderAdmonition(el, cx, st, 'note');
+      return renderAdmonition(el, cx, st, noticeKind(el) ?? 'note');
     case 'proceduralStep':
     case 'crewDrillStep':
     case 'isolationStep':

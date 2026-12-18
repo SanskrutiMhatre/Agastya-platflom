@@ -14,8 +14,8 @@ import { isCatalog, renderCatalog } from './ipd';
 import { titlePageElement, titlePageHead } from './titlePage';
 import { isRequirementSection, procedureFooter, answerTarget, faultControls, procedureHead, renderRequirementSection, stepControls } from './procedure';
 import { ATOMIC, ATOMIC_BLOCK, HIDDEN, elementDisplay } from '../core/display';
-import { allowsText } from '../core/ops';
-import { buildGrid } from '../core/table';
+import { allowsText, noticeKind, pageOf, PAGE_HOLDERS, alignOf, ALIGNABLE } from '../core/ops';
+import { buildGrid, rowHeightMm } from '../core/table';
 import { lengthToPx } from '../core/units';
 import { dmRefLabel, formatDmc, readDmCode, SECURITY_LABELS, EMPHASIS_TYPES } from '../core/s1000d';
 import { elementChildren, textOf } from '../core/xml';
@@ -242,9 +242,17 @@ export class Renderer {
       b.title = 'Applicability: ' + (this.applicText.get(applic) ?? applic);
       d.appendChild(b);
     }
+    const aligned = ALIGNABLE.includes(name) ? alignOf(el) : null;
+    if (aligned) d.style.textAlign = aligned;
+    const page = PAGE_HOLDERS.includes(name) ? pageOf(el) : 'portrait';
+    if (page !== 'portrait') d.setAttribute('data-page', page === 'landscape' ? 'Landscape page' : 'A3 landscape page');
     if (ADMONITION_LABEL[name]) {
-      d.appendChild(this.gen('div', 'x-admonition-label', ADMONITION_LABEL[name]));
-      const what = ADMONITION_LABEL[name].charAt(0) + ADMONITION_LABEL[name].slice(1).toLowerCase();
+      // a warning or caution in a list item is a marked note: it looks like what it is
+      const kind = name === 'note' ? noticeKind(el) : null;
+      if (kind) d.classList.replace('x-note', `x-${kind}`);
+      const label = ADMONITION_LABEL[kind ?? name];
+      d.appendChild(this.gen('div', 'x-admonition-label', label));
+      const what = label.charAt(0) + label.slice(1).toLowerCase();
       const del = this.gen('span', 'x-notice-del', '✕');
       del.dataset.deleteNotice = '1';
       del.title = `Remove this ${what.toLowerCase()}`;
@@ -381,6 +389,9 @@ export class Renderer {
           else if (ss > 0) { img.style.maxHeight = 'none'; img.style.width = 'auto'; img.style.height = `${(10 * 96 / 25.4) * (ss / 100)}px`; }
           img.draggable = false;
           d.classList.add('x-symbol-chip');
+          // a picture in a list item (taller than an icon, 10 mm) stands on its own line under the item's text, as it prints
+          const para = el.parentNode;
+          if (para?.parentNode?.nodeName === 'listItem' && (sh ?? 0) > (10 * 96) / 25.4) d.classList.add('x-symbol-own-line');
           // the picture, a corner to drag its size and, while it is selected, a small size bar
           const box = document.createElement('span');
           box.className = 'x-symbol-box';
@@ -542,6 +553,8 @@ export class Renderer {
         tr.className = 'x x-row';
         tr.setAttribute('data-x', 'row');
         this.map(row, tr);
+        const height = rowHeightMm(row);
+        if (height != null) tr.style.height = `${height}mm`;
         for (const entry of elementChildren(row)) {
           const cell = grid.cellOf.get(entry);
           const td = document.createElement(n === 'thead' ? 'th' : 'td');
@@ -573,6 +586,11 @@ export class Renderer {
               handle.title = 'Drag to resize column';
               td.appendChild(handle);
             }
+            // the bottom edge of a cell is the bottom of the last row it covers
+            const rowHandle = this.gen('span', 'x-row-resize');
+            rowHandle.dataset.rowResize = String(cell.row + cell.rowspan - 1);
+            rowHandle.title = 'Drag to set the row height (double-click: automatic)';
+            td.appendChild(rowHandle);
           }
           tr.appendChild(td);
         }

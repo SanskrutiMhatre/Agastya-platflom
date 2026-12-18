@@ -1,6 +1,6 @@
 {
  "book": "s1000d-plain",
- "takenAt": "2026-11-28",
+ "takenAt": "2026-12-17",
  "arial": true,
  "scale": 0.5,
  "pageCount": 20,
@@ -24,7 +24,7 @@
     93
    ],
    [
-    231,
+    230,
     389,
     275,
     401
@@ -62,7 +62,7 @@
     138
    ],
    [
-    231,
+    230,
     389,
     275,
     401
@@ -76,7 +76,7 @@
     229
    ],
    [
-    231,
+    230,
     395,
     275,
     406
@@ -86,14 +86,12 @@
  "fonts": [
   "ArialMT",
   "Courier",
-  "Courier-Bold",
   "Helvetica",
   "Helvetica-Bold",
   "Helvetica-Oblique"
  ],
  "knownNotEmbedded": [
   "Courier",
-  "Courier-Bold",
   "Helvetica",
   "Helvetica-Bold",
   "Helvetica-Oblique"

@@ -19,7 +19,7 @@
         landscape. Same machinery the descriptive modules use; see
         emit-orientation-runs in descript.xsl.
       -->
-      <xsl:when test="content/procedure//*[descendant-or-self::*[@orient='land'] or descendant-or-self::foldout]">
+      <xsl:when test="content/procedure//*[descendant-or-self::*[@orient='land' or processing-instruction('agastya-page')] or descendant-or-self::foldout]">
         <xsl:call-template name="page-sequence">
           <xsl:with-param name="last" select="0"/>
           <xsl:with-param name="first" select="1"/>

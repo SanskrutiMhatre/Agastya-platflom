@@ -48,15 +48,19 @@ describe('in a list item', () => {
     expect(symbol).not.toHaveBeenCalled();
   });
 
-  it('a warning asked for in a list is placed before the list\'s paragraph, and the author is told why', async () => {
+  // owner's request 2026-12-17: the warning stays in the item (it used to be moved above the list's paragraph)
+  it.each(['warning', 'caution'])('a %s stays in the list item, as a marked note, and is drawn as one', async (kind) => {
     const { app, ed } = await open();
-    const toast = vi.spyOn(app, 'toast');
     caretIn(ed, itemPara(ed), 0);
-    app.run('insert.warning');
-    const lp = ed.doc.xml.getElementsByTagName('levelledPara')[0];
-    expect(Array.from(lp.children).map((c) => c.nodeName)).toEqual(['title', 'warning', 'para']);
-    expect(ed.doc.xml.getElementsByTagName('listItem')[0].getElementsByTagName('warning').length).toBe(0);
-    expect(toast.mock.calls.some(([m]) => /does not allow a warning inside a list/.test(String(m)))).toBe(true);
+    app.run(`insert.${kind}`);
+    const item = ed.doc.xml.getElementsByTagName('listItem')[0];
+    expect(Array.from(item.children).map((c) => c.nodeName)).toEqual(['para', 'note']);
+    expect(new XMLSerializer().serializeToString(item)).toContain(`<?agastya-notice ${kind}?>`);
+    expect(ed.doc.xml.getElementsByTagName(kind).length).toBe(0);
+    const box = app.root.querySelector(`.x-listItem .x-${kind}`)!;
+    expect(box.querySelector('.x-admonition-label')!.textContent).toBe(kind.toUpperCase());
+    ed.undo();
+    expect(ed.doc.xml.getElementsByTagName('note').length).toBe(0);
   });
 });
 

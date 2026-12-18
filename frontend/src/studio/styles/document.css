@@ -114,6 +114,7 @@
 /* a picture symbol in the text or a table cell: no chip around it; it never widens its cell; selected, it shows a drag corner and a size bar */
 .x-chip.x-symbol-chip { padding: 0 1px; border-color: transparent; background: none; vertical-align: middle; max-width: 100%; }
 .x-chip.x-symbol-chip:hover { border-color: var(--sel); }
+.x-chip.x-symbol-chip.x-symbol-own-line { display: block; width: fit-content; }
 .x-symbol-box { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
 .x-symbol-box .x-symbol-img { display: block; max-width: 100%; object-fit: contain; }
 .x-symbol-handle { position: absolute; right: -6px; bottom: -6px; width: 10px; height: 10px; background: var(--sel); border: 1.5px solid var(--image-backdrop); border-radius: 2px; cursor: nwse-resize; opacity: 0; z-index: 6; }
@@ -129,13 +130,14 @@
 .x-warning, .x-caution, .x-note { margin: 0.9em 0; padding: 0.5em 0.9em 0.6em; border-radius: 4px; position: relative; }
 .x-warning { border: 1pt solid var(--warn-c); background: color-mix(in srgb, var(--warn-c) 6%, var(--page-bg)); }
 .x-caution { border: 1pt solid var(--caution-c); background: color-mix(in srgb, var(--caution-c) 7%, var(--page-bg)); }
-.x-note { border: 1pt solid var(--note-c); background: color-mix(in srgb, var(--note-c) 6%, var(--page-bg)); }
+.x-warning, .x-caution, .x-note { overflow-wrap: anywhere; }
+.x-note { border: 1pt solid var(--page-text); border-radius: 0; text-align: center; }
 .x-admonition-label { display: block; text-align: center; font-weight: 800; letter-spacing: 0.14em; font-size: 0.9em; margin-bottom: 0.3em; }
 .x-warning > .x-admonition-label { color: var(--warn-c); }
 .x-caution > .x-admonition-label { color: var(--caution-c); }
-.x-note > .x-admonition-label { color: var(--note-c); text-align: left; }
+.x-note > .x-admonition-label { color: var(--page-text); }
 .x-warningAndCautionPara, .x-notePara, .x-attentionListItemPara { margin: 0.2em 0; }
-.x-warning .x-warningAndCautionPara, .x-caution .x-warningAndCautionPara { font-weight: 600; }
+.x-warning .x-warningAndCautionPara, .x-caution .x-warningAndCautionPara, .x-warning .x-notePara, .x-caution .x-notePara { font-weight: 600; }
 
 /* lists */
 .x-randomList, .x-sequentialList, .x-attentionRandomList, .x-attentionSequentialList { margin: 0.4em 0 0.6em; padding-left: 0.2em; }
@@ -211,6 +213,9 @@ sub.x, sup.x { font-size: 0.75em; }
 .x-tgroup td, .x-tgroup th { border: 1px solid var(--page-rule); padding: 0.3em 0.5em; vertical-align: top; text-align: left; min-width: 2em; position: relative; }
 .x-col-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 5; user-select: none; }
 .x-col-resize:hover, .x-col-resize.x-resizing { background: var(--sel); opacity: 0.5; }
+[data-page]::before { content: attr(data-page); display: block; font: 10px Arial, sans-serif; color: var(--page-muted); text-align: center; border-top: 1px dashed var(--page-rule); padding-top: 2px; margin: 6px 0; }
+.x-row-resize { position: absolute; left: 0; right: 0; bottom: -3px; height: 6px; cursor: row-resize; z-index: 4; user-select: none; }
+.x-row-resize:hover, .x-row-resize.x-resizing { background: var(--sel); opacity: 0.5; }
 .x-tgroup th { background: color-mix(in srgb, var(--page-rule) 35%, var(--page-bg)); font-weight: 650; }
 .x-tgroup[data-frame='none'] td, .x-tgroup[data-frame='none'] th { border-color: transparent; border-bottom-color: var(--page-rule); }
 .x-tgroup[data-frame='topbot'] { border-top: 2px solid var(--page-muted); border-bottom: 2px solid var(--page-muted); }
